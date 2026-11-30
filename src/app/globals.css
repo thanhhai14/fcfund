@@ -3393,6 +3393,77 @@ label>textarea {
   font-size: 8px;
 }
 
+.transaction-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reconciliation-panel,
+.reconciliation-panel .reconciliation-table {
+  min-width: 0;
+  overflow: visible;
+}
+
+.reconciliation-table td:nth-child(4) {
+  width: min(35%, 340px);
+}
+
+.reconciliation-table td:first-child {
+  white-space: nowrap;
+}
+
+.reconciliation-memo {
+  overflow-wrap: anywhere;
+}
+
+.reconciliation-form {
+  display: grid;
+  gap: 6px;
+}
+
+.reconciliation-form .button {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  .reconciliation-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .reconciliation-table,
+  .reconciliation-table tbody,
+  .reconciliation-table td {
+    display: block;
+  }
+
+  .reconciliation-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .reconciliation-table tr:first-child {
+    border-top: 0;
+  }
+
+  .reconciliation-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .reconciliation-table td:nth-child(n+3) {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+}
+
 .category-pill,
 .direction-pill {
   display: inline-flex;

@@ -1,6 +1,6 @@
 # Nối Phím tắt ACB ONE với FCFund
 
-Admin chọn **Tắt**, **Mô phỏng** hoặc **Tự động ghi nhận** trong **Cài đặt → Tích hợp ACB**. Mô phỏng lưu lịch sử và trả kết quả cho Phím tắt. Ghi nhận thật tạo giao dịch tiền nộp trong **Thu & chi** với nguồn **ACB ONE · iOS**. Lịch sử hiển thị cả email và iOS.
+Admin chọn **Tắt**, **Mô phỏng** hoặc **Tự động ghi nhận** trong **Cài đặt → Tích hợp ACB**. Mô phỏng chỉ lưu lịch sử. Khi ghi nhận thật, khoản tiền khớp mã thành viên được tạo trong **Thu & chi** với nguồn **ACB ONE · iOS**; khoản tiền vào hợp lệ nhưng thiếu mã, sai mã, có nhiều mã hoặc không khớp thành viên đang hoạt động vào **Chờ đối chiếu**. Lịch sử hiển thị cả email và iOS.
 
 ## Cấu hình server
 
@@ -10,27 +10,32 @@ Admin chọn **Tắt**, **Mô phỏng** hoặc **Tự động ghi nhận** trong
 
 ## Thêm các khối vào Phím tắt
 
-Trong nhánh đã có đúng một khoản tiền vào và đúng một mã thành viên:
+Giữ automation hiện tại nhận thông báo ACB ONE với tiêu đề **Thong bao thay doi so du tai khoan**. Phím tắt chỉ lọc chiều giao dịch, không lọc theo mã thành viên:
 
-1. Thêm **Text** chỉ chứa biến **Trigger Output** hoặc biến **Message** đã xác nhận chứa nội dung giao dịch. Đặt tên biến kết quả là **Thông báo gốc**.
-2. Thêm **URL** với địa chỉ `https://www.trailang.io.vn/api/integrations/acb-ios` sau khi bản này được deploy.
-3. Thêm **Get Contents of URL**, chọn đầu vào là URL ở trên. Mở tùy chọn, đặt **Method → POST**. Trong **Headers**, thêm tên `Authorization` và giá trị `Bearer <khóa iOS>` với một dấu cách sau chữ Bearer.
-4. Trong **Request Body**, chọn **JSON**. Thêm một trường kiểu **Text**, tên `notification`, giá trị là biến **Thông báo gốc**. FCFund sẽ đọc số tiền và mã từ chuỗi này.
-5. Thêm **Quick Look** sau khối gọi API. Chọn biến **Contents of URL** để xem phản hồi khi thử lúc iPhone mở khóa.
+1. Giữ biến đang cấp **toàn bộ nội dung thông báo thật** cho khối Match Text đầu tiên (cũng chính là biến đã gửi vào trường `notification` khi thử thành công). Không chọn biến **Matches**, **Updated Text** hoặc số tiền đã tách.
+2. Trong **Match Text**, tìm mẫu `(?i)\bACB\s*:\s*TK\s+[0-9]+\s*\(\s*VND\s*\)\s*\+` trong biến đó. Dấu `+` phải nằm sau `(VND)`, không kiểm tra dấu cộng ở bất kỳ vị trí nào trong thông báo.
+3. **Count Items** trong **Matches** của khối này. Thêm hoặc giữ **If Count is 1**. Kéo khối **URL** và **Get Contents of URL** vào ngay trong nhánh này. **Otherwise** để trống hoặc dùng **Stop This Shortcut**.
+4. Bỏ khối **Match Text** tìm `FCF`, các khối đếm/If dành riêng cho mã, và bước tách số tiền nếu chỉ dùng để thử. Đừng đặt khối gọi API bên trong nhánh kiểm tra mã.
+5. Giữ URL `https://www.trailang.io.vn/api/integrations/acb-ios`, **Method → POST**, header `Authorization: Bearer <khóa iOS>`, **Request Body → JSON**. Trường kiểu **Text** tên `notification` là **toàn bộ nội dung thông báo gốc**. FCFund sẽ tự kiểm tra tài khoản, số tiền, thời gian và mã.
+6. Khi thử thủ công, có thể thêm **Show Alert** hoặc **Quick Look** ngay sau khối gọi API và chọn **Contents of URL**. Gỡ khối xem kết quả trước khi chạy tự động.
 
-Khi thử bằng nút Run, dùng cùng một văn bản mẫu cho hai khối Match Text và biến Thông báo gốc. Tài khoản trong mẫu phải khớp cấu hình và mã phải thuộc thành viên đang hoạt động. Sau đó đổi đầu vào về thông báo thật.
+Khi thử bằng nút Run, dùng cùng một văn bản mẫu cho **Match Text** và trường `notification`. Thử ở chế độ mô phỏng với một thông báo có mã đúng và một thông báo không có mã. Sau đó chuyển cả hai vị trí về biến thông báo thật.
 
 | Kết quả | Ý nghĩa |
 |---|---|
-| SIMULATED | Đã xác định thành viên, số tiền và ngày giờ giao dịch |
+| SIMULATED | Chỉ mô phỏng, không cộng tiền. Nếu có `reviewRequired: true` thì trong chế độ thật khoản đó sẽ vào Chờ đối chiếu. |
 | RECORDED | Tiền nộp đã được ghi vào Thu & chi |
+| REVIEW_REQUIRED | Vào **Thu & chi → Chờ đối chiếu**, chưa cộng tiền |
 | IGNORED / BEFORE_ACTIVATION | Giờ giao dịch trên thông báo nằm trước mốc bật ghi nhận iOS |
-| IGNORED / INVALID_CREDIT_OR_REFERENCE | Mẫu tiền vào, ngày giờ hoặc mã thành viên không hợp lệ |
+| IGNORED / INVALID_CREDIT | Không đọc được giao dịch tiền vào hoặc ngày giờ không hợp lệ |
 | IGNORED / ACCOUNT_MISMATCH | Tài khoản trong thông báo khác tài khoản nhận quỹ |
-| IGNORED / UNKNOWN_MEMBER | Không tìm thấy thành viên đang hoạt động có mã đó trong đội |
 | 401 | Kiểm tra key, header Authorization và biến môi trường server |
 | 409 | Kiểm tra ô Tài khoản nhận ACB. Số tài khoản bị che không đủ để đối chiếu. |
 
-Áp dụng migration 0024 trước khi deploy. Nguồn Gmail mặc định tắt sau migration. Khi chỉ dùng iOS, giữ ô **Nhận thêm qua Gmail** bỏ chọn.
+Tích hợp iOS yêu cầu DB đã có migration 0024. Nếu bản iOS hiện tại đã chạy được thì không cần chạy lại migration; danh sách Chờ đối chiếu không có migration mới. Khi chỉ dùng iOS, giữ ô **Nhận thêm qua Gmail** bỏ chọn.
+
+## Xác nhận khoản chờ đối chiếu
+
+Trong **Thu & chi → Chờ đối chiếu**, Thủ quỹ (hoặc người có quyền quản lý tiền nộp) xem ngày giờ, số tiền và nội dung chuyển khoản đã che các dãy số dài. Chọn thành viên đang hoạt động rồi bấm **Xác nhận**. Hệ thống giữ nguyên số tiền và ngày giao dịch ngân hàng, ghi người xác nhận vào lịch sử thao tác, rồi mới cộng tiền cho thành viên. Mỗi dòng chờ chỉ xác nhận được một lần. Giao dịch riêng không thuộc quỹ không nên xác nhận. Các thông báo đã bị bỏ qua trên phiên bản cũ không tự chuyển sang danh sách chờ.
 
 Khi chuyển sang **Tự động ghi nhận**, dùng thông báo giao dịch mới. Thông báo ACB chỉ có giờ tới phút nên để thử, chọn giao dịch từ phút kế tiếp sau khi bật. Shortcut nên gửi mỗi thông báo một lần. API iOS xử lý độc lập từng lần gọi, kể cả lần chạy lại thủ công.

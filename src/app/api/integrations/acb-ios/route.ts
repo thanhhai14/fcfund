@@ -3,9 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { acbEmailImports, acbEmailSettings, activityLogs, fundCategories, fundTransactions, members } from "@/db/schema";
+import { acbEmailImports, acbEmailSettings, members } from "@/db/schema";
 import { parseAcbNotification } from "@/lib/acb-notification-parser";
-import { notifyUsers, userIdsForMembers } from "@/lib/push-notifications";
+import { afterAcbIosPayment, recordAcbIosPayment } from "@/lib/acb-ios-payment";
 
 export const runtime = "nodejs";
 
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       await tx.insert(acbEmailImports).values({ ...history, status: "IGNORED", reason: description });
       return { status: 200, body: { status: "IGNORED", reason } };
     }
-    if (!payment) return ignore("INVALID_CREDIT_OR_REFERENCE", "Thông báo tiền vào hoặc mã thanh toán không hợp lệ");
+    if (!payment) return ignore("INVALID_CREDIT", "Không đọc được thông báo tiền vào hợp lệ");
     if (payment.account !== expectedAccount) return ignore("ACCOUNT_MISMATCH", "Sai tài khoản nhận ACB");
 
     const live = settings.mode === "LIVE";
@@ -76,27 +76,25 @@ export async function POST(request: Request) {
       return ignore("INVALID_TRANSACTION_TIME", "Thời điểm giao dịch ở tương lai");
     }
 
-    const [member] = await tx.select({ id: members.id, name: members.fullName }).from(members).where(and(
+    const [member] = payment.reference ? await tx.select({ id: members.id, name: members.fullName }).from(members).where(and(
       eq(members.clubId, clubId.data), eq(members.status, "ACTIVE"), eq(members.paymentReference, payment.reference),
-    )).limit(1);
-    if (!member) return ignore("UNKNOWN_MEMBER", "Không tìm thấy thành viên đang hoạt động");
+    )).limit(1) : [];
 
-    let transactionId: string | undefined;
-    if (live) {
-      const [category] = await tx.select({ id: fundCategories.id }).from(fundCategories).where(and(
-        eq(fundCategories.clubId, clubId.data), eq(fundCategories.isSystem, true), eq(fundCategories.direction, "IN"),
-      )).limit(1);
-      const [record] = await tx.insert(fundTransactions).values({
-        clubId: clubId.data, memberId: member.id, direction: "IN", kind: "MEMBER_PAYMENT",
-        source: "ACB_IOS", amount: payment.amount, transactionDate: payment.transactionDate,
-        note: "Thành viên nộp qua ACB ONE (iOS)", categoryId: category?.id,
-      }).returning();
-      transactionId = record.id;
-      await tx.insert(activityLogs).values({
-        clubId: clubId.data, entityType: "fund_transaction", entityId: record.id, action: "CREATE",
-        afterData: record, message: "ACB ONE (iOS) tự động ghi nhận tiền thành viên nộp",
+    const details = { amount: payment.amount, transactionDate: payment.transactionDate, transactionTime: payment.transactionTime };
+    if (!member) {
+      const status = live ? "REVIEW_REQUIRED" : "SIMULATED";
+      const reason = payment.reference ? "Mã không khớp thành viên đang hoạt động" : "Thiếu mã hoặc mã thanh toán không hợp lệ";
+      await tx.insert(acbEmailImports).values({
+        ...history, status, reason: live ? reason : "Mô phỏng sẽ chờ đối chiếu: " + reason,
+        amount: payment.amount, transactionDate: payment.transactionDate,
+        content: [payment.transactionTime, payment.reconciliationMemo].filter(Boolean).join(" · "),
       });
+      return { status: 200, pendingReview: live, body: { status, ...details, reviewRequired: true } };
     }
+
+    const transactionId = live ? await recordAcbIosPayment(tx, {
+      clubId: clubId.data, memberId: member.id, amount: payment.amount, transactionDate: payment.transactionDate,
+    }) : undefined;
     const status = live ? "RECORDED" : "SIMULATED";
     await tx.insert(acbEmailImports).values({
       ...history, status, reason: live ? "Đã ghi nhận tiền nộp" : "Mô phỏng, chưa cộng tiền",
@@ -104,21 +102,17 @@ export async function POST(request: Request) {
     });
     return {
       status: 200, transactionId, memberId: member.id,
-      body: { status, member: member.name, amount: payment.amount,
-        transactionDate: payment.transactionDate, transactionTime: payment.transactionTime },
+      body: { status, member: member.name, ...details },
     };
   });
   if (result.transactionId && result.memberId) {
-    try {
-      await notifyUsers({
-        clubId: clubId.data, userIds: await userIdsForMembers(clubId.data, [result.memberId]),
-        type: "MEMBER_PAYMENT_RECORDED", title: "Đã ghi nhận tiền nộp",
-        body: "Khoản tiền bạn nộp đã được ghi nhận vào quỹ.", url: "/reports",
-        entityType: "fund_transaction", entityId: result.transactionId,
-        dedupeKey: "MEMBER_PAYMENT_RECORDED:" + result.transactionId,
-      });
-      for (const path of ["/transactions", "/reports", "/dashboard", "/members/" + result.memberId]) revalidatePath(path);
-    } catch { /* The payment is already committed. */ }
+    await afterAcbIosPayment(clubId.data, result.memberId, result.transactionId);
+  } else {
+    revalidatePath("/settings");
+    if (result.pendingReview) {
+      revalidatePath("/transactions");
+      revalidatePath("/transactions/reconciliation");
+    }
   }
   return Response.json(result.body, { status: result.status });
 }

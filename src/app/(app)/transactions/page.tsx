@@ -1,4 +1,5 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull } from "drizzle-orm";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { acbEmailImports, avatars, fundCategories, fundTransactions, matches, members, users } from "@/db/schema";
@@ -15,6 +16,7 @@ import { formatDate, shiftDate, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { SearchableMemberSelect } from "@/components/searchable-member-select";
 import { TransactionsCollection } from "@/components/transactions-collection";
+import { pendingAcbIosPayment } from "@/lib/acb-ios-payment";
 
 export const metadata = { title: "Thu & chi" };
 
@@ -22,6 +24,9 @@ export default async function TransactionsPage() {
   const user = await requireUser();
   if (!(await can(PERMISSIONS.EXPENSES_VIEW))) redirect("/dashboard");
   const canManage = await can(PERMISSIONS.EXPENSES_MANAGE);
+  const canReconcile = await can(PERMISSIONS.PAYMENTS_MANAGE);
+  const [pending] = canReconcile ? await db.select({ total: count() }).from(acbEmailImports)
+    .where(pendingAcbIosPayment(user.clubId)) : [];
   const today = todayInTimezone();
   const defaultDateFrom = shiftDate(today, -30);
 
@@ -64,7 +69,10 @@ export default async function TransactionsPage() {
         eyebrow="Sổ tiền quỹ"
         title="Thu & chi"
         description="Chỉ phản ánh tiền thực tế đã vào hoặc ra khỏi quỹ"
-        action={canManage ? (
+        action={(canManage || canReconcile) ? (
+          <div className="transaction-header-actions">
+          {canReconcile && <Link href="/transactions/reconciliation" className="button secondary">Chờ đối chiếu ({pending?.total ?? 0})</Link>}
+          {canManage && (
           <Disclosure label={<><Icon name="plus" /> Thêm giao dịch</>} className="action-disclosure wide-popover">
             <MutationForm action={createFundTransactionAction} className="form-grid">
               <label>Loại giao dịch<select name="kind" required>
@@ -82,6 +90,8 @@ export default async function TransactionsPage() {
               <div className="form-actions full"><SubmitButton>Lưu giao dịch</SubmitButton></div>
             </MutationForm>
           </Disclosure>
+          )}
+          </div>
         ) : undefined}
       />
 

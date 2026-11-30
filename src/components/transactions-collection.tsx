@@ -37,7 +37,10 @@ const TRANSACTION_COLUMNS: CollectionColumn[] = [
 
 function TransactionSource({ row }: { row: TransactionCollectionRow }) {
   const label = row.source === "ACB_IOS" ? "ACB ONE · iOS" : row.source === "ACB_EMAIL" ? "API tự động · ACB" : "Nhập tay";
-  return <span><strong>{label}</strong><small>{row.source === "ACB_EMAIL" || row.source === "ACB_IOS" ? "Hệ thống" : row.creatorName ?? "—"}</small></span>;
+  const attributedTo = row.source === "ACB_IOS" && row.creatorName
+    ? `Đối chiếu: ${row.creatorName}`
+    : row.source === "ACB_EMAIL" || row.source === "ACB_IOS" ? "Hệ thống" : row.creatorName ?? "—";
+  return <span><strong>{label}</strong><small>{attributedTo}</small></span>;
 }
 
 function TransactionActions({ row, memberOptions }: { row: TransactionCollectionRow; memberOptions: Array<{ id: string; name: string }> }) {
