@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { clubs, members } from "@/db/schema";
+import { acbEmailSettings, members } from "@/db/schema";
 import { parseAcbNotification } from "@/lib/acb-notification-parser";
 
 export const runtime = "nodejs";
@@ -46,12 +46,14 @@ export async function POST(request: Request) {
   const payment = parseAcbNotification(input.data.notification);
   if (!payment) return Response.json({ status: "IGNORED", reason: "INVALID_CREDIT_OR_REFERENCE" });
 
-  const [club] = await db.select({ account: clubs.bankAccountNumber, bank: clubs.bankCode })
-    .from(clubs).where(eq(clubs.id, clubId.data)).limit(1);
-  if (!club || club.bank?.toLowerCase() !== "acb" || !club.account) {
+  const [settings] = await db.select({ account: acbEmailSettings.accountPattern })
+    .from(acbEmailSettings).where(eq(acbEmailSettings.clubId, clubId.data)).limit(1);
+  // iOS uses the ACB account even when the email importer is disabled.
+  const expectedAccount = settings?.account.replace(/\s/g, "") ?? "";
+  if (!/^[0-9]+$/.test(expectedAccount)) {
     return Response.json({ status: "CONFIGURATION_REQUIRED", reason: "ACB_ACCOUNT_REQUIRED" }, { status: 409 });
   }
-  if (payment.account !== club.account.replace(/\s/g, "")) {
+  if (payment.account !== expectedAccount) {
     return Response.json({ status: "IGNORED", reason: "ACCOUNT_MISMATCH" });
   }
 

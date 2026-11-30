@@ -4,7 +4,7 @@ API iOS hiện chạy mô phỏng và trả kết quả trực tiếp cho Phím 
 
 ## Cấu hình server
 
-1. Kiểm tra ngân hàng ACB và số tài khoản nhận quỹ trong **Cài đặt → Thông tin đội bóng**.
+1. Vào **Cài đặt → Tích hợp email ACB**. Ô **Tài khoản hiển thị trong email** phải chứa đầy đủ số tài khoản ACB xuất hiện sau chữ TK trong thông báo ACB ONE. API iOS dùng ô này kể cả khi chế độ email đang tắt. QR và nút thanh toán tiếp tục dùng tài khoản ở **Thông tin đội bóng**.
 2. Tạo khóa riêng bằng `openssl rand -hex 32`. Đặt khóa trong biến môi trường server `ACB_IOS_API_KEY`. Đặt `ACB_IOS_CLUB_ID` bằng UUID của đội bóng. Có thể tra UUID bằng truy vấn chỉ đọc `SELECT id, name FROM clubs ORDER BY name;`.
 3. Trên Vercel, thêm hai biến rồi deploy. Giữ khóa trong bản Phím tắt riêng và xóa khóa khỏi bản chia sẻ qua iCloud.
 
@@ -27,6 +27,6 @@ Khi thử bằng nút Run, dùng cùng một văn bản mẫu cho hai khối Mat
 | IGNORED / ACCOUNT_MISMATCH | Tài khoản trong thông báo khác tài khoản nhận quỹ |
 | IGNORED / UNKNOWN_MEMBER | Không tìm thấy thành viên đang hoạt động có mã đó trong đội |
 | 401 | Kiểm tra key, header Authorization và biến môi trường server |
-| 409 | Kiểm tra cấu hình đội và tài khoản ACB |
+| 409 | Kiểm tra ô tài khoản trong Tích hợp email ACB. Số tài khoản bị che không đủ để đối chiếu. |
 
 Trước khi bật ghi tiền thật, kiểm tra phản hồi với thông báo thật lúc mở và khóa máy. Cần đối chiếu giao dịch giữa Gmail và iPhone để tránh ghi trùng khi cùng một khoản chuyển sinh cả hai thông báo.
