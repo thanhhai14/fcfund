@@ -66,6 +66,8 @@ export async function POST(request: Request) {
     }
     if (!payment) return ignore("INVALID_CREDIT", "Không đọc được thông báo tiền vào hợp lệ");
     if (payment.account !== expectedAccount) return ignore("ACCOUNT_MISMATCH", "Sai tài khoản nhận ACB");
+    // Personal payroll should never be stored or offered for reconciliation.
+    if (payment.isPayroll) return { status: 200, body: { status: "IGNORED", reason: "PAYROLL_EXCLUDED" } };
 
     const live = settings.mode === "LIVE";
     // The bank notification reports local time with minute precision.

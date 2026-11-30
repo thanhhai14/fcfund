@@ -26,6 +26,7 @@ Khi thử bằng nút Run, dùng cùng một văn bản mẫu cho **Match Text**
 | SIMULATED | Chỉ mô phỏng, không cộng tiền. Nếu có `reviewRequired: true` thì trong chế độ thật khoản đó sẽ vào Chờ đối chiếu. |
 | RECORDED | Tiền nộp đã được ghi vào Thu & chi |
 | REVIEW_REQUIRED | Vào **Thu & chi → Chờ đối chiếu**, chưa cộng tiền |
+| IGNORED / PAYROLL_EXCLUDED | Nội dung sau `GD:` bắt đầu bằng `HB LUONG THANG`. Không lưu khoản lương vào FCFund. |
 | IGNORED / BEFORE_ACTIVATION | Giờ giao dịch trên thông báo nằm trước mốc bật ghi nhận iOS |
 | IGNORED / INVALID_CREDIT | Không đọc được giao dịch tiền vào hoặc ngày giờ không hợp lệ |
 | IGNORED / ACCOUNT_MISMATCH | Tài khoản trong thông báo khác tài khoản nhận quỹ |

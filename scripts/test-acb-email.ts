@@ -53,6 +53,13 @@ assert.equal(ios?.reference, "A7K9P2");
 assert.equal(ios?.transactionDate, "2026-11-30");
 assert.equal(ios?.transactionTime, "10:28");
 assert.equal(ios?.amount, 10000);
+assert.equal(ios?.isPayroll, false);
+for (const memo of ["HB LUONG THANG 10/2026", "hb luong\n  thang 10/2026", "HB LUONG THANG FCF A7K9P2"]) {
+  assert.equal(parseAcbNotification(notification.replace(/GD: .*/, "GD: " + memo))?.isPayroll, true);
+}
+for (const memo of ["HB LUONG THANGBON", "dong quy HB LUONG THANG 10/2026", "FCF A7K9P2 HB LUONG THANG"]) {
+  assert.equal(parseAcbNotification(notification.replace(/GD: .*/, "GD: " + memo))?.isPayroll, false);
+}
 assert.ok(ios?.reconciliationMemo.includes("••••9012"));
 assert.doesNotMatch(ios!.reconciliationMemo, /123456789|34,303/);
 assert.equal(parseAcbNotification(notification.split(". So du")[0])?.reference, null);

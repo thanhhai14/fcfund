@@ -10,6 +10,7 @@ export function parseAcbNotification(notification: string) {
   // A preview can end before GD. The exact credit header is sufficient for manual review.
   const tail = text.slice(matches[0].index + header.length);
   const content = /\bGD\s*:\s*([\s\S]*)/iu.exec(tail)?.[1].trim() ?? "";
+  const isPayroll = /^HB\s+LUONG\s+THANG(?![\p{L}\p{N}_])/iu.test(content);
   const transferMemo = content.split(/\bCT\s+t[uừ]\s+(?:\d|[X*])/iu, 1)[0];
   const markers = [...transferMemo.matchAll(/\bFCF\b/gi)];
   const reference = markers.length === 1
@@ -24,5 +25,5 @@ export function parseAcbNotification(notification: string) {
 
   const reconciliationMemo = content.replace(/\d{7,}/g, (digits) => "••••" + digits.slice(-4))
     .replace(/\s+/g, " ").trim().slice(0, 500);
-  return { account, amount, transactionDate, transactionTime: hour + ":" + minute, reference, reconciliationMemo };
+  return { account, amount, transactionDate, transactionTime: hour + ":" + minute, reference, reconciliationMemo, isPayroll };
 }

@@ -3422,24 +3422,56 @@ label>textarea {
   gap: 6px;
 }
 
-.reconciliation-form .button {
-  justify-self: start;
+.reconciliation-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.acb-cancel-details {
-  margin-top: 8px;
+.reconciliation-actions > .button {
+  min-width: 0;
+  min-height: 42px;
+  height: auto;
+  padding-inline: 8px;
+  white-space: normal;
+  text-align: center;
 }
 
-.acb-cancel-details > summary {
-  list-style: none;
+.reconciliation-actions > .button.primary,
+.reconciliation-actions > .button.primary:hover {
+  box-shadow: none;
 }
 
-.acb-cancel-details > summary::-webkit-details-marker {
-  display: none;
+.acb-cancel-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: inherit;
 }
 
-.acb-cancel-details > form {
-  margin-top: 8px;
+.acb-cancel-dialog::backdrop {
+  background: rgb(16 32 50 / 55%);
+}
+
+.acb-cancel-dialog .reconciliation-form {
+  gap: 12px;
+}
+
+.acb-cancel-dialog h2,
+.acb-cancel-dialog p {
+  margin: 0;
+}
+
+.acb-cancel-dialog textarea {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
 }
 
 .acb-history-controls,
