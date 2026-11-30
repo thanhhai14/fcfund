@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { acbEmailImports, activityLogs, fundCategories, fundTransactions } from "@/db/schema";
 import { notifyUsers, userIdsForMembers } from "@/lib/push-notifications";
+import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -37,7 +38,7 @@ export async function recordAcbIosPayment(tx: Transaction, input: {
 }
 
 export async function afterAcbIosPayment(clubId: string, memberId: string, transactionId: string) {
-  for (const path of ["/transactions", "/transactions/reconciliation", "/reports", "/dashboard", "/members/" + memberId, "/settings"]) {
+  for (const path of ["/transactions", "/transactions/reconciliation", ACB_HISTORY_PATH, "/reports", "/dashboard", "/members/" + memberId, "/settings"]) {
     revalidatePath(path);
   }
   try {

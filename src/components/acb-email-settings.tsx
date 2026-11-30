@@ -1,12 +1,12 @@
 import { desc, eq } from "drizzle-orm";
+import Link from "next/link";
 import { db } from "@/db";
 import { acbEmailImports, acbEmailSettings, members } from "@/db/schema";
 import { ACB_SENDER, ACB_SUBJECT } from "@/lib/acb-email-parser";
 import { saveAcbSettings } from "@/app/(app)/settings/acb-actions";
 import { formatMoney } from "@/lib/format";
+import { ACB_HISTORY_PATH, acbImportStatusLabel } from "@/lib/acb-import-history";
 import { MutationForm, SubmitButton } from "./mutation-form";
-
-const labels: Record<string, string> = { RECORDED: "Đã ghi nhận", SIMULATED: "Mô phỏng", IGNORED: "Bỏ qua", REVIEW_REQUIRED: "Cần đối chiếu", REVERSED: "Đã hủy" };
 
 export async function AcbEmailSettings({ clubId }: { clubId: string }) {
   const [settings] = await db.select().from(acbEmailSettings).where(eq(acbEmailSettings.clubId, clubId)).limit(1);
@@ -28,6 +28,7 @@ export async function AcbEmailSettings({ clubId }: { clubId: string }) {
       <label className="check-field"><input type="checkbox" name="revokeKey" /> Thu hồi API key Gmail và tắt nhận qua Gmail</label>
       <SubmitButton>Lưu tích hợp ACB</SubmitButton>
     </MutationForm>
-    <details><summary>Lịch sử xử lý (50 lượt gần nhất)</summary><div className="settings-list">{imports.map((row) => <div key={row.id}><span><strong>{row.status === "REVIEW_REQUIRED" && row.source === "ACB_IOS" ? "Chờ đối chiếu" : (labels[row.status] ?? row.status)} · {row.name ?? "Không xác định thành viên"}</strong><small>{row.source === "ACB_IOS" ? "ACB ONE · iOS" : "Email ACB"} · {row.reason}</small><small>Nhận: {stamp(row.receivedAt)} · Xử lý: {stamp(row.createdAt)}{row.transactionDate ? ` · Ngày nộp: ${row.transactionDate}` : ""}</small></span><b>{row.amount ? formatMoney(row.amount) : "—"}</b></div>)}{!imports.length && <p>Chưa có thông báo được xử lý.</p>}</div></details>
+    <Link href={ACB_HISTORY_PATH} className="button secondary">Xem toàn bộ lịch sử ACB</Link>
+    <details><summary>Lịch sử xử lý (50 lượt gần nhất)</summary><div className="settings-list">{imports.map((row) => <div key={row.id}><span><strong>{acbImportStatusLabel(row.status, row.source)} · {row.name ?? "Không xác định thành viên"}</strong><small>{row.source === "ACB_IOS" ? "ACB ONE · iOS" : "Email ACB"} · {row.reason}</small><small>Nhận: {stamp(row.receivedAt)} · Xử lý: {stamp(row.createdAt)}{row.transactionDate ? ` · Ngày nộp: ${row.transactionDate}` : ""}</small></span><b>{row.amount ? formatMoney(row.amount) : "—"}</b></div>)}{!imports.length && <p>Chưa có thông báo được xử lý.</p>}</div></details>
   </article>;
 }

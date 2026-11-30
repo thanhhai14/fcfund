@@ -3,15 +3,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { acbEmailImports, members } from "@/db/schema";
-import { MutationForm, SubmitButton } from "@/components/mutation-form";
+import { MutationForm, PendingButton, SubmitButton } from "@/components/mutation-form";
 import { PageHeader } from "@/components/page-header";
 import { SearchableMemberSelect } from "@/components/searchable-member-select";
 import { pendingAcbIosPayment } from "@/lib/acb-ios-payment";
+import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
 import { requireUser } from "@/lib/auth";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatMoney } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { confirmAcbReconciliation } from "./actions";
+import { cancelAcbReconciliation, confirmAcbReconciliation } from "./actions";
 
 export const metadata = { title: "Chờ đối chiếu" };
 
@@ -31,7 +32,10 @@ export default async function ReconciliationPage() {
   return <>
     <PageHeader eyebrow="Thu & chi · ACB ONE" title="Chờ đối chiếu"
       description="Chọn thành viên để ghi nhận tiền nộp. Các khoản đang chờ chưa được tính vào sổ quỹ."
-      action={<Link href="/transactions" className="button secondary">Về Thu & chi</Link>} />
+      action={<div className="transaction-header-actions">
+        <Link href={ACB_HISTORY_PATH} className="button secondary">Lịch sử ACB</Link>
+        <Link href="/transactions" className="button secondary">Về Thu & chi</Link>
+      </div>} />
     <section className="panel reconciliation-panel" aria-label="Danh sách khoản tiền chờ đối chiếu">
       {rows.length ? <table className="data-table reconciliation-table">
         <thead><tr><th scope="col">Ngày giao dịch</th><th scope="col">Số tiền</th>
@@ -48,6 +52,14 @@ export default async function ReconciliationPage() {
               <SearchableMemberSelect name="memberId" options={memberOptions} required />
               <SubmitButton>Xác nhận</SubmitButton>
             </MutationForm>
+            <details className="acb-cancel-details">
+              <summary className="button danger small">Hủy đối chiếu</summary>
+              <MutationForm action={cancelAcbReconciliation} className="reconciliation-form" closeDisclosureOnSuccess>
+                <input type="hidden" name="id" value={row.id} />
+                <label>Lý do hủy<textarea name="reason" rows={2} maxLength={500} required placeholder="Ví dụ: Tiền chuyển cá nhân" /></label>
+                <PendingButton className="button danger small" pendingLabel="Đang hủy…">Xác nhận hủy</PendingButton>
+              </MutationForm>
+            </details>
           </td>
           </tr>;
         })}</tbody>

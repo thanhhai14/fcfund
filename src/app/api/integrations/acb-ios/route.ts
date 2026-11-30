@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { acbEmailImports, acbEmailSettings, members } from "@/db/schema";
 import { parseAcbNotification } from "@/lib/acb-notification-parser";
 import { afterAcbIosPayment, recordAcbIosPayment } from "@/lib/acb-ios-payment";
+import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
 
 export const runtime = "nodejs";
 
@@ -109,6 +110,7 @@ export async function POST(request: Request) {
     await afterAcbIosPayment(clubId.data, result.memberId, result.transactionId);
   } else {
     revalidatePath("/settings");
+    revalidatePath(ACB_HISTORY_PATH);
     if (result.pendingReview) {
       revalidatePath("/transactions");
       revalidatePath("/transactions/reconciliation");

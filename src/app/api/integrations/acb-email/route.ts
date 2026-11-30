@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { acbEmailImports, acbEmailSettings, activityLogs, fundCategories, fundTransactions, members } from "@/db/schema";
 import { emailHash, hasAcbAuthentication, normalizeSubject, parseAcbEmail } from "@/lib/acb-email-parser";
+import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
 import { notifyUsers, userIdsForMembers } from "@/lib/push-notifications";
 
 export const runtime = "nodejs";
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     await tx.update(acbEmailSettings).set({ lastReceivedAt: new Date() }).where(eq(acbEmailSettings.clubId, current.clubId));
     return { status, code: 200, transactionId, memberId: member?.id, clubId: current.clubId };
   });
+  if (result.code === 200) revalidatePath(ACB_HISTORY_PATH);
   if (result.transactionId && result.memberId && result.clubId) {
     try {
       await notifyUsers({ clubId: result.clubId, userIds: await userIdsForMembers(result.clubId, [result.memberId]), type: "MEMBER_PAYMENT_RECORDED", title: "Đã ghi nhận tiền nộp", body: "Khoản tiền bạn nộp đã được ghi nhận vào quỹ.", url: "/reports", entityType: "fund_transaction", entityId: result.transactionId, dedupeKey: `MEMBER_PAYMENT_RECORDED:${result.transactionId}` });

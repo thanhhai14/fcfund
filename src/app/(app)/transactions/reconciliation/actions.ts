@@ -1,14 +1,45 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { acbEmailImports, members } from "@/db/schema";
+import { acbEmailImports, activityLogs, members } from "@/db/schema";
 import { afterAcbIosPayment, pendingAcbIosPayment, recordAcbIosPayment } from "@/lib/acb-ios-payment";
+import { ACB_HISTORY_PATH, ACB_RECONCILIATION_CANCEL_EVENT, ACB_RECONCILIATION_CANCELLED } from "@/lib/acb-import-history";
 import { PERMISSIONS } from "@/lib/constants";
 import { requirePermission } from "@/lib/permissions";
 
 const input = z.object({ id: z.uuid(), memberId: z.uuid() });
+const cancellationInput = z.object({ id: z.uuid(), reason: z.string().trim().min(1).max(500) });
+
+export async function cancelAcbReconciliation(formData: FormData) {
+  const actor = await requirePermission(PERMISSIONS.PAYMENTS_MANAGE);
+  const selection = cancellationInput.safeParse({ id: formData.get("id"), reason: formData.get("reason") });
+  if (!selection.success) return { ok: false, message: "Vui lòng nhập lý do hủy (tối đa 500 ký tự)." };
+  const { id, reason } = selection.data;
+
+  const cancelled = await db.transaction(async (tx) => {
+    // The conditional update locks the same row as confirmation and rechecks its pending status.
+    const [entry] = await tx.update(acbEmailImports).set({
+      status: ACB_RECONCILIATION_CANCELLED, reason, updatedAt: new Date(),
+    }).where(and(eq(acbEmailImports.id, id), pendingAcbIosPayment(actor.clubId)))
+      .returning({ id: acbEmailImports.id });
+    if (!entry) return false;
+
+    await tx.insert(activityLogs).values({
+      clubId: actor.clubId, entityType: ACB_RECONCILIATION_CANCEL_EVENT, entityId: entry.id, action: "UPDATE",
+      actorId: actor.id, message: "Hủy đối chiếu giao dịch ACB ONE (iOS)",
+      beforeData: { status: "REVIEW_REQUIRED" },
+      afterData: { status: ACB_RECONCILIATION_CANCELLED, reason, actorName: actor.displayName },
+    });
+    return true;
+  });
+
+  if (!cancelled) return { ok: false, message: "Khoản này không còn chờ đối chiếu." };
+  for (const path of ["/transactions", "/transactions/reconciliation", ACB_HISTORY_PATH, "/settings"]) revalidatePath(path);
+  return { ok: true, message: "Đã hủy đối chiếu. Sổ quỹ không thay đổi." };
+}
 
 export async function confirmAcbReconciliation(formData: FormData) {
   const actor = await requirePermission(PERMISSIONS.PAYMENTS_MANAGE);

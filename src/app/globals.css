@@ -3426,6 +3426,39 @@ label>textarea {
   justify-self: start;
 }
 
+.acb-cancel-details {
+  margin-top: 8px;
+}
+
+.acb-cancel-details > summary {
+  list-style: none;
+}
+
+.acb-cancel-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.acb-cancel-details > form {
+  margin-top: 8px;
+}
+
+.acb-history-controls,
+.acb-history-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.acb-history-controls {
+  margin-bottom: 12px;
+}
+
+.acb-history-pagination {
+  align-items: center;
+  margin-top: 12px;
+}
+
 @media (max-width: 720px) {
   .reconciliation-table thead {
     position: absolute;

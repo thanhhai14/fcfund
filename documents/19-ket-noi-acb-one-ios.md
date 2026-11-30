@@ -36,6 +36,10 @@ Tích hợp iOS yêu cầu DB đã có migration 0024. Nếu bản iOS hiện t�
 
 ## Xác nhận khoản chờ đối chiếu
 
-Trong **Thu & chi → Chờ đối chiếu**, Thủ quỹ (hoặc người có quyền quản lý tiền nộp) xem ngày giờ, số tiền và nội dung chuyển khoản đã che các dãy số dài. Chọn thành viên đang hoạt động rồi bấm **Xác nhận**. Hệ thống giữ nguyên số tiền và ngày giao dịch ngân hàng, ghi người xác nhận vào lịch sử thao tác, rồi mới cộng tiền cho thành viên. Mỗi dòng chờ chỉ xác nhận được một lần. Giao dịch riêng không thuộc quỹ không nên xác nhận. Các thông báo đã bị bỏ qua trên phiên bản cũ không tự chuyển sang danh sách chờ.
+Trong **Thu & chi → Chờ đối chiếu**, Thủ quỹ (hoặc người có quyền quản lý tiền nộp) xem ngày giờ, số tiền và nội dung chuyển khoản đã che các dãy số dài. Chọn thành viên đang hoạt động rồi bấm **Xác nhận**. Hệ thống giữ nguyên số tiền và ngày giao dịch ngân hàng, ghi người xác nhận vào lịch sử thao tác, rồi mới cộng tiền cho thành viên. Mỗi dòng chờ chỉ xử lý được một lần. Các thông báo đã bị bỏ qua trên phiên bản cũ không tự chuyển sang danh sách chờ.
+
+Nếu khoản tiền không thuộc đội bóng, bấm **Hủy đối chiếu**, nhập lý do rồi **Xác nhận hủy**. Dòng rời khỏi danh sách chờ nhưng vẫn được lưu, kèm người thao tác và thời điểm hủy. Hủy đối chiếu không tạo giao dịch Thu & chi, không sửa số dư và không hoàn tiền ngân hàng.
+
+Mở **Chờ đối chiếu → Lịch sử ACB** để xem tất cả các lượt từ ACB ONE và Gmail. Có thể lọc theo nguồn hoặc trạng thái, chẳng hạn **Đã hủy đối chiếu**, và chuyển trang để xem các khoản cũ.
 
 Khi chuyển sang **Tự động ghi nhận**, dùng thông báo giao dịch mới. Thông báo ACB chỉ có giờ tới phút nên để thử, chọn giao dịch từ phút kế tiếp sau khi bật. Shortcut nên gửi mỗi thông báo một lần. API iOS xử lý độc lập từng lần gọi, kể cả lần chạy lại thủ công.
