@@ -169,6 +169,13 @@
       "when": 1794911850502,
       "tag": "0023_unusual_edwin_jarvis",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796015414690,
+      "tag": "0024_spicy_retro_girl",
+      "breakpoints": true
     }
   ]
 }

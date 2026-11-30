@@ -17,7 +17,7 @@ async function main() {
     const [club] = await sql`insert into clubs (name) values ('ACB integration test') returning id`;
     clubId = club.id;
     const [member] = await sql`insert into members (club_id, code, full_name, phone) values (${clubId}, 'TEST', 'ACB Test Member', '0000000000') returning id, payment_reference`;
-    await sql`insert into acb_email_settings (club_id, mode, mailbox, account_pattern, key_hash) values (${clubId}, 'SIMULATE', 'test@example.com', 'xxxxx1234', ${emailHash(key)})`;
+    await sql`insert into acb_email_settings (club_id, mode, mailbox, account_pattern, key_hash, email_enabled) values (${clubId}, 'SIMULATE', 'test@example.com', 'xxxxx1234', ${emailHash(key)}, true)`;
     const base = {
       mailbox: "test@example.com", receivedAt: new Date().toISOString(), sender: "ACB <mailalert@acb.com.vn>", subject: ACB_SUBJECT,
       authenticationResults: ["mx.google.com; dkim=pass header.i=@acb.com.vn; dmarc=pass header.from=acb.com.vn"],

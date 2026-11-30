@@ -637,6 +637,8 @@ export const fundTransactions = pgTable(
 export const acbEmailSettings = pgTable("acb_email_settings", {
   clubId: uuid("club_id").primaryKey().references(() => clubs.id, { onDelete: "cascade" }),
   mode: varchar("mode", { length: 16 }).default("OFF").notNull(),
+  emailEnabled: boolean("email_enabled").default(false).notNull(),
+  iosActivatedAt: timestamp("ios_activated_at", { withTimezone: true }),
   mailbox: text("mailbox").notNull(),
   sender: text("sender").default("mailalert@acb.com.vn").notNull(),
   subject: text("subject").default("ACB-Dich vu bao so du tu dong").notNull(),
@@ -651,6 +653,7 @@ export const acbEmailImports = pgTable("acb_email_imports", {
   id: uuid("id").defaultRandom().primaryKey(),
   clubId: uuid("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
   messageId: text("message_id").notNull(),
+  source: varchar("source", { length: 20 }).default("ACB_EMAIL").notNull(),
   mailbox: text("mailbox").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
   status: varchar("status", { length: 24 }).notNull(),

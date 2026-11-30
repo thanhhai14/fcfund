@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if (!key) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const [setting] = await db.select().from(acbEmailSettings).where(eq(acbEmailSettings.keyHash, emailHash(key))).limit(1);
   if (!setting) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (setting.mode === "OFF") return NextResponse.json({ error: "Integration disabled" }, { status: 403 });
+  if (!setting.emailEnabled || setting.mode === "OFF") return NextResponse.json({ error: "Integration disabled" }, { status: 403 });
   const raw = await request.text();
   if (raw.length > 100000) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   let json: unknown;
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const result = await db.transaction(async (tx) => {
     // Serialize all imports/config changes for this club: duplicates and rotation are atomic.
     const [current] = await tx.select().from(acbEmailSettings).where(eq(acbEmailSettings.clubId, setting.clubId)).for("update");
-    if (!current || current.keyHash !== emailHash(key) || current.mode === "OFF") return { status: "DISABLED", code: 403 };
+    if (!current || !current.emailEnabled || current.keyHash !== emailHash(key) || current.mode === "OFF") return { status: "DISABLED", code: 403 };
     const [existing] = await tx.select().from(acbEmailImports).where(and(
       eq(acbEmailImports.clubId, current.clubId), eq(acbEmailImports.mailbox, data.mailbox.toLowerCase()), eq(acbEmailImports.messageId, data.messageId),
     )).limit(1);

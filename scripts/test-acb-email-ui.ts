@@ -24,7 +24,7 @@ async function main() {
     await page.setViewport({ width: 1440, height: 1000 });
     assert.equal((await page.goto(`${baseUrl}/settings`, { waitUntil: "networkidle0" }))?.status(), 200);
     await page.evaluate(() => {
-      const group = [...document.querySelectorAll("details.settings-group")].find((item) => item.querySelector("summary")?.textContent?.includes("Tích hợp email ACB")) as HTMLDetailsElement;
+      const group = [...document.querySelectorAll("details.settings-group")].find((item) => item.querySelector("summary")?.textContent?.includes("Tích hợp ACB")) as HTMLDetailsElement;
       group.open = true;
     });
     await page.select('select[name="mode"]', 'SIMULATE');
