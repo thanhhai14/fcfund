@@ -35,6 +35,10 @@ Mỗi vai trò có policy mặc định và có thể ghi đè quyền cho từn
 
 ## Quản lý quỹ
 
+### Xuất Thu & chi sang Google Sheets
+
+API JSON chỉ đọc theo khoảng ngày, dùng khóa xuất riêng. Apps Script cung cấp menu cập nhật thủ công vào tab `FCFund_Data`. Xem [hướng dẫn cấu hình](documents/20-xuat-thu-chi-google-sheets.md) và chạy `npm run test:transactions-export` để kiểm thử.
+
 ### Ghi nhận tiền nộp từ Gmail ACB
 
 Tích hợp Gmail → Google Apps Script → API FCFund có chế độ mô phỏng, cấu hình Subject/API key dành cho Admin, chống trùng email và hiển thị nguồn giao dịch trong Thu & chi. Cần migration 0023 và cài Apps Script trước khi bật.

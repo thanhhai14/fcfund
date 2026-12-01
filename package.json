@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "test:acb": "tsx scripts/test-acb-email.ts",
+    "test:transactions-export": "node --import tsx scripts/test-transactions-export.ts",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
