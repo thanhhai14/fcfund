@@ -19,6 +19,14 @@ export function balanceSourceMonthLabel(month: string) {
   return `Tháng ${Number(month.slice(5, 7))}`;
 }
 
+export function summarizeBalancePeriodPayments(rows: ReadonlyArray<{ charged: number; paid: number }>) {
+  return rows.reduce((summary, { charged, paid }) => ({
+    paid: summary.paid + paid,
+    // Keep each member's deficit separate; opening balances and another member's surplus do not offset it.
+    remaining: summary.remaining + Math.max(0, charged - paid),
+  }), { paid: 0, remaining: 0 });
+}
+
 export function compareBalanceTypes(reportMonth: string, left: { name: string; calculation: "MONTHLY" | "OCCURRENCE"; reportNextMonth: boolean; sourceMonth: string }, right: { name: string; calculation: "MONTHLY" | "OCCURRENCE"; reportNextMonth: boolean; sourceMonth: string }) {
   const leftIsCurrentMonthly = left.calculation === "MONTHLY" && left.sourceMonth === reportMonth;
   const rightIsCurrentMonthly = right.calculation === "MONTHLY" && right.sourceMonth === reportMonth;

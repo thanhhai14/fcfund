@@ -312,6 +312,7 @@ export default async function ReportsPage({
         />}
         balances={<BalanceCollection
           clubName={club?.name ?? "Đội bóng"}
+          fundBalance={showClubBalance ? currentFundBalance : null}
           logoUrl={club?.logoUrl ? `/api/club-assets/logo?v=${club.updatedAt.getTime()}` : null}
           rows={balances.map((row) => ({ ...row, currentBalance: latestBalances.get(row.id) ?? 0, reminderAvailableAt: (latestReminderAt.get(row.id) ?? 0) + 60 * 60 * 1000 > nowMs ? new Date((latestReminderAt.get(row.id) ?? 0) + 60 * 60 * 1000).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : null, avatarVersion: row.avatarUpdatedAt?.getTime() ?? null }))}
           groups={balanceGroups}
