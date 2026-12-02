@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import {
+  activityLogs,
   avatars,
   matches,
   matchParticipants,
@@ -128,6 +129,23 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
     .leftJoin(avatars, eq(matchTeamMembers.memberId, avatars.memberId))
     .where(eq(matchTeamMembers.versionId, displayedVersion.id))
     .orderBy(matchTeamMembers.displayOrder) : [];
+  // Corrections belong to a specific confirmed roster row; the original draw remains immutable.
+  const seedCorrections = new Map<string, SeedTier>();
+  if (canViewSeeds && displayedVersion?.status === "CONFIRMED" && teamMemberRows.length) {
+    const entries = await db.select({ entityId: activityLogs.entityId, afterData: activityLogs.afterData })
+      .from(activityLogs).where(and(
+        eq(activityLogs.clubId, user.clubId),
+        eq(activityLogs.entityType, "match_team_member_seed_correction"),
+        eq(activityLogs.action, "UPDATE"),
+        inArray(activityLogs.entityId, teamMemberRows.map((row) => row.id)),
+      )).orderBy(desc(activityLogs.createdAt), desc(activityLogs.id));
+    for (const entry of entries) {
+      const data = entry.afterData as { seedTier?: unknown } | null;
+      if (!seedCorrections.has(entry.entityId) && typeof data?.seedTier === "string" && isActiveSeedTier(data.seedTier)) {
+        seedCorrections.set(entry.entityId, data.seedTier);
+      }
+    }
+  }
   const effectiveSeed = (participant: (typeof participants)[number]) => isActiveSeedTier(participant.seedTier) ? participant.seedTier
     : (participant.memberId ? previousSeeds.get(participant.memberId) : undefined);
   const missingSeeds = participants.filter((participant) => !effectiveSeed(participant));
@@ -289,7 +307,7 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
             </MutationForm>
           ) : (
             <div className="team-columns">
-              {teamRows.map((team) => <TeamCard key={team.id} team={team} rows={teamMemberRows.filter((row) => row.teamId === team.id)} allRows={teamMemberRows} allTeams={teamRows} showSeed={canViewSeeds} showForm={canViewFormReport} />)}
+              {teamRows.map((team) => <TeamCard key={team.id} team={team} rows={teamMemberRows.filter((row) => row.teamId === team.id)} allRows={teamMemberRows} allTeams={teamRows} showSeed={canViewSeeds} showForm={canViewFormReport} seedCorrections={seedCorrections} />)}
             </div>
           )}
 
@@ -345,6 +363,7 @@ function TeamCard({
   allowLock = false,
   showSeed = true,
   showForm = true,
+  seedCorrections,
 }: {
   team: typeof matchTeams.$inferSelect;
   rows: Array<typeof matchTeamMembers.$inferSelect & { avatarUpdatedAt: Date | null }>;
@@ -354,6 +373,7 @@ function TeamCard({
   allowLock?: boolean;
   showSeed?: boolean;
   showForm?: boolean;
+  seedCorrections?: ReadonlyMap<string, SeedTier>;
 }) {
   const goalkeeper = rows.find((row) => row.assignedAsGoalkeeper);
   const sharedGoalkeepers = allRows.filter((row) => row.assignedAsGoalkeeper && isActiveSeedTier(row.seedTierSnapshot));
@@ -391,9 +411,12 @@ function TeamCard({
       </div>
       <div className="team-role-summary"><span>HV {positionCounts.DEFENDER}</span><span>TV {positionCounts.MIDFIELDER}</span><span>TĐ {positionCounts.FORWARD}</span></div>
       <div className="team-member-cards">
-        {rows.map((row) => (
+        {rows.map((row) => {
+          const corrected = seedCorrections?.get(row.id);
+          const displayedSeed = corrected ?? row.seedTierSnapshot;
+          return (
           <div key={row.id}>
-            {showSeed ? <span className={`seed-chip ${row.seedTierSnapshot.toLowerCase()}`}>{SEED_LABELS[row.seedTierSnapshot]}{row.assignedAsGoalkeeper ? " · Thủ môn" : ""}</span> : <span className="seed-chip hidden-seed">Seed ẩn</span>}
+            {showSeed ? <span className={`seed-chip ${displayedSeed.toLowerCase()}`} title={corrected ? `Seed đã đính chính · Lúc bốc thăm: ${SEED_LABELS[row.seedTierSnapshot]}` : undefined}>{SEED_LABELS[displayedSeed]}{row.assignedAsGoalkeeper ? " · Thủ môn" : ""}</span> : <span className="seed-chip hidden-seed">Seed ẩn</span>}
             <MemberIdentity memberId={row.memberId} name={row.displayNameSnapshot} avatarVersion={row.avatarUpdatedAt} secondary={showForm ? `${playerPositionsLabel(row.desiredPositionsSnapshot)} · ${playerStrengthLabel(row.playerStrengthSnapshot)} · ${formScore(row.formScoreSnapshot)} phong độ` : null} compact />
             {editable && <span className="team-member-controls">
               <select name={`team_${row.id}`} defaultValue={row.teamId} aria-label={`Đội của ${row.displayNameSnapshot}`}>
@@ -402,7 +425,8 @@ function TeamCard({
               {allowLock && <label title="Giữ người này ở đội khi chia lại"><input type="checkbox" name={`locked_${row.id}`} defaultChecked={row.isLocked} /> Khóa</label>}
             </span>}
           </div>
-        ))}
+          );
+        })}
       </div>
     </article>
   );
