@@ -1,4 +1,5 @@
-import { generateBalancedTeams, USE_POSITION_STRENGTH_AND_FORM, type BalanceParticipant, type SeedTier } from "../src/lib/team-balancer";
+import assert from "node:assert/strict";
+import { countRepeatedTeammatePairs, generateBalancedTeams, USE_POSITION_STRENGTH_AND_FORM, type BalanceParticipant, type SeedTier } from "../src/lib/team-balancer";
 import { calculateAdjustedFormScore, placementFormScore } from "../src/lib/form-score";
 
 if (placementFormScore(4, 1) !== 10_000) throw new Error("Hạng nhất phải nhận 100 điểm phong độ.");
@@ -29,6 +30,22 @@ function participants(count: number): BalanceParticipant[] {
     playerStrength: index % 2 === 0 ? "DEFENSE" : "ATTACK",
   }));
 }
+
+const historyInput = participants(10).map((player, index): BalanceParticipant => ({
+  ...player, seedTier: "TIER_2", goalkeeperAvailable: index < 2, lockedTeamIndex: index === 2 ? 1 : undefined,
+}));
+const previousTeams = new Map(historyInput.map((row, index) => [row.memberId!, index < 5 ? "previous-A" : "previous-B"]));
+assert.equal(countRepeatedTeammatePairs([[historyInput[0], historyInput[1], historyInput[2], { memberId: null }]], previousTeams), 3);
+const historyKey = (draw: ReturnType<typeof generateBalancedTeams>) =>
+  draw.teams.map((team) => team.members.map((row) => row.participantId).sort().join(",")).sort().join(";");
+const historicalDraws = Array.from({ length: 8 }, (_, index) =>
+  generateBalancedTeams(historyInput, 2, `repeat-fixture-${index}`, previousTeams));
+assert.ok(historicalDraws.every((draw) => draw.repeatedPairs === 8 && draw.cost === 0
+  && draw.teams[0].members.some((row) => row.participantId === historyInput[2].participantId)));
+assert.ok(new Set(historicalDraws.map(historyKey)).size > 1, "Cùng mức trùng tối thiểu phải có thể bốc nhiều đội hình.");
+assert.deepEqual(generateBalancedTeams(historyInput, 2, "repeat-fixture-0", previousTeams), historicalDraws[0]);
+assert.deepEqual(generateBalancedTeams(historyInput, 2, "no-history", new Map([["absent", "previous-A"]])),
+  generateBalancedTeams(historyInput, 2, "no-history"));
 
 for (const [memberCount, teamCount] of [[10, 2], [14, 3], [18, 4], [19, 4], [20, 2], [30, 5]] as const) {
   const goalkeeperCount = Math.max(2, Math.min(teamCount, memberCount - teamCount * 4));

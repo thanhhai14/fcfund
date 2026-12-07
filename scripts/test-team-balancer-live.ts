@@ -3,7 +3,8 @@ import { createInterface, type Interface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import postgres from "postgres";
 import { calculateAdjustedFormScore, isLowForm } from "../src/lib/form-score";
-import { generateBalancedTeams, type BalanceParticipant, type SeedTier } from "../src/lib/team-balancer";
+import { countRepeatedTeammatePairs, generateBalancedTeams, type BalanceParticipant, type SeedTier } from "../src/lib/team-balancer";
+import { getPreviousTeamLineup } from "../src/lib/previous-team-lineup";
 import type { PlayerPosition, PlayerStrength } from "../src/lib/player-profile";
 import { minimumParticipantsForTeams, plannedGoalkeeperCount } from "../src/lib/team-roster-rules";
 
@@ -126,7 +127,7 @@ function buildParticipants(input: {
       : null;
     const stat = member.member_id ? input.stats.get(member.member_id) : undefined;
     return {
-      participantId: `test-${input.teamCount}-${member.id}`,
+      participantId: input.mode === "match" ? member.id : `test-${input.teamCount}-${member.id}`,
       memberId: member.member_id,
       name: member.full_name,
       seedTier,
@@ -155,8 +156,9 @@ function validate(result: ReturnType<typeof generateBalancedTeams>, expectedMemb
   if (goalkeepers.some((count) => count > 1) || goalkeepers.reduce((sum, count) => sum + count, 0) < 2) throw new Error("Phân bổ thủ môn thật không hợp lệ.");
 }
 
-function printResult(label: string, result: ReturnType<typeof generateBalancedTeams>) {
+function printResult(label: string, result: ReturnType<typeof generateBalancedTeams>, showHistory: boolean) {
   console.log(`\n${"═".repeat(78)}\n${label} · balance cost ${result.cost.toLocaleString("vi-VN")}\n${"═".repeat(78)}`);
+  if (showHistory) console.log(`Cặp trùng trận trước: ${result.repeatedPairs} · ${result.eligibleCandidateCount} phương án trong nhóm bốc.`);
   console.log("Dùng hoàn toàn dữ liệu đã lưu trong database; không bổ sung dữ liệu mô phỏng.");
   for (const team of result.teams) {
     const role = team.positionCounts;
@@ -206,8 +208,7 @@ async function main() {
   const readline = stdin.isTTY && stdout.isTTY ? createInterface({ input: stdin, output: stdout }) : null;
   const sql = postgres(databaseUrl, { max: 1, prepare: false, connect_timeout: 10, idle_timeout: 5 });
   try {
-    await sql.begin(async (tx) => {
-      await tx.unsafe("SET TRANSACTION READ ONLY");
+    await sql.begin("isolation level repeatable read read only", async (tx) => {
       await tx.unsafe("SET LOCAL statement_timeout = '20s'");
       const [readOnly] = await tx<{ transaction_read_only: string }[]>`SHOW transaction_read_only`;
       if (readOnly?.transaction_read_only !== "on") throw new Error("Không thể kích hoạt transaction chỉ đọc. Đã hủy test.");
@@ -223,12 +224,13 @@ async function main() {
         SELECT match.id, match.played_on::text AS played_on, match.note, COUNT(participant.id)::integer AS participant_count
         FROM matches match
         LEFT JOIN match_participants participant ON participant.match_id = match.id
-        WHERE match.club_id = ${club.id} AND match.deleted_at IS NULL
+        WHERE match.club_id = ${club.id} AND match.deleted_at IS NULL AND match.hidden_at IS NULL
         GROUP BY match.id
         ORDER BY match.played_on DESC, match.created_at DESC
         LIMIT 20
       ` : [];
       const selectedMatch = mode === "match" ? await selectMatch(recentMatches, args.match, readline) : null;
+      const previous = selectedMatch ? await getPreviousTeamLineup(tx, club.id, selectedMatch.id) : null;
 
       const members = selectedMatch ? await tx<MemberRow[]>`
         SELECT participant.id, participant.member_id,
@@ -360,6 +362,13 @@ async function main() {
       console.log(selectedMatch
         ? `Nguồn: trận ${dateLabel(selectedMatch.played_on)} · ${members.length} người · phong độ tính trước ngày trận`
         : `Nguồn: tự động · ${members.length} thành viên hoạt động từ production`);
+      if (selectedMatch) {
+        const overlap = members.filter((row) => row.member_id && previous?.teamsByMember.has(row.member_id)).length;
+        console.log(previous?.playedOn
+          ? `Trận liền trước: ${dateLabel(previous.playedOn)} · ${previous.confirmed
+            ? `đội hình đã chốt · ${overlap} người quay lại` : "chưa chốt đội hình, không tính cặp trùng"}`
+          : "Không có trận liền trước, không tính cặp trùng.");
+      }
       console.log("Nguồn kiểm thử chỉ sử dụng dữ liệu đã lưu trong DB; transaction không cho phép ghi.");
       const runRandomKey = args.randomKey ?? randomUUID();
       console.log(`Random key lượt test: ${runRandomKey}${args.randomKey ? " (được chỉ định)" : " (tự sinh)"}`);
@@ -372,9 +381,15 @@ async function main() {
         try {
           const participants = buildParticipants({ source: members, stats, memberCount: testCase.memberCount, teamCount: testCase.teamCount, mode });
           const sourceKey = selectedMatch?.id ?? club.id;
-          const result = generateBalancedTeams(participants, testCase.teamCount, `live-readonly-${runRandomKey}-${sourceKey}-${testCase.teamCount}-${testCase.memberCount}`);
+          const result = generateBalancedTeams(participants, testCase.teamCount,
+            `live-readonly-${runRandomKey}-${sourceKey}-${testCase.teamCount}-${testCase.memberCount}`, previous?.teamsByMember);
           validate(result, participants.length);
-          printResult(`CASE ${testCase.label}`, result);
+          if (previous?.confirmed) {
+            if (countRepeatedTeammatePairs(result.teams.map((team) => team.members), previous.teamsByMember) !== result.repeatedPairs) {
+              throw new Error("Số cặp trùng trong kết quả không khớp đội hình.");
+            }
+          }
+          printResult(`CASE ${testCase.label}`, result, previous?.confirmed ?? false);
           completedCases += 1;
         } catch (error) {
           console.log(`\n⏭ Bỏ qua CASE ${testCase.label}: ${error instanceof Error ? error.message : error}`);

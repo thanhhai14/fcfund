@@ -522,13 +522,15 @@ Theo UUID:
 npm run test:teams:live -- --mode=match --match=<MATCH_UUID>
 ```
 
+Khi chọn trận, chế độ live dùng cùng truy vấn và thuật toán như web để giảm cặp chung đội từ **trận liền trước**. Chỉ lấy đội hình đã chốt; nếu trận đó chưa chốt thì không dò ngược thêm. Terminal hiển thị ngày trận trước, số người quay lại, số cặp trùng và số phương án trong nhóm được bốc. Chế độ tự động không có lịch sử trận. Cả hai chế độ chỉ đọc database.
+
 ---
 
 # Reproduce kết quả chia đội
 
-Mỗi lần chia đội sinh một random key.
+Mỗi lượt test live sinh một random key.
 
-Để tái hiện chính xác kết quả:
+Để chạy lại cùng kết quả của một lượt test live, khi dữ liệu và code chưa đổi:
 
 ```bash
 npm run test:teams:live -- \

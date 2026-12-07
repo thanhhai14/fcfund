@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { db } from "@/db";
+import { db, sqlClient } from "@/db";
 import {
   activityLogs,
   avatars,
@@ -20,6 +20,7 @@ import { canCreateTeamVersion, getMatchLifecycle } from "@/lib/match-lifecycle";
 import { FORM_SCORE_LOW_THRESHOLD, FORM_SCORE_MIN_SAMPLE, getMatchFormStats } from "@/lib/match-form-stats";
 import { requirePermission } from "@/lib/permissions";
 import { generateBalancedTeams, type BalanceParticipant } from "@/lib/team-balancer";
+import { getPreviousTeamLineup } from "@/lib/previous-team-lineup";
 import { isActiveSeedTier, SEED_WEIGHT, type SeedTier } from "@/lib/seed-tier";
 import type { PlayerPosition, PlayerStrength } from "@/lib/player-profile";
 import type { TeamDrawSnapshot } from "@/lib/team-draw-snapshot";
@@ -309,7 +310,8 @@ export async function generateMatchTeamsAction(formData: FormData): Promise<Team
   const randomKey = randomUUID();
   let result;
   try {
-    result = generateBalancedTeams(balanceRows, teamCount, randomKey);
+    const previous = await getPreviousTeamLineup(sqlClient, actor.clubId, matchId);
+    result = generateBalancedTeams(balanceRows, teamCount, randomKey, previous.teamsByMember);
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "Không thể tạo đội hình hợp lệ." };
   }
@@ -384,7 +386,7 @@ export async function generateMatchTeamsAction(formData: FormData): Promise<Team
       action: "UPDATE",
       actorId: actor.id,
       message: `Chia ${participants.length} người thành ${teamCount} đội`,
-      afterData: { randomKey, cost: result.cost },
+      afterData: { randomKey, cost: result.cost, repeatedPairs: result.repeatedPairs, eligibleCandidateCount: result.eligibleCandidateCount },
     });
     return payload;
   });

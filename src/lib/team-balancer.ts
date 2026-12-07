@@ -34,6 +34,7 @@ const STARTING_OUTFIELD_COUNT = OUTFIELD_STARTERS_PER_TEAM;
 const INITIAL_CANDIDATE_COUNT = 128;
 const ACCEPTABLE_LINEUP_SEED_GAP = 1;
 const RANDOM_VARIETY_COST_DELTA = 2_000_000;
+const MAX_HISTORY_VARIANTS = 1000;
 // Keep profile metrics available for display while drawing teams by Tier only.
 export const USE_POSITION_STRENGTH_AND_FORM = false;
 
@@ -182,8 +183,27 @@ function isValidFinalCandidate(teams: BalanceParticipant[][], assignedGoalkeeper
   return !USE_POSITION_STRENGTH_AND_FORM || summaries.every((team) => team.lineupHasDefense && team.lineupHasAttack);
 }
 
-function canonicalTeamsKey(teams: BalanceParticipant[][]) {
-  return teams.map((team) => team.map((member) => member.participantId).sort().join("|")).sort().join("||");
+function canonicalTeamsKey(teams: BalanceParticipant[][], includeGoalkeepers = false) {
+  return teams.map((team) => team.map((member) =>
+    member.participantId + (includeGoalkeepers && member.assignedAsGoalkeeper ? ":GK" : "")).sort().join("|")).sort().join("||");
+}
+
+export function countRepeatedTeammatePairs(
+  teams: ReadonlyArray<ReadonlyArray<Pick<BalanceParticipant, "memberId">>>,
+  previousTeams: ReadonlyMap<string, string>,
+) {
+  let repeated = 0;
+  for (const team of teams) {
+    const seen = new Map<string, number>();
+    for (const player of team) {
+      const previousTeam = player.memberId ? previousTeams.get(player.memberId) : undefined;
+      if (previousTeam === undefined) continue;
+      const teammates = seen.get(previousTeam) ?? 0;
+      repeated += teammates;
+      seen.set(previousTeam, teammates + 1);
+    }
+  }
+  return repeated;
 }
 
 export function balanceCost(teams: BalanceParticipant[][]) {
@@ -239,7 +259,10 @@ function validateInput(participants: BalanceParticipant[], teamCount: number) {
   }
 }
 
-export function generateBalancedTeams(participants: BalanceParticipant[], teamCount: number, randomKey: string) {
+export function generateBalancedTeams(
+  participants: BalanceParticipant[], teamCount: number, randomKey: string,
+  previousTeams: ReadonlyMap<string, string> = new Map(),
+) {
   validateInput(participants, teamCount);
   const random = seededRandom(randomKey);
   const locked = participants.filter((row) => row.lockedTeamIndex).map((row) => ({ ...row, assignedAsGoalkeeper: Boolean(row.lockedAsGoalkeeper) }));
@@ -306,62 +329,109 @@ export function generateBalancedTeams(participants: BalanceParticipant[], teamCo
     }
   }
   if (!candidates.length) throw new Error("Không thể tạo đội hình hợp lệ từ dữ liệu hiện tại.");
-  const bestSeedGap = Math.min(...candidates.map((candidate) => candidate.lineupSeedGap));
-  const seedQualified = candidates.filter((candidate) => candidate.lineupSeedGap <= Math.max(ACCEPTABLE_LINEUP_SEED_GAP, bestSeedGap + 0.1));
-  const bestQualifiedCost = Math.min(...seedQualified.map((candidate) => candidate.cost));
-  const uniqueCandidates = [...new Map(seedQualified
-    .filter((candidate) => candidate.cost <= bestQualifiedCost + RANDOM_VARIETY_COST_DELTA)
-    .map((candidate) => [canonicalTeamsKey(candidate.teams), candidate])).values()];
-  const selected = uniqueCandidates[Math.floor(random() * uniqueCandidates.length)] ?? seedQualified.sort((first, second) => first.cost - second.cost)[0];
-  const teams = selected.teams.map((team) => [...team]);
-
-  let currentCost = balanceCost(teams);
-  const requiresSeedRepair = selected.lineupSeedGap > ACCEPTABLE_LINEUP_SEED_GAP;
-  for (let iteration = 0; iteration < (requiresSeedRepair ? 18 : 0); iteration += 1) {
-    let best: { proposal: BalanceParticipant[][]; cost: number } | null = null;
-    for (let attempt = 0; attempt < 240; attempt += 1) {
-      const firstTeam = Math.floor(random() * teams.length);
-      let secondTeam = Math.floor(random() * (teams.length - 1)); if (secondTeam >= firstTeam) secondTeam += 1;
-      const firstIndex = Math.floor(random() * teams[firstTeam].length);
-      const secondIndex = Math.floor(random() * teams[secondTeam].length);
-      const first = teams[firstTeam][firstIndex], second = teams[secondTeam][secondIndex];
-      if (first.lockedTeamIndex || second.lockedTeamIndex || Boolean(first.assignedAsGoalkeeper) !== Boolean(second.assignedAsGoalkeeper)) continue;
-      const proposal = teams.map((team) => [...team]);
-      [proposal[firstTeam][firstIndex], proposal[secondTeam][secondIndex]] = [proposal[secondTeam][secondIndex], proposal[firstTeam][firstIndex]];
-      const cost = balanceCost(proposal); if (cost < currentCost && (!best || cost < best.cost)) best = { proposal, cost };
-    }
-    for (let attempt = 0; attempt < 180; attempt += 1) {
-      const firstTeam = Math.floor(random() * teams.length);
-      let secondTeam = Math.floor(random() * (teams.length - 1)); if (secondTeam >= firstTeam) secondTeam += 1;
-      const firstIndexes = shuffled(teams[firstTeam].map((_, index) => index)
-        .filter((index) => !teams[firstTeam][index].lockedTeamIndex && !teams[firstTeam][index].assignedAsGoalkeeper), random).slice(0, 2);
-      const secondIndexes = shuffled(teams[secondTeam].map((_, index) => index)
-        .filter((index) => !teams[secondTeam][index].lockedTeamIndex && !teams[secondTeam][index].assignedAsGoalkeeper), random).slice(0, 2);
-      if (firstIndexes.length < 2 || secondIndexes.length < 2) continue;
-      for (const reverse of [false, true]) {
-        const proposal = teams.map((team) => [...team]);
-        const incoming = reverse ? [...secondIndexes].reverse() : secondIndexes;
-        const firstRows = firstIndexes.map((index) => teams[firstTeam][index]);
-        const secondRows = incoming.map((index) => teams[secondTeam][index]);
-        firstIndexes.forEach((index, pairIndex) => { proposal[firstTeam][index] = secondRows[pairIndex]; });
-        incoming.forEach((index, pairIndex) => { proposal[secondTeam][index] = firstRows[pairIndex]; });
-        const cost = balanceCost(proposal); if (cost < currentCost && (!best || cost < best.cost)) best = { proposal, cost };
-      }
-    }
-    if (teams.length >= 3) for (let attempt = 0; attempt < 72; attempt += 1) {
-      const teamIndexes = shuffled(teams.map((_, index) => index), random).slice(0, 3);
-      const memberIndexes = teamIndexes.map((teamIndex) => Math.floor(random() * teams[teamIndex].length));
-      const rows = teamIndexes.map((teamIndex, index) => teams[teamIndex][memberIndexes[index]]);
-      if (rows.some((row) => row.lockedTeamIndex) || new Set(rows.map((row) => Boolean(row.assignedAsGoalkeeper))).size > 1) continue;
-      for (const direction of [1, 2]) {
-        const proposal = teams.map((team) => [...team]);
-        teamIndexes.forEach((teamIndex, index) => { proposal[teamIndex][memberIndexes[index]] = rows[(index + direction) % 3]; });
-        const cost = balanceCost(proposal); if (cost < currentCost && (!best || cost < best.cost)) best = { proposal, cost };
-      }
-    }
-    if (!best) break;
-    teams.splice(0, teams.length, ...best.proposal); currentCost = best.cost;
+  type Candidate = (typeof candidates)[number];
+  function seedPool(options: Candidate[]) {
+    const bestSeedGap = Math.min(...options.map((candidate) => candidate.lineupSeedGap));
+    const seedQualified = options.filter((candidate) => candidate.lineupSeedGap <= Math.max(ACCEPTABLE_LINEUP_SEED_GAP, bestSeedGap + 0.1));
+    const bestQualifiedCost = Math.min(...seedQualified.map((candidate) => candidate.cost));
+    return seedQualified.filter((candidate) => candidate.cost <= bestQualifiedCost + RANDOM_VARIETY_COST_DELTA);
   }
+  const hasHistory = countRepeatedTeammatePairs([participants], previousTeams) > 0;
+  const uniquePool = (options: Candidate[]) => [...new Map(options.map((candidate) =>
+    [canonicalTeamsKey(candidate.teams, hasHistory), candidate])).values()];
+  const pool = uniquePool(seedPool(candidates));
+
+  function repairSeed(selected: Candidate): Candidate {
+    if (selected.lineupSeedGap <= ACCEPTABLE_LINEUP_SEED_GAP) return selected;
+    const teams = selected.teams.map((team) => [...team]);
+    let currentCost = selected.cost;
+    for (let iteration = 0; iteration < 18; iteration += 1) {
+      let best: { proposal: BalanceParticipant[][]; cost: number } | null = null;
+      for (let attempt = 0; attempt < 240; attempt += 1) {
+        const firstTeam = Math.floor(random() * teams.length);
+        let secondTeam = Math.floor(random() * (teams.length - 1)); if (secondTeam >= firstTeam) secondTeam += 1;
+        const firstIndex = Math.floor(random() * teams[firstTeam].length);
+        const secondIndex = Math.floor(random() * teams[secondTeam].length);
+        const first = teams[firstTeam][firstIndex], second = teams[secondTeam][secondIndex];
+        if (first.lockedTeamIndex || second.lockedTeamIndex || Boolean(first.assignedAsGoalkeeper) !== Boolean(second.assignedAsGoalkeeper)) continue;
+        const proposal = teams.map((team) => [...team]);
+        [proposal[firstTeam][firstIndex], proposal[secondTeam][secondIndex]] = [proposal[secondTeam][secondIndex], proposal[firstTeam][firstIndex]];
+        if (!isValidFinalCandidate(proposal, assignedGoalkeeperCount)) continue;
+        const cost = balanceCost(proposal); if (cost < currentCost && (!best || cost < best.cost)) best = { proposal, cost };
+      }
+      for (let attempt = 0; attempt < 180; attempt += 1) {
+        const firstTeam = Math.floor(random() * teams.length);
+        let secondTeam = Math.floor(random() * (teams.length - 1)); if (secondTeam >= firstTeam) secondTeam += 1;
+        const firstIndexes = shuffled(teams[firstTeam].map((_, index) => index)
+          .filter((index) => !teams[firstTeam][index].lockedTeamIndex && !teams[firstTeam][index].assignedAsGoalkeeper), random).slice(0, 2);
+        const secondIndexes = shuffled(teams[secondTeam].map((_, index) => index)
+          .filter((index) => !teams[secondTeam][index].lockedTeamIndex && !teams[secondTeam][index].assignedAsGoalkeeper), random).slice(0, 2);
+        if (firstIndexes.length < 2 || secondIndexes.length < 2) continue;
+        for (const reverse of [false, true]) {
+          const proposal = teams.map((team) => [...team]);
+          const incoming = reverse ? [...secondIndexes].reverse() : secondIndexes;
+          const firstRows = firstIndexes.map((index) => teams[firstTeam][index]);
+          const secondRows = incoming.map((index) => teams[secondTeam][index]);
+          firstIndexes.forEach((index, pairIndex) => { proposal[firstTeam][index] = secondRows[pairIndex]; });
+          incoming.forEach((index, pairIndex) => { proposal[secondTeam][index] = firstRows[pairIndex]; });
+          if (!isValidFinalCandidate(proposal, assignedGoalkeeperCount)) continue;
+          const cost = balanceCost(proposal); if (cost < currentCost && (!best || cost < best.cost)) best = { proposal, cost };
+        }
+      }
+      if (teams.length >= 3) for (let attempt = 0; attempt < 72; attempt += 1) {
+        const teamIndexes = shuffled(teams.map((_, index) => index), random).slice(0, 3);
+        const memberIndexes = teamIndexes.map((teamIndex) => Math.floor(random() * teams[teamIndex].length));
+        const rows = teamIndexes.map((teamIndex, index) => teams[teamIndex][memberIndexes[index]]);
+        if (rows.some((row) => row.lockedTeamIndex) || new Set(rows.map((row) => Boolean(row.assignedAsGoalkeeper))).size > 1) continue;
+        for (const direction of [1, 2]) {
+          const proposal = teams.map((team) => [...team]);
+          teamIndexes.forEach((teamIndex, index) => { proposal[teamIndex][memberIndexes[index]] = rows[(index + direction) % 3]; });
+          if (!isValidFinalCandidate(proposal, assignedGoalkeeperCount)) continue;
+          const cost = balanceCost(proposal); if (cost < currentCost && (!best || cost < best.cost)) best = { proposal, cost };
+        }
+      }
+      if (!best) break;
+      teams.splice(0, teams.length, ...best.proposal); currentCost = best.cost;
+    }
+    return { teams, cost: currentCost, lineupSeedGap: lineupSeedGap(teams) };
+  }
+
+  let selected: Candidate;
+  let eligibleCandidateCount = pool.length;
+  if (!hasHistory) {
+    selected = repairSeed(pool[Math.floor(random() * pool.length)]);
+  } else {
+    // Repair before comparing repeat counts so a later swap cannot undo the chosen result.
+    const repairPool = pool.every((candidate) => candidate.lineupSeedGap > ACCEPTABLE_LINEUP_SEED_GAP)
+      ? [...pool].sort((a, b) => a.cost - b.cost).slice(0, 3).map(repairSeed) : [];
+    const equivalent = uniquePool(seedPool([...pool, ...repairPool]));
+    // With Tier-only scoring, equal-Tier outfield exchanges preserve every balance criterion.
+    // Explore a bounded neighborhood to find alternatives the initial greedy draws may miss.
+    if (!USE_POSITION_STRENGTH_AND_FORM) {
+      const seen = new Set(equivalent.map((candidate) => canonicalTeamsKey(candidate.teams, true)));
+      for (let index = 0; index < equivalent.length && equivalent.length < MAX_HISTORY_VARIANTS; index++) {
+        const candidate = equivalent[index];
+        for (let a = 0; a < candidate.teams.length - 1; a++) for (let b = a + 1; b < candidate.teams.length; b++) {
+          for (const [i, first] of candidate.teams[a].entries()) for (const [j, second] of candidate.teams[b].entries()) {
+            if (equivalent.length >= MAX_HISTORY_VARIANTS || first.lockedTeamIndex || second.lockedTeamIndex
+              || first.assignedAsGoalkeeper || second.assignedAsGoalkeeper || first.seedTier !== second.seedTier) continue;
+            const teams = candidate.teams.map((team) => [...team]);
+            [teams[a][i], teams[b][j]] = [second, first];
+            const key = canonicalTeamsKey(teams, true);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            equivalent.push({ ...candidate, teams });
+          }
+        }
+      }
+    }
+    const scored = equivalent.map((candidate) => ({ candidate, repeats: countRepeatedTeammatePairs(candidate.teams, previousTeams) }));
+    const fewest = Math.min(...scored.map((item) => item.repeats));
+    const finalists = scored.filter((item) => item.repeats === fewest);
+    eligibleCandidateCount = finalists.length;
+    selected = finalists[Math.floor(random() * finalists.length)].candidate;
+  }
+  const { teams, cost: currentCost } = selected;
 
   const summaries = summarizeTeams(teams);
   if (summaries.some((team) => team.goalkeeperCount > 1)
@@ -377,5 +447,5 @@ export function generateBalancedTeams(participants: BalanceParticipant[], teamCo
   if (USE_POSITION_STRENGTH_AND_FORM && summaries.some((team) => !team.lineupHasDefense || !team.lineupHasAttack)) {
     throw new Error("Không thể tạo đội hình chính có đủ khả năng tấn công và phòng thủ cho mọi đội.");
   }
-  return { teams: summaries, cost: currentCost };
+  return { teams: summaries, cost: currentCost, repeatedPairs: countRepeatedTeammatePairs(teams, previousTeams), eligibleCandidateCount };
 }
