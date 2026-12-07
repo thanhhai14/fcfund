@@ -87,13 +87,14 @@ export default async function MembersPage() {
   return (
     <>
       <PageHeader
+        className="members-page-header"
         eyebrow="Đội hình"
         title="Thành viên"
         description={`${activeCount} thành viên đang hoạt động`}
         action={canManage || canManageSeeds ? (
           <div className="member-header-actions">
           {canManageSeeds && <Link className="button secondary" href="/members/seed-defaults">Seed mặc định</Link>}
-          {canManage && <Disclosure label={<><Icon name="plus" /> Thêm thành viên</>} className="action-disclosure">
+          {canManage && <Disclosure label={<><Icon name="plus" /><span>Thêm thành viên</span></>} className="action-disclosure">
             <MutationForm action={createMemberAction} className="form-grid">
               <label>Mã thành viên<input name="code" placeholder="VD: TV025" /></label>
               <label>Họ và tên<input name="fullName" required placeholder="Nguyễn Văn A" /></label>

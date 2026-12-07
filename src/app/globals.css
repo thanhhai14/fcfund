@@ -3393,7 +3393,8 @@ label>textarea {
   font-size: 8px;
 }
 
-.transaction-header-actions {
+.transaction-header-actions,
+.member-header-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -3413,20 +3414,19 @@ label>textarea {
 }
 
 @media (max-width: 1024px) {
-  .transactions-page-header {
+  :is(.transactions-page-header, .members-page-header) {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
   }
 
-  .transactions-page-header .transaction-header-actions {
+  :is(.transactions-page-header .transaction-header-actions, .members-page-header .member-header-actions) {
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
   }
 
-  .transactions-page-header .transaction-header-actions > .button,
-  .transactions-page-header .transaction-header-actions > .action-disclosure > summary {
+  :is(.transactions-page-header .transaction-header-actions, .members-page-header .member-header-actions) > :is(.button, .action-disclosure > summary) {
     box-sizing: border-box;
     min-width: 0;
     min-height: 44px;
@@ -3438,7 +3438,7 @@ label>textarea {
     white-space: normal;
   }
 
-  .transactions-page-header .transaction-header-actions > .action-disclosure > summary {
+  :is(.transactions-page-header .transaction-header-actions, .members-page-header .member-header-actions) > .action-disclosure > summary {
     height: 100%;
   }
 }
@@ -5977,12 +5977,6 @@ label>textarea {
   min-width: 120px;
   padding: 8px;
   font-size: 9px;
-}
-
-.member-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .seed-table.member-default-seeds-table {
