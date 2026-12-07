@@ -66,6 +66,7 @@ export default async function TransactionsPage() {
   return (
     <>
       <PageHeader
+        className="transactions-page-header"
         eyebrow="Sổ tiền quỹ"
         title="Thu & chi"
         description="Chỉ phản ánh tiền thực tế đã vào hoặc ra khỏi quỹ"
@@ -73,7 +74,7 @@ export default async function TransactionsPage() {
           <div className="transaction-header-actions">
           {canReconcile && <Link href="/transactions/reconciliation" className="button secondary">Chờ đối chiếu ({pending?.total ?? 0})</Link>}
           {canManage && (
-          <Disclosure label={<><Icon name="plus" /> Thêm giao dịch</>} className="action-disclosure wide-popover">
+          <Disclosure label={<><Icon name="plus" /><span>Thêm giao dịch</span></>} className="action-disclosure wide-popover">
             <MutationForm action={createFundTransactionAction} className="form-grid">
               <label>Loại giao dịch<select name="kind" required>
                 <option value="MEMBER_PAYMENT">Thành viên nộp tiền</option>

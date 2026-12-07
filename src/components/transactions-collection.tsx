@@ -40,7 +40,7 @@ function TransactionSource({ row }: { row: TransactionCollectionRow }) {
   const attributedTo = row.source === "ACB_IOS" && row.creatorName
     ? `Đối chiếu: ${row.creatorName}`
     : row.source === "ACB_EMAIL" || row.source === "ACB_IOS" ? "Hệ thống" : row.creatorName ?? "—";
-  return <span><strong>{label}</strong><small>{attributedTo}</small></span>;
+  return <span className="transaction-source"><strong>{label}</strong><small>{attributedTo}</small></span>;
 }
 
 function TransactionActions({ row, memberOptions }: { row: TransactionCollectionRow; memberOptions: Array<{ id: string; name: string }> }) {
