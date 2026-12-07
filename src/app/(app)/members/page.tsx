@@ -1,4 +1,5 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { avatars, fundTransactions, memberCharges, memberProfiles, members, users } from "@/db/schema";
@@ -7,7 +8,7 @@ import { Disclosure } from "@/components/disclosure";
 import { Icon } from "@/components/icon";
 import { MutationForm, SubmitButton } from "@/components/mutation-form";
 import { createMemberAction } from "../mutations";
-import { can } from "@/lib/permissions";
+import { can, canManageDefaultSeeds } from "@/lib/permissions";
 import { PERMISSIONS, ROLE_LABELS } from "@/lib/constants";
 import { todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
@@ -19,9 +20,10 @@ export const metadata = { title: "Thành viên" };
 export default async function MembersPage() {
   const currentUser = await requireUser();
   if (!(await can(PERMISSIONS.MEMBERS_VIEW))) redirect("/dashboard");
-  const [canManage, canViewForm] = await Promise.all([
+  const [canManage, canViewForm, canManageSeeds] = await Promise.all([
     can(PERMISSIONS.MEMBERS_MANAGE),
     can(PERMISSIONS.MATCH_FORM_REPORT_VIEW),
+    canManageDefaultSeeds(currentUser.role),
   ]);
 
   const rows = await db
@@ -88,8 +90,10 @@ export default async function MembersPage() {
         eyebrow="Đội hình"
         title="Thành viên"
         description={`${activeCount} thành viên đang hoạt động`}
-        action={canManage ? (
-          <Disclosure label={<><Icon name="plus" /> Thêm thành viên</>} className="action-disclosure">
+        action={canManage || canManageSeeds ? (
+          <div className="member-header-actions">
+          {canManageSeeds && <Link className="button secondary" href="/members/seed-defaults">Seed mặc định</Link>}
+          {canManage && <Disclosure label={<><Icon name="plus" /> Thêm thành viên</>} className="action-disclosure">
             <MutationForm action={createMemberAction} className="form-grid">
               <label>Mã thành viên<input name="code" placeholder="VD: TV025" /></label>
               <label>Họ và tên<input name="fullName" required placeholder="Nguyễn Văn A" /></label>
@@ -100,7 +104,8 @@ export default async function MembersPage() {
               <label className="full">Ghi chú<textarea name="note" rows={2} /></label>
               <div className="form-actions full"><SubmitButton>Tạo thành viên</SubmitButton></div>
             </MutationForm>
-          </Disclosure>
+          </Disclosure>}
+          </div>
         ) : undefined}
       />
 

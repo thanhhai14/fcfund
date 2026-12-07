@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
@@ -82,29 +82,6 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
     .map((row) => ({ ...row, name: row.memberName ?? row.guestName ?? "Khách" }))
     .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   const memberIds = participants.flatMap((participant) => participant.memberId ? [participant.memberId] : []);
-  const previousSeedRows = memberIds.length ? await db.select({
-    memberId: matchParticipants.memberId,
-    seedTier: matchParticipants.seedTier,
-    playedOn: matches.playedOn,
-    seedEvaluatedAt: matchParticipants.seedEvaluatedAt,
-  }).from(matchParticipants)
-    .innerJoin(matches, eq(matchParticipants.matchId, matches.id))
-    .where(and(
-      eq(matches.clubId, user.clubId),
-      isNull(matches.deletedAt),
-      isNull(matches.hiddenAt),
-      lt(matches.playedOn, match.playedOn),
-      inArray(matchParticipants.memberId, memberIds),
-      isNotNull(matchParticipants.seedTier),
-    ))
-    .orderBy(desc(matches.playedOn), desc(matchParticipants.seedEvaluatedAt)) : [];
-  const previousSeeds = new Map<string, SeedTier>();
-  for (const row of previousSeedRows) {
-    if (row.memberId && isActiveSeedTier(row.seedTier) && !previousSeeds.has(row.memberId)) {
-      previousSeeds.set(row.memberId, row.seedTier);
-    }
-  }
-
   const versions = await db.select().from(matchTeamVersions)
     .where(eq(matchTeamVersions.matchId, id))
     .orderBy(desc(matchTeamVersions.version));
@@ -146,9 +123,7 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
       }
     }
   }
-  const effectiveSeed = (participant: (typeof participants)[number]) => isActiveSeedTier(participant.seedTier) ? participant.seedTier
-    : (participant.memberId ? previousSeeds.get(participant.memberId) : undefined);
-  const missingSeeds = participants.filter((participant) => !effectiveSeed(participant));
+  const missingSeeds = participants.filter((participant) => !isActiveSeedTier(participant.seedTier));
   const goalkeeperCount = participants.filter((participant) => participant.goalkeeperAvailable || (!participant.seedEvaluatedAt && participant.desiredPositions?.includes("GOALKEEPER"))).length;
   const missingRoleProfiles = participants.filter((participant) => !(participant.desiredPositions?.length) || !participant.playerStrength).length;
   const maxTeamCount = participants.length;
@@ -180,7 +155,7 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
               {missingSeeds.length ? `Thiếu ${missingSeeds.length} Seed` : "Đã đủ Seed"}
             </span>
           </div>
-          <p className="panel-note">Dropdown được chọn sẵn theo Seed gần nhất. Hãy đánh giá lại và lưu để xác nhận Seed cho trận hiện tại.</p>
+          <p className="panel-note">Seed mặc định được nạp khi thêm thành viên vào trận. Chỉnh sửa ở đây chỉ áp dụng cho trận này; hãy đánh giá và lưu để khóa Seed.</p>
           <MutationForm action={saveAndLockMatchSeedsAction} className="form-stack">
             <input type="hidden" name="matchId" value={match.id} />
             <SeedEvaluationTable rows={participants.map((participant) => {
@@ -192,7 +167,6 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
                 avatarVersion: participant.avatarUpdatedAt?.getTime() ?? null,
                 isGuest: !participant.memberId,
                 seedTier: isActiveSeedTier(participant.seedTier) ? participant.seedTier : null,
-                suggestedSeedTier: participant.memberId ? previousSeeds.get(participant.memberId) ?? null : null,
                 goalkeeperAvailable: participant.seedEvaluatedAt ? participant.goalkeeperAvailable : Boolean(participant.desiredPositions?.includes("GOALKEEPER")),
                 matchCount: stat?.matchCount ?? 0,
                 placementCounts: stat?.placementCounts ?? [],
@@ -268,7 +242,6 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
               memberId: participant.memberId,
               name: participant.name,
               avatarVersion: participant.avatarUpdatedAt?.getTime() ?? null,
-              seedTier: effectiveSeed(participant)!,
               goalkeeperAvailable: participant.goalkeeperAvailable,
               formScore: participant.memberId ? stats.get(participant.memberId)?.formScore ?? 5000 : 5000,
               desiredPositions: participant.desiredPositions ?? [],
@@ -335,7 +308,6 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
               memberId: participant.memberId,
               name: participant.name,
               avatarVersion: participant.avatarUpdatedAt?.getTime() ?? null,
-              seedTier: effectiveSeed(participant)!,
               goalkeeperAvailable: participant.goalkeeperAvailable,
               formScore: participant.memberId ? stats.get(participant.memberId)?.formScore ?? 5000 : 5000,
               desiredPositions: participant.desiredPositions ?? [],

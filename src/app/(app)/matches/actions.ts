@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
@@ -14,7 +14,8 @@ import {
 import { PERMISSIONS } from "@/lib/constants";
 import { requirePermission } from "@/lib/permissions";
 import { getMatchLifecycle, isMatchRsvpClosed } from "@/lib/match-lifecycle";
-import { isActiveSeedTier, type SeedTier } from "@/lib/seed-tier";
+import { getMemberDefaultSeeds } from "@/lib/member-default-seeds";
+import type { SeedTier } from "@/lib/seed-tier";
 import { activeMemberUserIdsForClub, notifyUsers, userIdsWithoutMatchResponse } from "@/lib/push-notifications";
 import { softDeleteAutomaticMatchCharges } from "@/lib/automatic-match-charges";
 
@@ -63,25 +64,6 @@ async function getMatchRsvpCounts(clubId: string, matchId: string) {
 
 function rsvpCountText(counts: { going: number; notGoing: number; pending: number }) {
   return `Tham gia: ${counts.going} · Không tham gia: ${counts.notGoing} · Chưa bình chọn: ${counts.pending}`;
-}
-
-async function latestSeedForMember(memberId: string, clubId: string, currentMatchId: string): Promise<SeedTier | null> {
-  const rows = await db
-    .select({ seedTier: matchParticipants.seedTier })
-    .from(matchParticipants)
-    .innerJoin(matches, eq(matchParticipants.matchId, matches.id))
-    .where(and(
-      eq(matchParticipants.memberId, memberId),
-      eq(matches.clubId, clubId),
-      ne(matches.id, currentMatchId),
-      isNull(matches.deletedAt),
-      isNull(matches.hiddenAt),
-      isNotNull(matchParticipants.seedTier),
-    ))
-    .orderBy(desc(matches.playedOn))
-    .limit(20);
-
-  return rows.map((row) => row.seedTier).find(isActiveSeedTier) ?? null;
 }
 
 export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsvpResult> {
@@ -135,18 +117,14 @@ export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsv
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.memberId, member.id)))
     .limit(1);
 
-  const latestSeed = status === "GOING" && !isActiveSeedTier(existingParticipant?.seedTier)
-    ? await latestSeedForMember(member.id, actor.clubId, matchId)
-    : null;
-
   const participantWillChange = status === "GOING"
     ? !existingParticipant
       || existingParticipant.goalkeeperAvailable !== goalkeeperAvailable
-      || (!isActiveSeedTier(existingParticipant.seedTier) && Boolean(latestSeed))
     : Boolean(existingParticipant);
 
   const now = new Date();
   await db.transaction(async (tx) => {
+    let copiedSeedTier: SeedTier | null = null;
     await tx
       .insert(matchRsvps)
       .values({
@@ -175,16 +153,15 @@ export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsv
       if (existingParticipant) {
         await tx
           .update(matchParticipants)
-          .set({
-            goalkeeperAvailable,
-            ...(!isActiveSeedTier(existingParticipant.seedTier) && latestSeed ? { seedTier: latestSeed } : {}),
-          })
+          .set({ goalkeeperAvailable })
           .where(eq(matchParticipants.id, existingParticipant.id));
       } else {
+        const defaults = await getMemberDefaultSeeds(tx, actor.clubId, [member.id]);
+        copiedSeedTier = defaults.get(member.id) ?? null;
         await tx.insert(matchParticipants).values({
           matchId,
           memberId: member.id,
-          seedTier: latestSeed,
+          seedTier: copiedSeedTier,
           goalkeeperAvailable,
         });
       }
@@ -216,7 +193,7 @@ export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsv
         memberId: member.id,
         status,
         goalkeeperAvailable,
-        copiedSeedTier: latestSeed,
+        copiedSeedTier,
       },
       message: status === "GOING"
         ? `${member.fullName} xác nhận tham gia trận ${match.playedOn}${goalkeeperAvailable ? " và có thể chụp gôn" : ""}`
@@ -263,9 +240,7 @@ export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsv
   if (status === "GOING") {
     return {
       ok: true,
-      message: latestSeed
-        ? `Đã đăng ký tham gia. Seed gần nhất (${latestSeed.replace("TIER_", "Tier ")}) đã được tự động áp dụng.`
-        : "Đã đăng ký tham gia.",
+      message: "Đã đăng ký tham gia.",
     };
   }
   return { ok: true, message: "Đã ghi nhận bạn không tham gia trận này." };

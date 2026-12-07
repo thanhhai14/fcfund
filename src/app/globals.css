@@ -5979,6 +5979,36 @@ label>textarea {
   font-size: 9px;
 }
 
+.member-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.seed-table.member-default-seeds-table {
+  min-width: 0;
+}
+
+.member-default-seeds-table td:first-child {
+  width: 45%;
+}
+
+.member-default-seeds-table select {
+  min-width: 0;
+  width: 100%;
+  max-width: 160px;
+}
+
+.member-default-seeds-table td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .seed-table.member-default-seeds-table :is(td, th) {
+    padding-inline: 6px;
+  }
+}
+
 .seed-table .seed-goalkeeper-heading,
 .seed-table .seed-goalkeeper-cell {
   width: 72px;

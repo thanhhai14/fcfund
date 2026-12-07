@@ -274,6 +274,15 @@ export const memberProfiles = pgTable("member_profiles", {
   check("member_profiles_shirt_number_range", sql`${table.shirtNumber} IS NULL OR (${table.shirtNumber} >= 0 AND ${table.shirtNumber} <= 99)`),
 ]);
 
+export const memberDefaultSeeds = pgTable("member_default_seeds", {
+  memberId: uuid("member_id").primaryKey().references(() => members.id, { onDelete: "cascade" }),
+  seedTier: memberSeedTier("seed_tier"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  ...auditColumns,
+}, (table) => [
+  check("member_default_seeds_active_tier", sql`${table.seedTier} IS NULL OR ${table.seedTier} <> 'GOALKEEPER'`),
+]);
+
 export const avatars = pgTable("avatars", {
   id: uuid("id").defaultRandom().primaryKey(),
   clubId: uuid("club_id").references(() => clubs.id, { onDelete: "cascade" }).notNull(),

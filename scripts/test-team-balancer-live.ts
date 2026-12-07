@@ -246,15 +246,17 @@ async function main() {
       ` : await tx<MemberRow[]>`
         SELECT member.id, member.id AS member_id, member.full_name,
           COALESCE(profile.desired_positions, '[]'::jsonb) AS desired_positions,
-          profile.player_strength, latest.seed_tier AS latest_seed,
+          profile.player_strength, defaults.seed_tier AS latest_seed,
           latest.goalkeeper_available
         FROM members member
         LEFT JOIN member_profiles profile ON profile.member_id = member.id
+        LEFT JOIN member_default_seeds defaults ON defaults.member_id = member.id
         LEFT JOIN LATERAL (
-          SELECT participant.seed_tier, participant.goalkeeper_available
+          SELECT participant.goalkeeper_available
           FROM match_participants participant
           INNER JOIN matches match ON match.id = participant.match_id
-          WHERE participant.member_id = member.id AND participant.seed_tier IS NOT NULL AND match.deleted_at IS NULL
+          WHERE participant.member_id = member.id AND participant.seed_tier IS NOT NULL
+            AND match.club_id = member.club_id AND match.deleted_at IS NULL AND match.hidden_at IS NULL
           ORDER BY match.played_on DESC, participant.seed_evaluated_at DESC NULLS LAST
           LIMIT 1
         ) latest ON true

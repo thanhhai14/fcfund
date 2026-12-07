@@ -492,7 +492,7 @@ npm run test:teams:live
 npm run test:teams:live -- --mode=auto
 ```
 
-Hệ thống sử dụng dữ liệu thành viên đang hoạt động và tạo các trường hợp:
+Hệ thống sử dụng Seed mặc định đã lưu của thành viên đang hoạt động (và thông tin có thể bắt gôn từ lịch sử để dựng danh sách thử), rồi tạo các trường hợp:
 
 ```text
 10 người → 2 đội

@@ -176,6 +176,13 @@
       "when": 1796015414690,
       "tag": "0024_spicy_retro_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796634494578,
+      "tag": "0025_member_default_seeds",
+      "breakpoints": true
     }
   ]
 }

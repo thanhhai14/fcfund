@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { CollectionToolbar, ColumnVisibilityMenu, normalizeSearch, useColumnVisibility, type CollectionColumn } from "./collection-controls";
 import { MemberIdentity } from "./member-identity";
 import { comparePlacementRanking } from "@/lib/placement-ranking";
+import { SeedTierSelect } from "./seed-tier-select";
 
 type SeedRow = {
   id: string;
@@ -12,7 +13,6 @@ type SeedRow = {
   avatarVersion: number | null;
   isGuest: boolean;
   seedTier: string | null;
-  suggestedSeedTier: string | null;
   matchCount: number;
   placementCounts: number[];
   formScore: number;
@@ -28,7 +28,7 @@ export function SeedEvaluationTable({ rows }: { rows: SeedRow[] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [sort, setSort] = useState("NAME");
-  const [seeds, setSeeds] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((row) => [row.id, SEED_ORDER[row.seedTier ?? ""] ? row.seedTier! : SEED_ORDER[row.suggestedSeedTier ?? ""] ? row.suggestedSeedTier! : ""])));
+  const [seeds, setSeeds] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((row) => [row.id, row.seedTier ?? ""])));
   const maxPlacement = Math.max(0, ...rows.map((row) => row.placementCounts.length));
   const columns = useColumnVisibility("fcfund:seed-evaluation:columns", SEED_COLUMNS);
   const ordered = useMemo(() => [...rows].sort((a, b) => {
@@ -52,7 +52,7 @@ export function SeedEvaluationTable({ rows }: { rows: SeedRow[] }) {
       const visible = (!search || normalizeSearch(row.name).includes(search)) && (filter === "ALL" || (filter === "MISSING" ? !seeds[row.id] : seeds[row.id] === filter));
       const selectedTier = SEED_ORDER[seeds[row.id]];
       const placementCounts = Array.from({ length: maxPlacement }, (_, index) => row.placementCounts[index] ?? 0);
-      return <tr data-seed-tier={selectedTier || undefined} className={`${!seeds[row.id] ? "missing-seed" : ""} ${row.lowForm ? "low-form" : ""} ${visible ? "" : "filtered-out"}`} key={row.id}><td><MemberIdentity memberId={row.memberId} name={row.name} avatarVersion={row.avatarVersion} secondary={row.isGuest ? "Khách" : row.inferredMatchCount ? `${row.inferredMatchCount} trận suy luận` : null} compact /></td><td><select name={`seed_${row.id}`} value={seeds[row.id]} onChange={(event) => setSeeds((current) => ({ ...current, [row.id]: event.target.value }))} required><option value="" disabled>Chọn Seed</option>{[1,2,3,4,5,6,7].map((tier) => <option key={tier} value={`TIER_${tier}`}>Tier {tier}</option>)}</select></td><td className="seed-goalkeeper-cell"><input type="checkbox" name={`goalkeeper_${row.id}`} defaultChecked={row.goalkeeperAvailable} aria-label={`${row.name} là thủ môn`} /></td>{columns.isVisible("matches") && <td>{row.matchCount}</td>}{columns.isVisible("placements") && <td><strong className="member-placement-record" title={placementCounts.map((count, position) => `Hạng ${position + 1}: ${count} lần`).join(" · ")}>{placementCounts.length ? placementCounts.join("/") : "—"}</strong></td>}{columns.isVisible("formScore") && <td><strong className={`form-score ${row.lowForm ? "low" : ""}`}>{Math.round(row.formScore / 100)}</strong></td>}</tr>;
+      return <tr data-seed-tier={selectedTier || undefined} className={`${!seeds[row.id] ? "missing-seed" : ""} ${row.lowForm ? "low-form" : ""} ${visible ? "" : "filtered-out"}`} key={row.id}><td><MemberIdentity memberId={row.memberId} name={row.name} avatarVersion={row.avatarVersion} secondary={row.isGuest ? "Khách" : row.inferredMatchCount ? `${row.inferredMatchCount} trận suy luận` : null} compact /></td><td><SeedTierSelect name={`seed_${row.id}`} aria-label={`Seed của ${row.name}`} value={seeds[row.id]} onChange={(event) => setSeeds((current) => ({ ...current, [row.id]: event.target.value }))} emptyLabel="Chọn Seed" required /></td><td className="seed-goalkeeper-cell"><input type="checkbox" name={`goalkeeper_${row.id}`} defaultChecked={row.goalkeeperAvailable} aria-label={`${row.name} là thủ môn`} /></td>{columns.isVisible("matches") && <td>{row.matchCount}</td>}{columns.isVisible("placements") && <td><strong className="member-placement-record" title={placementCounts.map((count, position) => `Hạng ${position + 1}: ${count} lần`).join(" · ")}>{placementCounts.length ? placementCounts.join("/") : "—"}</strong></td>}{columns.isVisible("formScore") && <td><strong className={`form-score ${row.lowForm ? "low" : ""}`}>{Math.round(row.formScore / 100)}</strong></td>}</tr>;
     })}</tbody></table></div>
   </>;
 }

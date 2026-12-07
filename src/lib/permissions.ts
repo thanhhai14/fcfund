@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { rolePermissions, userPermissionOverrides } from "@/db/schema";
-import type { PermissionKey } from "./constants";
+import { PERMISSIONS, type PermissionKey } from "./constants";
 import { getCurrentUser, requireUser } from "./auth";
 
 export async function can(permission: PermissionKey) {
@@ -44,4 +44,8 @@ export async function requirePermission(permission: PermissionKey) {
     throw new Error("Bạn không có quyền thực hiện thao tác này.");
   }
   return user;
+}
+
+export async function canManageDefaultSeeds(role: string) {
+  return (role === "ADMIN" || role === "ORGANIZER") && await can(PERMISSIONS.MATCH_SEED_MANAGE);
 }

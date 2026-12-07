@@ -51,7 +51,7 @@ export function TeamDrawExperience({
   action: (formData: FormData) => Promise<DrawResult>;
   matchId: string;
   matchLabel: string;
-  participants: Participant[];
+  participants: Array<Omit<Participant, "seedTier">>;
   defaultTeamCount: number;
   defaultLookbackMatches: number;
   disabled: boolean;

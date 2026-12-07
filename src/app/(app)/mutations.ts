@@ -33,6 +33,7 @@ import {
 } from "@/lib/constants";
 import { normalizePhone, todayInTimezone } from "@/lib/format";
 import { getBalanceReportMonth } from "@/lib/balance-report";
+import { getMemberDefaultSeeds } from "@/lib/member-default-seeds";
 import { hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { can, requirePermission } from "@/lib/permissions";
 import { canCancelMatch, getMatchLifecycle } from "@/lib/match-lifecycle";
@@ -1123,7 +1124,10 @@ export async function createMatchAction(formData: FormData): Promise<MutationRes
     createdMatchId = match.id;
 
     if (involved.size) {
-      await tx.insert(matchParticipants).values([...involved].map((memberId) => ({ matchId: match.id, memberId })));
+      const defaults = await getMemberDefaultSeeds(tx, actor.clubId, [...involved]);
+      await tx.insert(matchParticipants).values([...involved].map((memberId) => ({
+        matchId: match.id, memberId, seedTier: defaults.get(memberId) ?? null,
+      })));
     }
 
     if (chargeRows.length) {
@@ -1338,7 +1342,10 @@ export async function updateMatchAction(formData: FormData): Promise<MutationRes
       await tx.delete(matchParticipants).where(inArray(matchParticipants.id, removedParticipantIds));
     }
     if (addedMemberIds.length) {
-      await tx.insert(matchParticipants).values(addedMemberIds.map((memberId) => ({ matchId: id, memberId })));
+      const defaults = await getMemberDefaultSeeds(tx, actor.clubId, addedMemberIds);
+      await tx.insert(matchParticipants).values(addedMemberIds.map((memberId) => ({
+        matchId: id, memberId, seedTier: defaults.get(memberId) ?? null,
+      })));
     }
 
     const chargeUpdatedAt = new Date();

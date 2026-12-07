@@ -33,7 +33,9 @@ Mỗi người tham gia có đúng một seed trong phạm vi **một trận**:
 
 Tier càng nhỏ thì trình độ tổng quát càng cao, bao gồm năng lực ở các vị trí người đó có thể chơi. Thủ môn không còn là một Tier: người được chọn bắt gôn vẫn có Tier 1–7, nhưng đóng góp của Tier chỉ bằng **10%** và Điểm phong độ bằng **15%** cầu thủ sân.
 
-Seed không được lưu như thuộc tính cố định của hồ sơ thành viên. Với roster do Organizer/Admin quản lý thủ công, Seed gần nhất chỉ là dữ liệu tham khảo cho bước đánh giá và khóa Seed. Riêng khi chính thành viên self-RSVP `GOING`, server được phép tự copy Seed hợp lệ gần nhất vào `match_participants` để giảm thao tác; User không được tự chọn hoặc sửa Seed và người quản lý vẫn có thể đánh giá lại trước khi khóa.
+**Thành viên → Seed mặc định** lưu Tier chuẩn của từng thành viên. Admin và Người tổ chức dùng quyền quản lý Seed hiện có để duyệt và lưu nhiều dòng. Bảng sắp từ Tier 1 đến Tier 7, dùng cùng màu với bảng đánh giá theo trận và ghi nhật ký cũ/mới. Nếu thành viên chưa từng lưu mặc định, bảng quản lý gợi ý Tier hợp lệ ở trận gần nhất; gợi ý chỉ có hiệu lực khi lưu. Có thể lưu trống để bỏ gợi ý hoặc xóa một mặc định đã đặt.
+
+Khi tạo trận có sẵn danh sách, thêm thành viên vào trận chưa chốt hoặc thành viên lần đầu tự đăng ký tham gia, hệ thống chép Seed mặc định **đã lưu** vào `match_participants`. Người chưa có mặc định hoặc khách để trống; không lấy Seed lịch sử thay thế. Sửa mặc định không cập nhật người đã có trong trận. Trận tồn tại trước migration giữ nguyên mọi giá trị đã lưu; nếu còn trống, người quản lý nhập Seed theo trận.
 
 Thành viên được xem seed của nhau theo từng trận. Chỉ Admin hoặc tài khoản có policy quản lý seed trận được thay đổi seed.
 
@@ -134,8 +136,8 @@ Trang tạo đội tải toàn bộ người đã được check tham gia trận
 |---|---|---:|---:|---:|---:|
 
 - Seed Tier 1–7 và checkbox có thể bắt gôn có thể nhập nhanh ngay trong bảng. Checkbox mặc định lấy từ vị trí mong muốn trong CV và vẫn được phép chỉnh riêng cho trận.
-- Seed được lưu trên bản ghi người tham gia của trận hiện tại, không ghi vào hồ sơ thành viên.
-- Nếu trận hiện tại chưa có Seed, dropdown tự chọn sẵn Seed gần nhất trước đó của chính thành viên. Gợi ý này chỉ được ghi nhận khi Admin lưu và khóa Seed.
+- Seed được lưu trên bản ghi người tham gia của trận hiện tại, không ghi ngược vào bảng Seed mặc định.
+- Dropdown hiển thị Seed đã nạp hoặc đã chỉnh của chính trận đó. Nếu chưa có thì để trống cho người quản lý đánh giá trước khi khóa.
 - Người thiếu seed được tô cảnh báo.
 - Thành viên không thuộc danh sách tham gia không xuất hiện trong trình tạo đội.
 
