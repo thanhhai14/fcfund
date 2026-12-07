@@ -9525,6 +9525,62 @@ label {
   font-size: 14px;
 }
 
+.transaction-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.financial-card.transaction-card > header {
+  align-items: center;
+  margin-bottom: 0;
+  padding-bottom: 10px;
+}
+
+.transaction-card-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.transaction-card-heading small {
+  white-space: nowrap;
+}
+
+.transaction-card > header > .row-disclosure {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.transaction-card-block {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.transaction-card-block h2 {
+  margin: 0;
+}
+
+.transaction-card-block > small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.transaction-card > footer {
+  margin-top: auto;
+}
+
+.transaction-card > footer > strong:last-child {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .charge-type-icon-only {
   display: inline-grid;
   width: 30px;

@@ -48,6 +48,39 @@ function TransactionActions({ row, memberOptions }: { row: TransactionCollection
   return <Disclosure label="•••" className="row-disclosure">{automatic && <p className="panel-note">Nguồn: <TransactionSource row={row} /><br />Nhận: {row.emailReceivedAt ? new Date(row.emailReceivedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}<br />Ghi nhận: {row.importedAt ? new Date(row.importedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}</p>}<MutationForm action={updateFundTransactionAction} className="form-stack compact"><input type="hidden" name="id" value={row.id} />{automatic && <label>Thành viên<select name="memberId" defaultValue={row.memberId ?? ""}>{memberOptions.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}<label>Số tiền<input name="amount" type="number" min="1" defaultValue={row.amount} /></label><label>Ngày<input name="transactionDate" type="date" defaultValue={row.date} /></label><label>Ghi chú<input name="note" defaultValue={row.note ?? ""} /></label><SubmitButton>Lưu thay đổi</SubmitButton></MutationForm><form action={softDeleteFinancialAction}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="entity" value="transaction" />{automatic && <label>Lý do hủy<input name="reason" required maxLength={500} /></label>}<PendingButton className="button danger wide small" pendingLabel="Đang xóa…">Xóa giao dịch</PendingButton></form></Disclosure>;
 }
 
+function TransactionCard({ row, canManage, memberOptions }: {
+  row: TransactionCollectionRow;
+  canManage: boolean;
+  memberOptions: Array<{ id: string; name: string }>;
+}) {
+  const income = row.direction === "IN";
+  const { memberName, memberId } = row;
+  const hasMember = !!memberName && !!memberId;
+  const summaryLabel = !income ? "Chi tiền" : row.kind === "MEMBER_PAYMENT" ? "Nộp tiền" : "Thu tiền";
+  const title = row.note?.trim() || KIND_LABELS[row.kind] || (income ? "Khoản thu" : "Khoản chi");
+  const category = row.categoryName?.trim();
+
+  return <article className={`financial-card transaction-card ${row.direction.toLowerCase()}`}>
+    <header>
+      <div className="transaction-card-heading">
+        {hasMember && <MemberIdentity memberId={memberId} name={memberName} avatarVersion={row.avatarUpdatedAt} compact />}
+        <small>{hasMember && <span aria-hidden="true">– </span>}<time dateTime={row.date}>{formatDate(row.date)}</time></small>
+      </div>
+      {canManage && <TransactionActions row={row} memberOptions={memberOptions} />}
+    </header>
+    <div className="transaction-card-block">
+      <h2>{title}</h2>
+      {category && category !== title && <small>{category}</small>}
+      {row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}
+    </div>
+    <div className="transaction-card-block"><TransactionSource row={row} /></div>
+    <footer>
+      <strong>{summaryLabel}</strong>
+      <strong className={income ? "money-in" : "money-out"}>{income ? "+" : "-"}{formatMoney(row.amount)}</strong>
+    </footer>
+  </article>;
+}
+
 export function TransactionsCollection({ rows, canManage, memberOptions, defaultDateFrom, defaultDateTo }: { rows: TransactionCollectionRow[]; canManage: boolean; memberOptions: Array<{ id: string; name: string }>; defaultDateFrom: string; defaultDateTo: string }) {
   const [query, setQuery] = useState("");
   const [direction, setDirection] = useState("ALL");
@@ -113,7 +146,11 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
       <select value={sort} onChange={(event) => setSort(event.target.value)}><option value="DATE_DESC">Mới nhất</option><option value="DATE_ASC">Cũ nhất</option><option value="AMOUNT_DESC">Tiền cao nhất</option><option value="AMOUNT_ASC">Tiền thấp nhất</option><option value="MEMBER">Tên thành viên</option></select>
       {view === "list" && <ColumnVisibilityMenu columns={TRANSACTION_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />}
     </CollectionToolbar>
-    {view === "list" ? <article className="panel table-panel"><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nội dung</th>{columns.isVisible("category") && <th>Danh mục</th>}{columns.isVisible("source") && <th>Nguồn</th>}{columns.isVisible("date") && <th>Ngày</th>}{columns.isVisible("member") && <th>Thành viên</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><strong>{row.note || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</strong>{row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}</td>{columns.isVisible("category") && <td><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span></td>}{columns.isVisible("source") && <td><TransactionSource row={row} /></td>}{columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{columns.isVisible("member") && <td>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /> : "—"}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></td>}{canManage && <td><TransactionActions row={row} memberOptions={memberOptions} /></td>}</tr>)}</tbody></table></div></article> : <div className="financial-card-grid">{visible.map((row) => <article className={`financial-card ${row.direction.toLowerCase()}`} key={row.id}><header><div><small>{formatDate(row.date)}{row.matchDate ? ` · Trận ${formatDate(row.matchDate)}` : ""}</small><h2>{row.note || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</h2></div>{canManage && <TransactionActions row={row} memberOptions={memberOptions} />}</header><TransactionSource row={row} /><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} /> : <p>Không gắn thành viên</p>}<footer><span>{KIND_LABELS[row.kind] ?? row.kind}</span><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></footer></article>)}</div>}
+    {view === "list" ? <article className="panel table-panel"><div className="data-table-wrap"><table className="data-table"><thead><tr><th>Nội dung</th>{columns.isVisible("category") && <th>Danh mục</th>}{columns.isVisible("source") && <th>Nguồn</th>}{columns.isVisible("date") && <th>Ngày</th>}{columns.isVisible("member") && <th>Thành viên</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><strong>{row.note || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</strong>{row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}</td>{columns.isVisible("category") && <td><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span></td>}{columns.isVisible("source") && <td><TransactionSource row={row} /></td>}{columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{columns.isVisible("member") && <td>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /> : "—"}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></td>}{canManage && <td><TransactionActions row={row} memberOptions={memberOptions} /></td>}</tr>)}</tbody></table></div></article> : (
+      <div className="financial-card-grid">{visible.map((row) => (
+        <TransactionCard key={row.id} row={row} canManage={canManage} memberOptions={memberOptions} />
+      ))}</div>
+    )}
     {!visible.length && <div className="panel collection-empty">Không có giao dịch phù hợp.</div>}
   </>;
 }
