@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
+import { matchSeedLabel } from "@/lib/seed-tier";
 import { Icon } from "./icon";
 import { ColumnVisibilityMenu, useColumnVisibility, type CollectionColumn } from "./collection-controls";
 import { MemberIdentity } from "./member-identity";
@@ -43,17 +44,6 @@ export type MatchTeamView = {
   color: string | null;
   place: number | null;
   goalkeeperCount: number;
-};
-
-const SEED_LABELS: Record<string, string> = {
-  TIER_1: "Tier 1",
-  TIER_2: "Tier 2",
-  TIER_3: "Tier 3",
-  TIER_4: "Tier 4",
-  TIER_5: "Tier 5",
-  TIER_6: "Tier 6",
-  TIER_7: "Tier 7",
-  GOALKEEPER: "Thủ môn (dữ liệu cũ)",
 };
 
 type SortMode = "name" | "team" | "charge";
@@ -181,7 +171,7 @@ export function MatchDetailView({
                   return (
                     <tr key={row.id}>
                       <td><MemberIdentity memberId={row.memberId} name={row.name} avatarVersion={row.avatarVersion} /></td>
-                      {canViewSeed && columns.isVisible("seed") && <td>{row.seedTier ? <span className={`seed-chip ${row.seedTier.toLowerCase()}`}>{SEED_LABELS[row.seedTier] ?? row.seedTier}{row.assignedAsGoalkeeper ? " · Thủ môn" : ""}</span> : <span className="table-muted">Chưa xếp</span>}</td>}
+                      {canViewSeed && columns.isVisible("seed") && <td>{row.seedTier ? <span className={`seed-chip ${row.seedTier.toLowerCase()}`}>{matchSeedLabel(row.seedTier, row.assignedAsGoalkeeper)}</span> : <span className="table-muted">Chưa xếp</span>}</td>}
                       {columns.isVisible("team") && <td>{row.teamName ? <span className="team-result-cell"><span className="team-tag" style={{ borderColor: row.teamColor ?? undefined, color: row.teamColor ?? undefined }}>{row.teamName}</span>{row.teamPlace && <small className={row.teamPlace === 1 ? "won" : "lost"}>{resultLabel(row.teamPlace)}</small>}</span> : <span className="table-muted">Chưa chia đội</span>}</td>}
                       {columns.isVisible("charges") && <td>{row.charges.length ? <span className="detail-charge-tags">{row.charges.map((charge) => <ChargeMark charge={charge} key={charge.id} />)}</span> : <span className="table-muted">Không phát sinh</span>}</td>}
                       {columns.isVisible("quantity") && <td className="numeric-cell">{summary.quantity ? `×${summary.quantity}` : "—"}</td>}
@@ -203,7 +193,7 @@ export function MatchDetailView({
                   {row.teamName && <span className="team-tag" style={{ borderColor: row.teamColor ?? undefined, color: row.teamColor ?? undefined }}>{row.teamName}</span>}
                 </header>
                 <div className="match-member-card-meta">
-                  {canViewSeed && <span><small>Seed</small><strong>{row.seedTier ? `${SEED_LABELS[row.seedTier] ?? row.seedTier}${row.assignedAsGoalkeeper ? " · Thủ môn" : ""}` : "Chưa xếp"}</strong></span>}
+                  {canViewSeed && <span><small>Seed</small><strong>{row.seedTier ? matchSeedLabel(row.seedTier, row.assignedAsGoalkeeper) : "Chưa xếp"}</strong></span>}
                   <span><small>Kết quả</small><strong className={row.teamPlace === 1 ? "won" : row.teamPlace ? "lost" : ""}>{resultLabel(row.teamPlace) ?? "Chưa có"}</strong></span>
                   <span><small>Số lần</small><strong>{summary.quantity || "—"}</strong></span>
                   <span><small>Thành tiền</small><strong>{formatMoney(summary.amount)}</strong></span>
@@ -230,13 +220,13 @@ export function MatchDetailView({
                 style={{ borderTopColor: team.color ?? undefined }}
                 key={team.id}
               >
-                <header><div><h2>{team.name}</h2><span className={team.place === 1 ? "won" : team.place ? "lost" : ""}>{team.place ? `${resultLabel(team.place)} · ` : ""}{members.length} người{team.goalkeeperCount === 0 ? " · Mượn thủ môn" : ""}</span></div><div className="match-team-card-heading-actions">{canManageTeams && confirmedVersionId && <MatchLateMemberAddition matchId={matchId} versionId={confirmedVersionId} team={team} options={replacementMembers} penaltyQuantity={penaltyQuantityByTeam[team.id] ?? 0} penaltyUnitAmount={penaltyUnitAmount} />}<Icon name="people-group" /></div></header>
+                <header><div><h2>{team.name}</h2><span className={team.place === 1 ? "won" : team.place ? "lost" : ""}>{team.place ? `${resultLabel(team.place)} · ` : ""}{members.length} người{team.goalkeeperCount === 0 ? " · Mượn TM" : ""}</span></div><div className="match-team-card-heading-actions">{canManageTeams && confirmedVersionId && <MatchLateMemberAddition matchId={matchId} versionId={confirmedVersionId} team={team} options={replacementMembers} penaltyQuantity={penaltyQuantityByTeam[team.id] ?? 0} penaltyUnitAmount={penaltyUnitAmount} />}<Icon name="people-group" /></div></header>
                 <div className="match-team-view-members">
                   {members.map((member) => (
                     <div key={member.id}>
-                      <MemberIdentity memberId={member.memberId} name={member.name} avatarVersion={member.avatarVersion} secondary={canViewSeed ? member.seedTier ? `${SEED_LABELS[member.seedTier] ?? member.seedTier}${member.assignedAsGoalkeeper ? " · Thủ môn" : ""}` : "Chưa có Seed" : null} compact />
+                      <MemberIdentity memberId={member.memberId} name={member.name} avatarVersion={member.avatarVersion} secondary={canViewSeed ? member.seedTier ? matchSeedLabel(member.seedTier, member.assignedAsGoalkeeper) : "Chưa có Seed" : null} compact />
                       <span className="team-member-charge">{member.charges.map((charge) => <ChargeMark charge={charge} showQuantity key={charge.id} />)}{!member.charges.length && <small>—</small>}</span>
-                      {canManageTeams && confirmedVersionId && member.teamMemberId && <>
+                      {canManageTeams && confirmedVersionId && member.teamMemberId && <div className="match-team-member-actions">
                         <MatchMemberReplacement
                           matchId={matchId}
                           versionId={confirmedVersionId}
@@ -255,7 +245,7 @@ export function MatchDetailView({
                           current={{ memberId: member.memberId, name: member.name, avatarVersion: member.avatarVersion }}
                           teamName={team.name}
                         />
-                      </>}
+                      </div>}
                     </div>
                   ))}
                 </div>

@@ -196,7 +196,7 @@ export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsv
         copiedSeedTier,
       },
       message: status === "GOING"
-        ? `${member.fullName} xác nhận tham gia trận ${match.playedOn}${goalkeeperAvailable ? " và có thể chụp gôn" : ""}`
+        ? `${member.fullName} xác nhận tham gia trận ${match.playedOn}${goalkeeperAvailable ? " và có thể làm GK" : ""}`
         : `${member.fullName} xác nhận không tham gia trận ${match.playedOn}`,
     });
   });

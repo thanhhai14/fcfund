@@ -22,7 +22,8 @@ export function MatchMemberRemoval({
 }) {
   return (
     <Disclosure
-      label={<><Icon name="trash" /> <span>Loại</span></>}
+      label={<Icon name="trash" />}
+      triggerTooltip="Loại cầu thủ"
       className="match-replacement-disclosure"
     >
       <div className="replacement-heading">

@@ -2,7 +2,7 @@ export const PLAYER_POSITIONS = ["GOALKEEPER", "DEFENDER", "MIDFIELDER", "FORWAR
 export type PlayerPosition = typeof PLAYER_POSITIONS[number];
 
 export const PLAYER_POSITION_LABELS: Record<PlayerPosition, string> = {
-  GOALKEEPER: "Thủ môn",
+  GOALKEEPER: "GK",
   DEFENDER: "Hậu vệ",
   MIDFIELDER: "Tiền vệ",
   FORWARD: "Tiền đạo",

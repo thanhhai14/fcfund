@@ -7,7 +7,7 @@ import { Icon } from "./icon";
 import { MemberAvatar } from "./member-identity";
 import { TeamCountField } from "./team-count-field";
 import { playerPositionsLabel, playerStrengthLabel, type PlayerPosition, type PlayerStrength } from "@/lib/player-profile";
-import { ACTIVE_SEED_TIERS, SEED_LABELS, type StoredSeedTier } from "@/lib/seed-tier";
+import { ACTIVE_SEED_TIERS, matchSeedLabel, type StoredSeedTier } from "@/lib/seed-tier";
 import type { TeamDrawSnapshot } from "@/lib/team-draw-snapshot";
 
 
@@ -278,7 +278,7 @@ export function TeamDrawExperience({
           {phase === "drawing" && active && <div ref={flyingRef} className="team-draw-player" style={{ "--destination-color": active.teamColor } as React.CSSProperties}>
             <MemberAvatar memberId={active.memberId} name={active.name} avatarVersion={active.avatarVersion} className="large" />
             <span className="team-draw-player-meta">
-              <strong>{active.name}</strong><small>{SEED_LABELS[active.seedTier]}{active.assignedAsGoalkeeper ? " · Thủ môn" : ""} · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</small><b>{active.teamName}</b>
+              <strong>{active.name}</strong><small>{matchSeedLabel(active.seedTier, active.assignedAsGoalkeeper)} · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</small><b>{active.teamName}</b>
             </span>
           </div>}
           {phase === "complete" && <div className="team-draw-complete"><Icon name="trophy" /><strong>Đội hình đã hoàn tất</strong><small>{totalMembers} cầu thủ · {draw?.teams.length ?? 0} đội</small></div>}
@@ -295,7 +295,7 @@ export function TeamDrawExperience({
                 return <li className={isRevealed ? "revealed" : "waiting"} key={member.participantId} title={member.name}>
                   {isRevealed ? <span className="team-draw-member-entry">
                     <MemberAvatar memberId={member.memberId} name={member.name} avatarVersion={memberDetail?.avatarVersion ?? member.avatarVersion} />
-                    <span><strong>{member.name}</strong><small>{SEED_LABELS[member.seedTier]}{member.assignedAsGoalkeeper ? " · Thủ môn" : ""} · {playerPositionsLabel(memberDetail?.desiredPositions)} · {Math.round((memberDetail?.formScore ?? 5000) / 100)} điểm</small></span>
+                    <span><strong>{member.name}</strong><small>{matchSeedLabel(member.seedTier, member.assignedAsGoalkeeper)} · {playerPositionsLabel(memberDetail?.desiredPositions)} · {Math.round((memberDetail?.formScore ?? 5000) / 100)} điểm</small></span>
                   </span> : <span className="team-draw-member-waiting">Đang chờ…</span>}
                   {member.isLocked && <Icon name="shield" />}
                 </li>;

@@ -58,7 +58,7 @@ export const PERMISSION_DEFINITIONS: Array<{
   { key: PERMISSIONS.EXPENSES_MANAGE, name: "Quản lý thu chi", description: "Tạo, sửa và xóa thu chi" },
   { key: PERMISSIONS.MATCHES_VIEW, name: "Xem trận", description: "Xem lịch sử trận và người tham gia" },
   { key: PERMISSIONS.MATCHES_MANAGE, name: "Quản lý trận", description: "Tạo và cập nhật trận" },
-  { key: PERMISSIONS.MATCH_SEED_VIEW, name: "Xem Seed theo trận", description: "Xem đánh giá Tier 1–7 và thủ môn của người tham gia" },
+  { key: PERMISSIONS.MATCH_SEED_VIEW, name: "Xem Seed theo trận", description: "Xem đánh giá Tier 1–7 và GK của người tham gia" },
   { key: PERMISSIONS.MATCH_SEED_MANAGE, name: "Quản lý Seed", description: "Đánh giá và khóa Seed theo trận; Admin và Người tổ chức có thể chỉnh Seed mặc định" },
   { key: PERMISSIONS.MATCH_TEAMS_VIEW, name: "Xem đội hình", description: "Xem đội hình đã xác nhận của trận" },
   { key: PERMISSIONS.MATCH_TEAMS_MANAGE, name: "Quản lý chia đội", description: "Tạo, chỉnh và xác nhận phiên bản đội hình" },

@@ -483,13 +483,13 @@ export async function confirmMatchTeamsAction(formData: FormData): Promise<Mutat
   }
   const totalGoalkeepers = goalkeeperCounts.reduce((sum, count) => sum + count, 0);
   if (goalkeeperCounts.some((count) => count > 1) || totalGoalkeepers < 2) {
-    return { ok: false, message: "Mỗi đội chỉ có tối đa một thủ môn và toàn đội hình cần ít nhất hai thủ môn để luân phiên." };
+    return { ok: false, message: "Mỗi đội chỉ có tối đa một GK và toàn đội hình cần ít nhất hai GK để luân phiên." };
   }
   if (participants.length < teams.length * 4 + totalGoalkeepers) {
-    return { ok: false, message: `Đội hình ${teams.length} đội với ${totalGoalkeepers} thủ môn cần ít nhất ${teams.length * 4 + totalGoalkeepers} người.` };
+    return { ok: false, message: `Đội hình ${teams.length} đội với ${totalGoalkeepers} GK cần ít nhất ${teams.length * 4 + totalGoalkeepers} người.` };
   }
   if (teams.some((team) => team.memberCount - team.goalkeeperCount < 4)) {
-    return { ok: false, message: "Mỗi đội cần ít nhất 4 cầu thủ sân; đội không có thủ môn sẽ mượn từ đội nghỉ." };
+    return { ok: false, message: "Mỗi đội cần ít nhất 4 cầu thủ sân; đội không có GK sẽ mượn từ đội nghỉ." };
   }
 
   const now = new Date();

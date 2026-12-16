@@ -251,11 +251,11 @@ function validateInput(participants: BalanceParticipant[], teamCount: number) {
   if (teamCount > participants.length) throw new Error("Số đội không được vượt quá số người tham gia.");
   if (participants.some((row) => !ACTIVE_SEED_TIERS.includes(row.seedTier))) throw new Error("Tất cả người tham gia phải có Seed Tier 1–7.");
   const goalkeeperCandidates = participants.filter((row) => row.goalkeeperAvailable).length;
-  if (goalkeeperCandidates < MINIMUM_SHARED_GOALKEEPERS) throw new Error("Cần ít nhất 2 người được chọn làm thủ môn để có thể luân phiên cho mượn.");
+  if (goalkeeperCandidates < MINIMUM_SHARED_GOALKEEPERS) throw new Error("Cần ít nhất 2 người được chọn làm GK để có thể luân phiên cho mượn.");
   const minimumParticipants = minimumParticipantsForTeams(teamCount, goalkeeperCandidates);
   if (participants.length < minimumParticipants) {
     const assignedGoalkeepers = plannedGoalkeeperCount(teamCount, goalkeeperCandidates);
-    throw new Error(`Chia ${teamCount} đội với ${assignedGoalkeepers} thủ môn cần ít nhất ${minimumParticipants} người (${teamCount * STARTING_OUTFIELD_COUNT} cầu thủ sân + ${assignedGoalkeepers} thủ môn).`);
+    throw new Error(`Chia ${teamCount} đội với ${assignedGoalkeepers} GK cần ít nhất ${minimumParticipants} người (${teamCount * STARTING_OUTFIELD_COUNT} cầu thủ sân + ${assignedGoalkeepers} GK).`);
   }
 }
 
@@ -269,16 +269,16 @@ export function generateBalancedTeams(
   if (locked.some((player) => player.lockedTeamIndex! < 1 || player.lockedTeamIndex! > teamCount)) throw new Error("Đội đã khóa không còn hợp lệ với số đội mới.");
   const lockedTeams: BalanceParticipant[][] = Array.from({ length: teamCount }, () => []);
   for (const player of locked) lockedTeams[player.lockedTeamIndex! - 1].push(player);
-  if (lockedTeams.some((team) => team.filter((row) => row.assignedAsGoalkeeper).length > 1)) throw new Error("Một đội đang khóa nhiều hơn một thủ môn.");
+  if (lockedTeams.some((team) => team.filter((row) => row.assignedAsGoalkeeper).length > 1)) throw new Error("Một đội đang khóa nhiều hơn một GK.");
 
   const unlocked = participants.filter((row) => !row.lockedTeamIndex);
   const lockedGoalkeeperCount = locked.filter((row) => row.assignedAsGoalkeeper).length;
   const availableKeepers = unlocked.filter((row) => row.goalkeeperAvailable);
   const goalkeeperCandidates = participants.filter((row) => row.goalkeeperAvailable || row.lockedAsGoalkeeper).length;
   const assignedGoalkeeperCount = plannedGoalkeeperCount(teamCount, goalkeeperCandidates);
-  if (lockedGoalkeeperCount > assignedGoalkeeperCount) throw new Error("Số thủ môn đã khóa vượt quá số thủ môn có thể phân công.");
+  if (lockedGoalkeeperCount > assignedGoalkeeperCount) throw new Error("Số GK đã khóa vượt quá số GK có thể phân công.");
   const keeperSlots = assignedGoalkeeperCount - lockedGoalkeeperCount;
-  if (availableKeepers.length < keeperSlots) throw new Error(`Cần thêm ${keeperSlots - availableKeepers.length} người có thể bắt gôn.`);
+  if (availableKeepers.length < keeperSlots) throw new Error(`Cần thêm ${keeperSlots - availableKeepers.length} người có thể làm GK.`);
 
   const goalkeeperTeamIndexes = new Set(lockedTeams.flatMap((team, index) => team.some((row) => row.assignedAsGoalkeeper) ? [index] : []));
   const remainingTeamIndexes = shuffled(lockedTeams.map((_, index) => index).filter((index) => !goalkeeperTeamIndexes.has(index)), random)
@@ -295,7 +295,7 @@ export function generateBalancedTeams(
     targetSizes[priorities[0].index] += 1;
     extraMembers -= 1;
   }
-  if (lockedTeams.some((team, index) => team.length > targetSizes[index])) throw new Error("Số người bị khóa khiến quân số hoặc phương án mượn thủ môn không thể cân bằng.");
+  if (lockedTeams.some((team, index) => team.length > targetSizes[index])) throw new Error("Số người bị khóa khiến quân số hoặc phương án mượn TM không thể cân bằng.");
 
   const candidates: Array<{ teams: BalanceParticipant[][]; cost: number; lineupSeedGap: number }> = [];
   for (let run = 0; run < INITIAL_CANDIDATE_COUNT; run += 1) {
@@ -436,10 +436,10 @@ export function generateBalancedTeams(
   const summaries = summarizeTeams(teams);
   if (summaries.some((team) => team.goalkeeperCount > 1)
     || summaries.reduce((sum, team) => sum + team.goalkeeperCount, 0) !== assignedGoalkeeperCount) {
-    throw new Error("Không thể phân bổ đúng số thủ môn đã chọn.");
+    throw new Error("Không thể phân bổ đúng số GK đã chọn.");
   }
   if (summaries.some((team) => team.memberCount - team.goalkeeperCount < STARTING_OUTFIELD_COUNT)) {
-    throw new Error("Mỗi đội cần ít nhất 4 cầu thủ sân; đội thiếu thủ môn sẽ mượn từ đội nghỉ.");
+    throw new Error("Mỗi đội cần ít nhất 4 cầu thủ sân; đội thiếu GK sẽ mượn từ đội nghỉ.");
   }
   if (spread(summaries.map((team) => team.tierCounts.TIER_1)) > 1) {
     throw new Error("Không thể phân bổ đều Tier 1; hãy mở khóa các cầu thủ đã giữ đội và thử lại.");

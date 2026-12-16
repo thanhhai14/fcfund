@@ -6,11 +6,13 @@ export function Disclosure({
   label,
   children,
   className,
+  triggerTooltip,
   defaultOpen = false,
 }: {
   label: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  triggerTooltip?: string;
   defaultOpen?: boolean;
 }) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -46,7 +48,10 @@ export function Disclosure({
       className={`disclosure ${className ?? ""}`}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>{label}</summary>
+      <summary aria-label={triggerTooltip}>
+        {label}
+        {triggerTooltip && <span className="disclosure-trigger-tooltip" aria-hidden="true">{triggerTooltip}</span>}
+      </summary>
       {open && <button type="button" className="disclosure-backdrop" onClick={close} aria-label="Đóng cửa sổ" />}
       <div className="disclosure-content">
         <button type="button" className="disclosure-close" onClick={close} aria-label="Đóng">×</button>

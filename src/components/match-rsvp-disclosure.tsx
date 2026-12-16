@@ -117,7 +117,7 @@ export function MatchRsvpDisclosure({
 
             <label className="match-rsvp-goalkeeper">
               <input type="checkbox" name="goalkeeperAvailable" defaultChecked={myGoalkeeperAvailable} />
-              <span><strong>Có thể chụp gôn</strong><small>Chỉ áp dụng khi bạn chọn Tham gia.</small></span>
+              <span><strong>Có thể làm GK</strong><small>Chỉ áp dụng khi bạn chọn Tham gia.</small></span>
             </label>
           </fieldset>
 

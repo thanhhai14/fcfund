@@ -30,7 +30,7 @@ export function MatchMemberReplacement({
   options: MemberSelectOption[];
 }) {
   return (
-    <Disclosure label={<><Icon name="transactions" /> <span>Thay</span></>} className="match-replacement-disclosure">
+    <Disclosure label={<Icon name="transactions" />} triggerTooltip="Thay cầu thủ" className="match-replacement-disclosure">
       <div className="replacement-heading">
         <span className="eyebrow">Điều chỉnh sau trận</span>
         <h3>Thay người trong {teamName}</h3>

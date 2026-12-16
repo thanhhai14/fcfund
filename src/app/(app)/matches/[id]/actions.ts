@@ -889,7 +889,7 @@ export async function addConfirmedMatchMemberAction(formData: FormData): Promise
     eq(matchTeams.id, teamId), eq(matchTeams.versionId, versionId),
   )).limit(1);
   if (!team) return { ok: false, message: "Đội được chọn không hợp lệ." };
-  if (assignedAsGoalkeeper && team.goalkeeperCount >= 1) return { ok: false, message: `${team.name} đã có thủ môn.` };
+  if (assignedAsGoalkeeper && team.goalkeeperCount >= 1) return { ok: false, message: `${team.name} đã có GK.` };
   const [member] = await db.select().from(members).where(and(
     eq(members.id, memberId), eq(members.clubId, actor.clubId), eq(members.status, "ACTIVE"),
   )).limit(1);
