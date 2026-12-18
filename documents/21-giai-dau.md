@@ -1,0 +1,38 @@
+# Giải đấu nội bộ
+
+Chạy migration 0026 trước khi triển khai. Kiểm thử luật: `npm run test:tournaments`.
+
+## Tổ chức
+
+Admin và Người tổ chức có quyền mặc định xem và tổ chức; Thủ quỹ và Thành viên chỉ xem giải đã chốt đội. Hai policy riêng: tournaments.view, tournaments.manage. Ban tổ chức chọn thành viên hoạt động cùng CLB, không mở RSVP. Điều lệ được lưu khi tạo; danh sách tham gia có thể đổi đến trước khi xác nhận đội hình.
+
+1. Chọn sân 5/7/11, 2–32 đội, quân số tối thiểu mỗi đội khi thi đấu, phí thẻ và thể thức. Chọn thành viên, chỉnh Tier 1–7 và GK. Giá trị ban đầu lấy từ Seed mặc định và vị trí mong muốn; chỉnh trong giải không ghi ngược.
+2. Seed của giải: tìm theo tên không dấu, lọc Tier, sắp xếp theo Tier hoặc tên. **Lưu Tier & GK** lưu toàn bộ danh sách, kể cả các dòng bị lọc, không bốc thăm hay sửa Seed chung. **Làm mới** tải lại bảng đã lưu của giải, hỏi trước khi bỏ chỉnh sửa. Khi Admin sửa Seed sau khi bốc, thay đổi chỉ áp dụng cho lần bốc tiếp theo, không thay đội hình nháp.
+   Bốc thăm: đủ số đội × cỡ sân và ít nhất một GK mỗi đội. GK chính có trọng số Seed 80%. Nếu dư ứng viên GK thì số còn lại đá sân. Vẫn ưu tiên phân bổ đều cầu thủ sân Tier 1, sau đó chọn phương án có chênh lệch Seed trung bình toàn đội thấp nhất trong các phương án thử. Không dùng lịch sử đồng đội, phong độ, thế mạnh hay vị trí sân.
+3. Bốc lần đầu và bốc lại đều tự trình chiếu kết quả đã lưu. Chọn Bỏ qua để công bố ngay, Xem đội hình để mở bản nháp. Với giải lớn, vòng quay hiển thị tối đa 32 người chưa công bố tại một thời điểm và tự cuộn tới đội nhận cầu thủ. Kiểm tra, đổi người trong bản nháp và xác nhận với tên mặc định. Chỉ Admin được bốc lại bản nháp. Xem lại dùng kết quả gốc, không chia lại đội.
+4. Sau khi chốt đội hình, chọn bốc lịch ngẫu nhiên hoặc **Tự chọn cặp đấu**. Với loại trực tiếp, chọn cặp mở màn và đội miễn vòng nếu có; với vòng tròn, chọn cặp vòng 1 và đội nghỉ nếu số đội lẻ; với vòng bảng, chọn cả bảng và cặp vòng 1. Mỗi đội phải xuất hiện đúng một lần. Hệ thống sinh phần lịch còn lại, cố định nhánh và chưa tự phân giờ hoặc sân.
+   Trước khi chốt, **Lưu đội hình nháp** lưu đổi đội mà không ghi đè kết quả bốc thăm gốc. Đổi danh sách tham gia sẽ bỏ bản chia cũ và yêu cầu bốc lại. Có thể xóa giải chưa có kết quả từ thẻ giải trong danh sách; thao tác có xác nhận và ghi nhật ký.
+5. Nhập sau trận, chọn GK của từng đội. Kết quả và thẻ được kiểm tra lại trên máy chủ. Admin có thể hủy để nhập lại, từ trận phụ thuộc cuối về trước.
+
+Sau khi chốt đội hình, ban tổ chức có thể chọn **Đổi tên đội** ngay ở phần Đội hình đã chốt, hoặc ở tab **Đội hình** nếu đã có lịch. Đổi tên không thay đổi cặp đấu, kết quả hay tên đội trong bản bốc thăm gốc.
+
+Sau khi bốc lịch, ban tổ chức có thể bổ sung hoặc thay cầu thủ ngoài danh sách giải ở tab **Đội hình**. Người thay GK nhận vị trí GK của đội. Không đổi cặp đấu hoặc đội hình gốc khi xem lại. Đội đã có kết quả không thể chỉnh danh sách bằng thao tác này.
+
+Thẻ đội sắp cầu thủ theo Tier 1–7, bằng Tier thì theo tên. Seed trung bình dùng chung khi bốc thăm và hiển thị trong Giải đấu, tính cả cầu thủ dự bị: lấy tổng điểm Seed có trọng số chia cho tổng trọng số, với cầu thủ sân tính 100% và GK tính 80%. Cách tính ở Trận đấu thường không đổi.
+Tab **Điều lệ** mở được từ lúc chuẩn bị giải. Người có quyền tổ chức có thể lưu văn bản thường hoặc HTML (tiêu đề, in đậm, danh sách, liên kết, bảng), sau đó nội dung hiển thị trong giải như một văn bản. Phần này lưu riêng với cấu hình thi đấu và mức phạt.
+
+Trong tab **Điều lệ**, người có quyền tổ chức có thể lưu lại mức phạt thẻ. Khi tạo giải hoặc cập nhật mức phạt, mỗi ô nhận số nguyên từ 1 đến 1.000.000.000 ₫ và tự thêm dấu phân cách hàng nghìn khi rời ô. Tiền phạt trong giải được tính lại cho cả thẻ đã ghi; không đổi thẻ, án treo giò, Fair Play hay công nợ chung.
+
+## Thể thức
+
+- Loại trực tiếp: miễn vòng đầu nếu cần; có thể chọn tranh hạng ba từ 4 đội. Nếu hòa, nhập tỷ số luân lưu phân định thắng thua, không nhập người đá và không cộng bàn cá nhân.
+- Vòng tròn 1 hoặc 2 lượt: thắng 3, hòa 1, thua 0. Bằng điểm xét điểm, hiệu số, bàn thắng đối đầu và xét lại nhóm còn hòa. Sau đó hiệu số, bàn thắng toàn bảng, Fair Play, cuối cùng dùng thứ tự bốc thăm đầu giải. Fair Play: vàng −1, hai vàng −3, đỏ trực tiếp −4, vàng và đỏ trực tiếp −5.
+- Kết hợp: tối thiểu 4 đội, 2 bảng, mỗi bảng 2 đội vào bán kết chéo. Chỉ mở bán kết khi mọi trận vòng bảng đã có kết quả.
+
+## Kỷ luật và thống kê
+
+Mỗi bàn có người ghi, kiến tạo tùy chọn và khác người ghi. Phản lưới chọn cầu thủ đối phương, không tính kiến tạo hoặc thành tích ghi bàn. Mỗi cầu thủ chọn một mức thẻ cho từng trận: vàng, hai vàng (chỉ tính tiền một đỏ), đỏ trực tiếp, hoặc vàng rồi đỏ trực tiếp (tính cả hai mức). Không cộng dồn vàng qua trận.
+
+Hai vàng cùng trận hoặc đỏ trực tiếp cấm đúng trận kế tiếp của đội trong giải, kể cả tranh hạng ba. Lượt miễn không tiêu án. Không mượn GK: chọn người đủ điều kiện cùng đội. Được đá thiếu nếu đủ tối thiểu; dưới ngưỡng chặn nhập, chưa có xử thua hành chính. Không chuyển án sang giải khác.
+
+Dữ liệu lưu theo CLB trong tournaments, gồm điều lệ, danh sách, đội gốc, đội chốt, thứ tự bốc, kết quả theo mã trận. Lịch, bảng, thống kê và án phạt được tính lại từ các dữ liệu này. Khóa bản ghi và kiểm tra revision chống ghi đè. Không tạo trận thường, khoản phải thu, giao dịch quỹ hay member_match_stats. Không có đường dẫn công khai trong bản này.

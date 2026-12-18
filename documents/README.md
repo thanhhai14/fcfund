@@ -31,4 +31,6 @@ Thư mục này là nguồn mô tả nghiệp vụ và cấu trúc dữ liệu t
 - [`17-tu-dong-ghi-nhan-tien-nop-qua-email-acb.md`](./17-tu-dong-ghi-nhan-tien-nop-qua-email-acb.md): thiết kế Gmail → Apps Script → API, mã thanh toán, cấu hình Subject/API key, chống trùng, hủy giao dịch và nguồn trong Thu & chi.
 - [`18-cai-dat-gmail-acb.md`](./18-cai-dat-gmail-acb.md): hướng dẫn migration, cấu hình Admin, Apps Script và kiểm tra mô phỏng trước khi bật ghi nhận thật.
 
+- [21-giai-dau.md](./21-giai-dau.md): Giải đấu nội bộ, chia đội, nhánh đấu, bảng điểm và kỷ luật.
+
 > Nghiệp vụ lõi và phần lớn schema vật lý đã được triển khai bằng Drizzle migration. Tài liệu trong thư mục này phải được đồng bộ theo source/migration hiện hành khi nghiệp vụ thay đổi.

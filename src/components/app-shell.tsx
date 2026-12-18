@@ -13,6 +13,7 @@ import { PushNotificationPrompt } from "./push-notification-prompt";
 const navItems = [
   { href: "/dashboard", label: "Tổng quan", icon: "house" },
   { href: "/matches", label: "Trận đấu", icon: "futbol" },
+  { href: "/tournaments", label: "Giải đấu", icon: "trophy" },
   { href: "/reports", label: "Báo cáo", icon: "chart" },
   { href: "/members", label: "Thành viên", icon: "users" },
   { href: "/charges", label: "Khoản phải thu", icon: "coins" },
@@ -81,7 +82,7 @@ export function AppShell({
           <span><strong>{clubName}</strong><small>Powered by {APP_NAME}</small></span>
         </Link>
         <nav className="sidebar-nav">
-          {navItems.map((item) => {
+          {navItems.filter(item => item.href !== "/tournaments" || mobileNavRoutes.includes(item.href)).map((item) => {
             const active = isActivePath(pathname, item.href);
             return (
               <Link

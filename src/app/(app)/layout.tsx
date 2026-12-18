@@ -27,6 +27,7 @@ export default async function DashboardLayout({
     can(PERMISSIONS.OTHER_MEMBER_BALANCES_VIEW),
   ]);
   const mobileNavRoutes = [
+    await can(PERMISSIONS.TOURNAMENTS_VIEW) ? "/tournaments" : null,
     canDashboard ? "/dashboard" : null,
     canMatches ? "/matches" : null,
     canChargesOwn || canChargesAll ? "/charges" : null,

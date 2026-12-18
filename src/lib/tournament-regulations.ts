@@ -1,0 +1,1 @@
+export const MAX_REGULATIONS_LENGTH = 30_000;

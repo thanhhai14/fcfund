@@ -183,6 +183,13 @@
       "when": 1796634494578,
       "tag": "0025_member_default_seeds",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797405604822,
+      "tag": "0026_tournaments",
+      "breakpoints": true
     }
   ]
 }

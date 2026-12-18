@@ -679,6 +679,17 @@ export const acbEmailImports = pgTable("acb_email_imports", {
   index("acb_email_fingerprint_idx").on(table.clubId, table.fingerprint),
 ]);
 
+export const tournaments = pgTable("tournaments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  clubId: uuid("club_id").references(() => clubs.id, { onDelete: "cascade" }).notNull(),
+  title: varchar("title", { length: 120 }).notNull(),
+  startsOn: date("starts_on").notNull(),
+  revision: integer("revision").default(1).notNull(),
+  state: jsonb("state").$type<import("@/lib/tournament").Tournament>().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  ...auditColumns,
+}, (table) => [index("tournament_club_date_idx").on(table.clubId, table.startsOn)]);
+
 export const activityLogs = pgTable(
   "activity_logs",
   {

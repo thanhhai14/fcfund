@@ -76,6 +76,8 @@ export function PendingButton({
   pendingLabel,
   title,
   ariaLabel,
+  name,
+  value,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -83,6 +85,8 @@ export function PendingButton({
   pendingLabel?: React.ReactNode;
   title?: string;
   ariaLabel?: string;
+  name?: string;
+  value?: string;
 }) {
   const { pending } = useFormStatus();
 
@@ -93,6 +97,8 @@ export function PendingButton({
       disabled={disabled || pending}
       aria-busy={pending}
       aria-label={ariaLabel}
+      name={name}
+      value={value}
       title={title}
     >
       {pending && <span className="button-spinner" aria-hidden="true" />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Icon } from "./icon";
@@ -12,6 +12,7 @@ import type { TeamDrawSnapshot } from "@/lib/team-draw-snapshot";
 
 
 export type TeamDrawData = TeamDrawSnapshot;
+export const DrawControls = createContext<{ draw: (data: FormData) => void; drawing: boolean } | null>(null);
 
 type DrawResult = { ok: boolean; message: string; draw?: TeamDrawData };
 type Participant = {
@@ -46,6 +47,8 @@ export function TeamDrawExperience({
   hasTeams,
   initialDraw,
   replayOnly = false,
+  tierOnly = false,
+  children,
   allowRegenerate = false,
 }: {
   action: (formData: FormData) => Promise<DrawResult>;
@@ -58,6 +61,8 @@ export function TeamDrawExperience({
   hasTeams: boolean;
   initialDraw?: TeamDrawData | null;
   replayOnly?: boolean;
+  tierOnly?: boolean;
+  children?: React.ReactNode;
   allowRegenerate?: boolean;
 }) {
   const router = useRouter();
@@ -134,19 +139,20 @@ export function TeamDrawExperience({
     return ordered;
   }
 
-  async function play(draw: TeamDrawData, introDelay = 600) {
+  async function play(draw: TeamDrawData, introDelay = 600, generating = false) {
     const run = ++sequence.current;
-    skipRequested.current = false;
+    if (!generating) skipRequested.current = false;
     dismissed.current = false;
     setPresentationDraw(draw);
     setOpen(true);
     setPhase("loading");
     setRevealed(draw.teams.flatMap((team) => team.members.filter((member) => member.isLocked).map((member) => member.participantId)));
     setActive(null);
-    await wait(introDelay);
+    if (!skipRequested.current) await wait(introDelay);
     if (run !== sequence.current) return;
     setPhase("countdown");
     for (const value of [3, 2, 1]) {
+      if (skipRequested.current) break;
       setCountdown(value);
       await wait(800);
       if (run !== sequence.current) return;
@@ -159,10 +165,15 @@ export function TeamDrawExperience({
       if (skipRequested.current) break;
       setActive(member);
       await nextPaint();
+      if (run !== sequence.current || skipRequested.current) break;
       const card = flyingRef.current;
       const sourceAvatar = poolSlotRefs.current.get(member.participantId)?.querySelector<HTMLElement>(".member-identity-avatar");
       const activeAvatar = card?.querySelector<HTMLElement>(".member-identity-avatar");
       const target = teamRefs.current.get(member.teamId);
+      if (tierOnly && target) {
+        target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        target.querySelector<HTMLElement>("li.waiting")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      }
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (card && target) {
         const from = card.getBoundingClientRect();
@@ -195,7 +206,7 @@ export function TeamDrawExperience({
     setRevealed(draw.teams.flatMap((team) => team.members.map((member) => member.participantId)));
     setActive(null);
     setPhase("complete");
-    router.refresh();
+    if (!children) router.refresh();
   }
 
   function skip() {
@@ -223,7 +234,7 @@ export function TeamDrawExperience({
         return result;
       }
       setLatestDraw(result.draw);
-      if (!dismissed.current) void play(result.draw, Math.max(0, 3000 - (Date.now() - openedAt.current)));
+      if (!dismissed.current) void play(result.draw, Math.max(0, 3000 - (Date.now() - openedAt.current)), true);
       else router.refresh();
       return result;
     },
@@ -234,9 +245,12 @@ export function TeamDrawExperience({
   const revealedSet = new Set(revealed);
   const lockedSet = new Set(draw?.teams.flatMap((team) => team.members.filter((member) => member.isLocked).map((member) => member.participantId)) ?? []);
   const poolExited = new Set([...revealed, ...lockedSet, ...(active ? [active.participantId] : [])]);
-  const poolRings = participants.length > 12
-    ? [participants.filter((_, index) => index % 2 === 0), participants.filter((_, index) => index % 2 === 1)]
-    : [participants];
+  const pool = tierOnly && participants.length > 32
+    ? participants.filter(p => !poolExited.has(p.participantId)).slice(0, 32)
+    : participants;
+  const poolRings = pool.length > 12
+    ? [pool.filter((_, index) => index % 2 === 0), pool.filter((_, index) => index % 2 === 1)]
+    : [pool];
   const totalMembers = draw?.teams.reduce((sum, team) => sum + team.members.length, 0) ?? participants.length;
   const replayLabel = latestDraw?.source === "LEGACY_FINAL_LINEUP" ? "Xem lại đội hình lịch sử" : "Xem lại bốc thăm";
   const stageLabel = draw?.source === "LEGACY_FINAL_LINEUP" ? "Đội hình lịch sử" : "Bốc thăm đội hình";
@@ -244,7 +258,7 @@ export function TeamDrawExperience({
   const density = maxTeamSize >= 8 || (draw?.teams.length ?? 0) >= 5 ? "dense" : maxTeamSize >= 6 ? "compact" : "normal";
 
   const stage = typeof document !== "undefined" && open ? createPortal(
-    <section className={`team-draw-stage ${phase} ${density}`} role="dialog" aria-modal="true" aria-label="Bốc thăm chia đội">
+    <section className={`team-draw-stage ${phase} ${density}${tierOnly ? " cup-draw-stage" : ""}`} role="dialog" aria-modal="true" aria-label="Bốc thăm chia đội">
       <header className="team-draw-header">
         <div><span className="eyebrow">{stageLabel}</span><strong>{matchLabel}</strong></div>
         <div className="team-draw-stage-actions">
@@ -273,12 +287,12 @@ export function TeamDrawExperience({
               ><MemberAvatar memberId={participant.memberId} name={participant.name} avatarVersion={participant.avatarVersion} /></span>)}
             </div>)}
           </div>}
-          {phase === "loading" && <div className="team-draw-loading"><strong>{pending ? "Đang cân bằng đội hình" : "Chuẩn bị công bố"}</strong><small>Seed · Vị trí · Thế mạnh · Phong độ</small></div>}
+          {phase === "loading" && <div className="team-draw-loading"><strong>{pending ? "Đang cân bằng đội hình" : "Chuẩn bị công bố"}</strong><small>{tierOnly ? "Seed giải · GK" : "Seed · Vị trí · Thế mạnh · Phong độ"}</small></div>}
           {phase === "countdown" && <strong className="team-draw-countdown" key={countdown}>{countdown}</strong>}
           {phase === "drawing" && active && <div ref={flyingRef} className="team-draw-player" style={{ "--destination-color": active.teamColor } as React.CSSProperties}>
             <MemberAvatar memberId={active.memberId} name={active.name} avatarVersion={active.avatarVersion} className="large" />
             <span className="team-draw-player-meta">
-              <strong>{active.name}</strong><small>{matchSeedLabel(active.seedTier, active.assignedAsGoalkeeper)} · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</small><b>{active.teamName}</b>
+              <strong>{active.name}</strong><small>{matchSeedLabel(active.seedTier, active.assignedAsGoalkeeper)}{!tierOnly && <> · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</>}</small><b>{active.teamName}</b>
             </span>
           </div>}
           {phase === "complete" && <div className="team-draw-complete"><Icon name="trophy" /><strong>Đội hình đã hoàn tất</strong><small>{totalMembers} cầu thủ · {draw?.teams.length ?? 0} đội</small></div>}
@@ -292,10 +306,10 @@ export function TeamDrawExperience({
               {team.members.map((member) => {
                 const memberDetail = participantMap.get(member.participantId);
                 const isRevealed = revealedSet.has(member.participantId);
-                return <li className={isRevealed ? "revealed" : "waiting"} key={member.participantId} title={member.name}>
+                return <li className={isRevealed ? "revealed" : "waiting"} key={member.participantId} title={isRevealed ? member.name : undefined}>
                   {isRevealed ? <span className="team-draw-member-entry">
                     <MemberAvatar memberId={member.memberId} name={member.name} avatarVersion={memberDetail?.avatarVersion ?? member.avatarVersion} />
-                    <span><strong>{member.name}</strong><small>{matchSeedLabel(member.seedTier, member.assignedAsGoalkeeper)} · {playerPositionsLabel(memberDetail?.desiredPositions)} · {Math.round((memberDetail?.formScore ?? 5000) / 100)} điểm</small></span>
+                    <span><strong>{member.name}</strong><small>{matchSeedLabel(member.seedTier, member.assignedAsGoalkeeper)}{!tierOnly && <> · {playerPositionsLabel(memberDetail?.desiredPositions)} · {Math.round((memberDetail?.formScore ?? 5000) / 100)} điểm</>}</small></span>
                   </span> : <span className="team-draw-member-waiting">Đang chờ…</span>}
                   {member.isLocked && <Icon name="shield" />}
                 </li>;
@@ -313,6 +327,16 @@ export function TeamDrawExperience({
     </section>,
     document.body,
   ) : null;
+
+  if (children) return <>
+    <DrawControls.Provider value={{ draw: (data) => {
+      beginGeneration();
+      startTransition(() => formAction(data));
+    }, drawing: pending || open || !!state?.draw }}>
+      {children}
+    </DrawControls.Provider>
+    {stage}
+  </>;
 
   if (replayOnly) return <>
     {latestDraw && <button className="button secondary" type="button" onClick={() => void play(latestDraw)}><Icon name="eye" /> {replayLabel}</button>}

@@ -1,0 +1,281 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { formatWholeVnd, MAX_TOURNAMENT_FINE, parsePositiveVnd } from "../src/lib/positive-vnd";
+import { sanitizeTournamentRegulations } from "../src/lib/sanitize-tournament-regulations";
+import { MAX_REGULATIONS_LENGTH } from "../src/lib/tournament-regulations";
+import {
+  drawTeams,
+  manualScheduleOrder,
+  openingScheduleSlots,
+  renameTournamentTeams,
+  changeTeamPlayer,
+  averageTournamentTeamSeed,
+  playersByTier,
+  eligibility,
+  record,
+  undo,
+  fine,
+  schedule,
+  standings,
+  type Rules,
+  type Tournament,
+  type Fixture,
+  type Result,
+} from "../src/lib/tournament";
+
+const parseFine = (value: unknown) => parsePositiveVnd(value, MAX_TOURNAMENT_FINE);
+assert.equal(sanitizeTournamentRegulations("Điều 1\nA < B & C"), "Điều 1<br />\nA &lt; B &amp; C");
+assert.equal(sanitizeTournamentRegulations(""), "");
+assert.equal(sanitizeTournamentRegulations(null), null);
+assert.equal(sanitizeTournamentRegulations("x".repeat(MAX_REGULATIONS_LENGTH + 1)), null);
+assert.equal(
+  sanitizeTournamentRegulations('<h2 class="custom">Điều 1</h2><ul><li><strong>Thể thức</strong></li></ul><a href="https://example.com">Lịch</a>'),
+  '<h2>Điều 1</h2><ul><li><strong>Thể thức</strong></li></ul><a href="https://example.com">Lịch</a>',
+);
+assert.equal(
+  sanitizeTournamentRegulations('<script>ignored</script><iframe>ignored</iframe><p onclick="ignored()">Điều 2</p><a href="javascript:ignored()">Lịch</a>'),
+  "<p>Điều 2</p><a>Lịch</a>",
+);
+assert.equal(formatWholeVnd(50000), "50.000");
+assert.equal(parseFine("50000"), 50000);
+assert.equal(parseFine("50.000"), 50000);
+assert.equal(parseFine("1.000.000.000"), MAX_TOURNAMENT_FINE);
+for (const value of [null, "", "0", "-50000", "+50000", "5.5", "5,5", "50,000", "1e3", "1.000.000.001", "50000\n"]) {
+  assert.equal(parseFine(value), null);
+}
+
+function setup(
+  count: number,
+  format: Rules["format"] = "cup",
+  size: Rules["size"] = 5,
+  legs: Rules["legs"] = 1,
+): Tournament {
+  const rules = {
+    count,
+    format,
+    size,
+    minimum: size - 1,
+    third: true,
+    legs,
+    yellow: 20000,
+    red: 50000,
+    venue: "",
+  };
+  const roster = Array.from({ length: count * size + 1 }, (_, i) => ({
+    id: randomUUID(),
+    name: "P" + i,
+    tier: i % 3 === 0 ? ("TIER_1" as const) : ("TIER_4" as const),
+    keeper: i < count,
+    avatar: null,
+  }));
+  const teams = drawTeams(roster, rules, Math.random);
+  assert(teams.every((team) => team.players.length >= size && team.players.filter((p) => p.keeper).length === 1));
+  assert.equal(new Set(teams.flatMap((team) => team.players.map((p) => p.id))).size, roster.length);
+  return {
+    teams,
+    rules,
+    roster,
+    results: {},
+    draw: structuredClone(teams),
+    confirmed: true,
+    order: teams.map((_, i) => i),
+  };
+}
+function blank(t: Tournament, m: Fixture): Result {
+  return {
+    score: [0, 0],
+    pens: m.group ? null : [4, 3],
+    goals: [],
+    cards: [],
+    keepers: [t.teams[m.sides[0]].players[0].id, t.teams[m.sides[1]].players[0].id],
+  };
+}
+for (const [format, counts] of [["cup", [2,3,4,5,8]], ["league", [2,3,4,5]], ["groups", [4,5,7,8]]] as const) {
+  for (const count of counts) {
+    const t = setup(count, format);
+    const slots = openingScheduleSlots(t);
+    const positions = slots.flatMap(group => group.entries.flatMap(entry => entry.positions));
+    assert.deepEqual([...positions].sort((a, b) => a - b), t.order);
+    t.order = manualScheduleOrder([...t.order].reverse().map(String), count);
+    const { games, rounds } = schedule(t);
+    const actual = format === "cup"
+      ? rounds[0].map(match => match.sides.filter(index => index >= 0))
+      : games.filter(match => match.round === "Vòng 1").map(match => match.sides);
+    const expected = slots.flatMap(group => group.entries
+      .filter(entry => format === "cup" || entry.positions.length === 2)
+      .map(entry => entry.positions.map(index => t.order[index])));
+    assert.deepEqual(actual, expected);
+  }
+}
+assert.throws(() => manualScheduleOrder(["", "1"], 2));
+assert.throws(() => manualScheduleOrder(["1", "1"], 2));
+assert.throws(() => manualScheduleOrder(["0", "2"], 2));
+assert.throws(() => manualScheduleOrder(["0"], 2));
+const named = setup(4);
+const priorDraw = structuredClone(named.draw);
+const priorOrder = [...named.order];
+const priorGames = schedule(named).games;
+assert.throws(() => renameTournamentTeams({ ...named, confirmed: false }, ["A", "B", "C", "D"]));
+assert.throws(() => renameTournamentTeams(named, [" A", "a ", "C", "D"]));
+renameTournamentTeams(named, [" Sao Đỏ ", "Biển Xanh", "Đội C", "Đội D"]);
+assert.equal(named.teams[0].name, "Sao Đỏ");
+assert.deepEqual(named.order, priorOrder);
+assert.deepEqual(named.draw, priorDraw);
+assert.deepEqual(schedule(named).games, priorGames);
+for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 16, 19, 32]) {
+  const t = setup(n);
+  const expected = n - 1 + Number(n >= 4);
+  assert.equal(schedule(t).games.length, expected);
+  for (let i = 0; i < expected; i++) {
+    const m = schedule(t).games.find((g) => !g.result)!;
+    assert(m.sides.every((s) => s >= 0));
+    record(t, m.id, blank(t, m));
+  }
+  assert(schedule(t).complete && schedule(t).champion >= 0);
+}
+for (const n of [4, 5, 6, 7, 8]) {
+  for (const format of ["league", "groups"] as const) {
+    const t = setup(n, format, 7, 2);
+    const { games, tables } = schedule(t);
+    const groupGames = games.filter((g) => g.group);
+    assert.equal(
+      groupGames.length,
+      tables.reduce((s, table) => s + table.rows.length * (table.rows.length - 1), 0),
+    );
+    assert.equal(new Set(groupGames.map((g) => g.sides.join("-"))).size, groupGames.length);
+    for (const m of groupGames) record(t, m.id, blank(t, m));
+    if (format === "groups") {
+      const [a, b, third, final] = schedule(t).games.slice(-4);
+      assert.equal(new Set([...a.sides, ...b.sides]).size, 4);
+      assert(a.sides.every((i) => i >= 0));
+      record(t, a.id, blank(t, a));
+      record(t, b.id, blank(t, b));
+      for (const id of [third.id, final.id]) {
+        const m = schedule(t).games.find((g) => g.id === id)!;
+        record(t, m.id, blank(t, m));
+      }
+      assert.throws(() => undo(t, groupGames[0].id));
+    }
+    assert(schedule(t).complete);
+  }
+}
+const t = setup(4, "cup", 11);
+assert.throws(() => drawTeams(t.roster.slice(1), t.rules, Math.random), /GK/);
+assert.throws(() => drawTeams(t.roster.slice(0, 43), t.rules, Math.random), /đủ/);
+const [semi, other] = schedule(t).games;
+const r = blank(t, semi);
+assert.throws(() => record(t, semi.id, { ...r, pens: null }));
+assert.throws(() => record(t, semi.id, { ...r, pens: [1, 1] }));
+const [a, b] = t.teams;
+const scorer = a.players[1].id;
+r.goals = [
+  { side: 0, scorer, assist: a.players[2].id, own: false },
+  { side: 1, scorer, assist: null, own: true },
+];
+assert.throws(() => record(t, semi.id, r));
+r.score = [1, 1];
+r.cards = [
+  { player: r.keepers[0], kind: "second" },
+  { player: b.players[2].id, kind: "red" },
+];
+assert.throws(() => record(t, semi.id, { ...r, goals: [{ ...r.goals[0], assist: scorer }, r.goals[1]] }));
+record(t, semi.id, r);
+assert.throws(() => record(t, semi.id, r));
+record(t, other.id, blank(t, other));
+const games = schedule(t).games;
+const third = games.at(-2)!,
+  final = games.at(-1)!;
+assert(eligibility(t, games, third).banned.has(b.players[2].id));
+assert(eligibility(t, games, final).banned.has(r.keepers[0]));
+const last = blank(t, final);
+assert.throws(() => record(t, final.id, last), /GK/);
+last.keepers[0] = scorer;
+record(t, final.id, last);
+assert.throws(() => undo(t, semi.id));
+undo(t, final.id);
+undo(t, semi.id);
+assert.equal(schedule(t).champion, -1);
+assert.equal(fine("second", t.rules), 50000);
+assert.equal(fine("both", t.rules), 70000);
+assert.equal(fine("second", { ...t.rules, yellow: 10000, red: 65000 }), 65000);
+assert.equal(fine("both", { ...t.rules, yellow: 10000, red: 65000 }), 75000);
+const sample = [
+  [0, 1, 1, 0],
+  [1, 2, 8, 0],
+  [0, 2, 0, 1],
+  [1, 3, 1, 0],
+  [0, 3, 1, 0],
+  [2, 3, 0, 1],
+];
+const rows = standings(
+  t.order,
+  sample.map(([x, y, g, h]) => ({
+    ...semi,
+    sides: [x, y],
+    result: { ...r, score: [g, h], cards: [], pens: null },
+  })),
+  t.teams,
+);
+assert.equal(rows[0].id, 0);
+assert(rows[1].gd > rows[0].gd);
+const league = setup(5, "league");
+const suspended = league.teams[1].players[0].id;
+let played = 0;
+for (const m of schedule(league).games) {
+  const next = blank(league, m);
+  const side = m.sides.indexOf(1);
+  if (side >= 0) {
+    const allowed = eligibility(league, schedule(league).games, m);
+    assert.equal(allowed.banned.has(suspended), played === 1);
+    if (played === 0) next.cards.push({ player: suspended, kind: "red" });
+    if (played === 1) next.keepers[side] = league.teams[1].players[1].id;
+    played++;
+  }
+  record(league, m.id, next);
+}
+assert.equal(played, 4);
+const noThird = setup(4);
+noThird.rules.third = false;
+assert.equal(schedule(noThird).games.length, 3);
+const transfers = setup(4);
+const sampleTeam = { name: "Seed", players: (["TIER_7","TIER_2","TIER_1","TIER_2","TIER_3","TIER_4"] as const).map((tier, i) => ({
+  id: String(i), name: String(i), tier, keeper: i === 0, avatar: null,
+})) };
+assert.deepEqual(playersByTier(sampleTeam.players).map(p => p.id), ["2","1","3","4","5","0"]);
+assert.equal(averageTournamentTeamSeed(sampleTeam), (7 + 6 + 6 + 5 + 4 + 0.8) / 5.8);
+assert.equal(averageTournamentTeamSeed({ ...sampleTeam, players: [] }), 0);
+assert.equal(sampleTeam.players[0].id, "0");
+// A low-Tier reserve reduces the average of the team receiving them. With equal
+// outfield starters, putting them with the stronger GK should narrow the gap.
+const reserveCase = [
+  { ...sampleTeam.players[0], id: "strong-gk", tier: "TIER_1" as const },
+  { ...sampleTeam.players[0], id: "weak-gk", tier: "TIER_7" as const },
+  ...Array.from({ length: 8 }, (_, i) => ({ ...sampleTeam.players[5], id: "field-" + i })),
+  { ...sampleTeam.players[5], id: "reserve", tier: "TIER_7" as const },
+];
+let rngState = 42;
+const reserveDraw = drawTeams(reserveCase, { ...transfers.rules, count: 2 }, () => {
+  rngState = (Math.imul(rngState, 1664525) + 1013904223) >>> 0;
+  return rngState / 2 ** 32;
+});
+const stronger = reserveDraw.find(team => team.players.some(p => p.id === "strong-gk"))!;
+assert(stronger.players.some(p => p.id === "reserve"));
+assert.deepEqual(reserveDraw.map(team => team.players.length).sort(), [5, 6]);
+const originalDraw = structuredClone(transfers.draw);
+const originalFixtures = schedule(transfers).games.map(game => game.sides);
+const newPlayer = { ...transfers.roster[0], id: randomUUID() };
+const oldKeeper = transfers.teams[0].players.find(p => p.keeper)!;
+changeTeamPlayer(transfers, 0, newPlayer, oldKeeper.id);
+assert(!transfers.roster.some(p => p.id === oldKeeper.id));
+assert(transfers.teams[0].players.some(p => p.id === newPlayer.id && p.keeper));
+assert.throws(() => changeTeamPlayer(transfers, 1, newPlayer));
+const addition = { ...newPlayer, id: randomUUID() };
+changeTeamPlayer(transfers, 1, addition);
+assert(transfers.teams[1].players.some(p => p.id === addition.id && !p.keeper));
+assert.deepEqual(transfers.draw, originalDraw);
+assert.deepEqual(schedule(transfers).games.map(game => game.sides), originalFixtures);
+const playedGame = schedule(transfers).games[0];
+record(transfers, playedGame.id, blank(transfers, playedGame));
+assert.throws(() => changeTeamPlayer(transfers, 0, { ...newPlayer, id: randomUUID() }), /đã có kết quả/);
+assert.throws(() => changeTeamPlayer(transfers, 2, { ...newPlayer, id: randomUUID() }, oldKeeper.id), /không thuộc đội/);
+console.log("Tournament tests passed.");
