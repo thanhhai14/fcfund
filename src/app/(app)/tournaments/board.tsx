@@ -4,6 +4,7 @@ import { MemberIdentity } from "@/components/member-identity";
 import { MutationForm, PendingButton, SubmitButton } from "@/components/mutation-form";
 import { teamColorForIndex } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
+import { tournamentStats } from "@/lib/tournament-stats";
 import { matchSeedLabel } from "@/lib/seed-tier";
 import { averageTournamentTeamSeed, cardNames, cupSnapshot, eligibility, fine, playersByTier, schedule, winner, type Fixture, type Tournament } from "@/lib/tournament";
 import { Score, type Save } from "./score";
@@ -111,24 +112,7 @@ function RenameTeams({ t, revision, action }: { t: Tournament; revision: number;
 }
 
 function Stats({ t }: { t: Tournament }) {
-  const players = t.teams.flatMap((team, teamIndex) =>
-    team.players.map((p) => ({ ...p, team: team.name, teamIndex, goals: 0, assists: 0, own: 0, yellow: 0, red: 0, fee: 0 })),
-  );
-  const byId = new Map(players.map((p) => [p.id, p]));
-  for (const r of Object.values(t.results)) {
-    for (const g of r.goals) {
-      const scorer = byId.get(g.scorer)!;
-      if (g.own) scorer.own++;
-      else scorer.goals++;
-      if (g.assist) byId.get(g.assist)!.assists++;
-    }
-    for (const c of r.cards) {
-      const player = byId.get(c.player)!;
-      if (c.kind !== "yellow") player.red++;
-      player.yellow += c.kind === "red" ? 0 : c.kind === "second" ? 2 : 1;
-      player.fee += fine(c.kind, t.rules);
-    }
-  }
+  const players = tournamentStats(t);
   return (
     <article className="cup-tile">
       <div className="cup-line">
@@ -146,7 +130,6 @@ function Stats({ t }: { t: Tournament }) {
           </thead>
           <tbody>
             {players
-              .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
               .map((p) => (
                 <tr key={p.id}>
                   <td>

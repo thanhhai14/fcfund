@@ -95,6 +95,8 @@ export type Result = z.infer<typeof resultSchema>;
 export type Tournament = {
   drawRevision?: number;
   regulationsHtml?: string;
+  regulationsSource?: "html" | "google_docs";
+  regulationsDocumentId?: string;
   roster: Player[];
   confirmed: boolean;
   rules: Rules;

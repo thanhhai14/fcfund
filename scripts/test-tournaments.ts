@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { newTournamentCode, normalizeTournamentCode } from "../src/lib/tournament-code";
+import { tournamentStats } from "../src/lib/tournament-stats";
 import { formatWholeVnd, MAX_TOURNAMENT_FINE, parsePositiveVnd } from "../src/lib/positive-vnd";
 import { sanitizeTournamentRegulations } from "../src/lib/sanitize-tournament-regulations";
-import { MAX_REGULATIONS_LENGTH } from "../src/lib/tournament-regulations";
+import { MAX_REGULATIONS_LENGTH, googleDocumentId, drivePreviewUrl } from "../src/lib/tournament-regulations";
 import {
   drawTeams,
   manualScheduleOrder,
@@ -24,6 +26,19 @@ import {
 } from "../src/lib/tournament";
 
 const parseFine = (value: unknown) => parsePositiveVnd(value, MAX_TOURNAMENT_FINE);
+const docId = "example_123-ABC";
+for (const link of [
+  `https://docs.google.com/document/d/${docId}/preview?tab=t.0`,
+  `https://docs.google.com/document/u/1/d/${docId}/edit#heading=h.123`,
+  `https://drive.google.com/file/d/${docId}/view?usp=sharing`,
+  drivePreviewUrl(docId),
+]) assert.equal(googleDocumentId(link), docId);
+for (const host of ["http://docs.google.com", "https://docs.google.com.evil.test", "https://other@docs.google.com"]) {
+  assert.equal(googleDocumentId(host + "/document/d/" + docId), null);
+}
+assert.equal(googleDocumentId("https://docs.google.com/document/d/e/123456789012/pub"), null);
+assert.equal(googleDocumentId("https://drive.google.com/open?id=123456789012"), null);
+assert.equal(drivePreviewUrl("../invalid/path"), "");
 assert.equal(sanitizeTournamentRegulations("Điều 1\nA < B & C"), "Điều 1<br />\nA &lt; B &amp; C");
 assert.equal(sanitizeTournamentRegulations(""), "");
 assert.equal(sanitizeTournamentRegulations(null), null);
@@ -42,6 +57,15 @@ assert.equal(parseFine("50.000"), 50000);
 assert.equal(parseFine("1.000.000.000"), MAX_TOURNAMENT_FINE);
 for (const value of [null, "", "0", "-50000", "+50000", "5.5", "5,5", "50,000", "1e3", "1.000.000.001", "50000\n"]) {
   assert.equal(parseFine(value), null);
+}
+
+for (let i = 0; i < 100; i++) {
+  const code = newTournamentCode();
+  assert.match(code, /^(?=.*[A-Z])(?=.*[2-9])[A-HJ-NP-Z2-9]{3}$/);
+  assert.equal(normalizeTournamentCode(code.toLowerCase()), code);
+}
+for (const invalid of ["", "ABC", "123", "A7", "A7K/", "A7K9", "A0O"]) {
+  assert.equal(normalizeTournamentCode(invalid), null);
 }
 
 function setup(
@@ -113,6 +137,7 @@ assert.throws(() => manualScheduleOrder(["0", "2"], 2));
 assert.throws(() => manualScheduleOrder(["0"], 2));
 const named = setup(4);
 const priorDraw = structuredClone(named.draw);
+assert.equal(tournamentStats(named).length, named.teams.flatMap(team => team.players).length);
 const priorOrder = [...named.order];
 const priorGames = schedule(named).games;
 assert.throws(() => renameTournamentTeams({ ...named, confirmed: false }, ["A", "B", "C", "D"]));
@@ -180,6 +205,10 @@ r.cards = [
 ];
 assert.throws(() => record(t, semi.id, { ...r, goals: [{ ...r.goals[0], assist: scorer }, r.goals[1]] }));
 record(t, semi.id, r);
+const cupStats = tournamentStats(t);
+assert.equal(cupStats.reduce((sum, p) => sum + p.goals + p.own, 0), 2);
+assert.equal(cupStats.find(p => p.id === r.keepers[0])?.yellow, 2);
+assert.equal(cupStats.filter(p => p.red).length, 2);
 assert.throws(() => record(t, semi.id, r));
 record(t, other.id, blank(t, other));
 const games = schedule(t).games;
@@ -194,6 +223,7 @@ record(t, final.id, last);
 assert.throws(() => undo(t, semi.id));
 undo(t, final.id);
 undo(t, semi.id);
+assert.equal(tournamentStats(t).some(p => p.goals || p.own || p.red), false);
 assert.equal(schedule(t).champion, -1);
 assert.equal(fine("second", t.rules), 50000);
 assert.equal(fine("both", t.rules), 70000);

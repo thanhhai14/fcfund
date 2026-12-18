@@ -1,6 +1,20 @@
 # Giải đấu nội bộ
 
-Chạy migration 0026 trước khi triển khai. Kiểm thử luật: `npm run test:tournaments`.
+Chạy migration 0026 và 0027 trước khi triển khai. Kiểm thử luật: `npm run test:tournaments`.
+
+## Chia sẻ giải đấu
+
+Sau khi chốt đội hình, Admin hoặc Người tổ chức chọn **Công khai giải đấu** ở đầu trang chi tiết, sau đó **Sao chép link** hoặc **Chia sẻ**. Mỗi giải mặc định chưa công khai. Đường dẫn dạng `/t/A7K` có 3 ký tự gồm chữ và số, không phân biệt hoa thường. Mã ngắn dễ đoán, không phải mật khẩu. Khi tắt hoặc xóa giải, mã cũ hết hiệu lực và không được cấp lại. Tắt chia sẻ không xóa bản sao hay ảnh preview đã được người khác lưu.
+
+Khách xem đội hình hiện hành, tên, ảnh, số áo, GK, lịch, kết quả, nhánh đấu, BXH theo thể thức, thống kê và điều lệ. Không gửi Seed, bản bốc thăm gốc hay dữ liệu tiền phạt từ cấu hình. **Toàn bộ văn bản điều lệ do người tổ chức nhập được công khai**, kể cả thông tin tài chính nếu tự viết vào đó.
+
+Trang kiểm tra phiên bản mỗi 30 giây khi đang xem (2 phút sau khi giải kết thúc), tạm ngưng khi ẩn trang và kiểm tra khi quay lại. Có nút làm mới thủ công. Chưa có lịch vẫn xem được đội hình và điều lệ.
+
+## Điều lệ từ Google Docs
+
+Trong **Điều lệ → Chỉnh sửa nội dung điều lệ**, chọn **Google Docs**, dán đường dẫn gốc Google Docs hoặc Google Drive, chọn **Xem trước** rồi **Lưu nội dung điều lệ**. Không dùng đường dẫn xuất bản `/pub`. Giải cũ mặc định dùng **Nhập trực tiếp**; đổi nguồn không xóa nội dung đã lưu của nguồn kia.
+
+FCFund chỉ lưu ID và nhúng Google Drive Preview khi mở tab, không nhập bản sao. Sau khi sửa trên Google, bấm **Tải lại** nếu bản xem trước chưa cập nhật. Nếu muốn khách xem không cần đăng nhập, cấp quyền **Bất kỳ ai có đường liên kết → Người xem** và kiểm tra bằng cửa sổ ẩn danh. Tài liệu sẽ hiển thị nguyên nội dung kể cả Seed, tiền phạt hoặc thông tin riêng nếu có. Muốn thu hồi quyền xem tài liệu, cần thay đổi quyền trên Google riêng.
 
 ## Tổ chức
 

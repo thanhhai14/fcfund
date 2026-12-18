@@ -1,0 +1,147 @@
+/* eslint-disable @next/next/no-img-element */
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { and, eq, inArray } from "drizzle-orm";
+import { db } from "@/db";
+import { avatars, memberProfiles, members } from "@/db/schema";
+import { publicCup } from "@/lib/public-tournament";
+import { formatDate } from "@/lib/format";
+import { getRequestOrigin } from "@/lib/request-origin";
+import { cardNames, eligibility, formats, schedule, winner, type Fixture } from "@/lib/tournament";
+import { tournamentStats } from "@/lib/tournament-stats";
+import { MemberIdentity } from "@/components/member-identity";
+import { CupDocument } from "@/components/cup-document";
+import { CupTeamName } from "../../(app)/tournaments/team-name";
+import { Viewer } from "./viewer";
+import "../../(app)/tournaments/cup.css";
+import "./public.css";
+
+export const dynamic = "force-dynamic";
+type Props = { params: Promise<{ token: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const cup = await publicCup((await params).token);
+  const robots = { index: false, follow: false };
+  if (!cup) return { robots, title: "Giải đấu không khả dụng" };
+  const title = cup.title + " · " + cup.club;
+  const description = formatDate(cup.date) + " · " + cup.t.teams.length + " đội · Lịch đấu, kết quả và thống kê";
+  const url = (await getRequestOrigin()) + "/t/" + cup.code;
+  return { robots, title, description, referrer: "no-referrer",
+    openGraph: { title, description, url, images: [url + "/opengraph-image?v=" + cup.revision] } };
+}
+
+export default async function PublicTournament({ params }: Props) {
+  const cup = await publicCup((await params).token);
+  if (!cup) notFound();
+  const { t, code, revision } = cup;
+  const { games, tables, rounds, complete, champion } = schedule(t);
+  const stats = tournamentStats(t);
+  const profiles = await db.select({ id: members.id, shirt: memberProfiles.shirtNumber, avatar: avatars.updatedAt })
+    .from(members).leftJoin(memberProfiles, eq(memberProfiles.memberId, members.id))
+    .leftJoin(avatars, and(eq(avatars.memberId, members.id), eq(avatars.clubId, cup.clubId)))
+    .where(and(eq(members.clubId, cup.clubId), inArray(members.id, stats.map(p => p.id))));
+  const profile = new Map(profiles.map(p => [p.id, p]));
+  const names = new Map(stats.map(p => [p.id, p.name]));
+  const played = games.filter(g => g.result);
+  const upcoming = games.filter(g => !g.result && g.sides.every(s => s >= 0));
+  const goals = played.reduce((sum, g) => sum + g.result!.score[0] + g.result!.score[1], 0);
+  const assets = "/api/public-tournaments/" + code + "/";
+  const team = (i: number) => <CupTeamName name={t.teams[i].name} index={i} />;
+  function player(p: typeof stats[number], squad = false) {
+    const info = profile.get(p.id);
+    const src = info?.avatar ? assets + p.teamIndex + "-" + p.position + "?v=" + revision : null;
+    return <MemberIdentity compact name={p.name} avatarUrl={src}
+      secondary={squad ? [info?.shirt != null ? "#" + info.shirt : "", p.keeper ? "GK" : ""].filter(Boolean).join(" · ") : team(p.teamIndex)} />;
+  }
+
+  function match(g: Fixture) {
+    const r = g.result;
+    const win = winner(g);
+    return <article key={g.id} className="cup-game">
+      <div className="cup-line"><small>{g.group && g.group !== "Chung" ? "Bảng " + g.group + " · " : ""}{g.round}</small>
+        <b>{r ? "Đã đấu" : g.sides.includes(-2) ? "Miễn vòng" : g.sides.includes(-1) ? "Chờ đội" : "Chưa đấu"}</b></div>
+      {g.sides.map((s, i) => <div key={i} className={"cup-side" + (s >= 0 && s === win ? " won" : "")}>
+        <span>{s >= 0 ? team(s) : g.labels[i]}</span><strong>{r?.score[i] ?? "–"}</strong>
+      </div>)}
+      {r?.pens && <small>Luân lưu: {r.pens.join(" – ")}</small>}
+      {r && <details><summary>Chi tiết trận</summary>
+        {g.sides.map((s, i) => <section key={s} className="public-events">
+          {team(s)}
+          <p>GK: {names.get(r.keepers[i])}</p>
+          {r.goals.filter(a => a.side === i).map((a, j) => <p key={j}>Bàn {j+1}: {names.get(a.scorer)}
+            {a.own ? " (phản lưới)" : a.assist ? " · Kiến tạo: " + names.get(a.assist) : ""}</p>)}
+          {r.cards.filter(c => t.teams[s].players.some(p => p.id === c.player)).map((c,j) =>
+            <p key={j}>{cardNames[c.kind]} · {names.get(c.player)}</p>)}
+        </section>)}
+      </details>}
+    </article>;
+  }
+
+  const rankings = tables.map(({ group, rows }) => <article className="cup-tile cup-stack" key={group}>
+    <h2>{group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group}</h2>
+    <div className="data-table-wrap"><table className="data-table">
+      <thead><tr>{["Hạng","Đội","Trận","T","H","B","BT","BB","HS","Fair Play","Điểm"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={r.id}><td>{i+1}</td><td>{team(r.id)}</td>
+        <td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf}</td><td>{r.ga}</td>
+        <td>{r.gd}</td><td>{r.fair}</td><td><strong>{r.points}</strong></td></tr>)}</tbody>
+    </table></div>
+  </article>);
+  const squads = <div className="cup-grid">{t.teams.map((s, i) => {
+    const next = games.find(g => !g.result && g.sides.includes(i));
+    const banned = next && eligibility(t, games, next).banned;
+    return <article key={i} className="cup-tile">
+      <div className="cup-line"><h3>{team(i)}</h3><small>{s.players.length} cầu thủ</small></div>
+      {stats.filter(p => p.teamIndex === i).sort((a,b) => a.name.localeCompare(b.name,"vi")).map(p =>
+        <div className="cup-line" key={p.position}>{player(p,true)}{banned?.has(p.id) && <b>Treo giò</b>}</div>)}
+    </article>;
+  })}</div>;
+  function leaders(field: "goals" | "assists", title: string) {
+    const top = stats.filter(p => p[field]).sort((a,b) => b[field]-a[field]).slice(0,3);
+    return <article className="cup-tile"><h3>{title}</h3>
+      {!top.length && <small>Chưa có dữ liệu</small>}
+      {top.map(p => <div className="cup-line" key={p.teamIndex+"-"+p.position}>{player(p)}<b>{p[field]}</b></div>)}
+    </article>;
+  }
+  const sections: Record<string, React.ReactNode> = {};
+  sections["Tổng quan"] = <div className="cup-stack">
+    {!games.length && <><p>Đã chốt đội hình. Ban tổ chức chưa công bố lịch thi đấu.</p>{squads}</>}
+    {!!upcoming.length && <><h2>Trận tiếp theo</h2><div className="cup-grid">{upcoming.slice(0,2).map(match)}</div></>}
+    {!!played.length && <><h2>Kết quả theo lịch</h2><div className="cup-grid">{played.slice(-2).reverse().map(match)}</div></>}
+    <div className="cup-grid">{leaders("goals","Ghi bàn nhiều nhất")}{leaders("assists","Kiến tạo nhiều nhất")}</div>
+    {rankings}
+  </div>;
+  if (games.length) sections["Lịch đấu & kết quả"] = <div className="cup-grid">{games.map(match)}</div>;
+  const third = games.find(g => g.id === "third");
+  if (rounds.length) sections["Nhánh đấu"] = <div className="cup-stack">
+    <div className="cup-bracket">{rounds.map(block => <section key={block[0].id} className="cup-round">
+      {block.map(g => <div className="cup-node" key={g.id}>{match(g)}</div>)}
+    </section>)}</div>{third && match(third)}
+  </div>;
+  if (tables.length) sections["BXH"] = <div className="cup-stack">{rankings}</div>;
+  sections["Đội hình"] = squads;
+  sections["Thống kê"] = <article className="cup-tile cup-stack">
+    <h2>{goals} bàn thắng · {played.length ? (goals/played.length).toLocaleString("vi-VN",{ maximumFractionDigits: 2 }) : "–"} bàn/trận</h2>
+    <div className="data-table-wrap"><table className="data-table">
+      <thead><tr>{["Cầu thủ","Bàn","Kiến tạo","Phản lưới","Vàng","Đỏ"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{stats.map(p => <tr key={p.teamIndex+"-"+p.position}><td>{player(p)}</td><td>{p.goals}</td><td>{p.assists}</td>
+        <td>{p.own}</td><td>{p.yellow}</td><td>{p.red}</td></tr>)}</tbody>
+    </table></div>
+  </article>;
+  sections["Điều lệ"] = <article className="cup-tile cup-stack"><h2>Điều lệ giải</h2>
+    <p>{formats[t.rules.format]} · Sân {t.rules.size} · Tối thiểu {t.rules.minimum} người mỗi đội khi thi đấu.</p>
+    {t.regulationsSource === "google_docs" ? <CupDocument id={t.regulationsDocumentId} /> :
+      t.regulationsHtml && <div className="cup-regulations-document" dangerouslySetInnerHTML={{ __html: t.regulationsHtml }} />}
+  </article>;
+  return <main className="cup public-cup cup-stack">
+    <header className="cup-hero">
+      <div className="cup-line"><div className="public-club">{cup.logo && <img src={assets+"logo"} width="40" height="40" alt="" />}{cup.club}</div>
+        <small>{complete ? "Đã kết thúc" : played.length ? "Đang diễn ra" : "Sắp diễn ra"}</small></div>
+      <h1>{cup.title}</h1>
+      <p>{[formatDate(cup.date), t.rules.venue, formats[t.rules.format], "Sân "+t.rules.size].filter(Boolean).join(" · ")}</p>
+      <div className="public-counts"><strong>{t.teams.length} đội</strong><strong>{stats.length} cầu thủ</strong>
+        <strong>{games.length ? played.length+" / "+games.length+" trận" : "Chờ xếp lịch"}</strong></div>
+      {complete && <h2>Vô địch · {team(champion)}</h2>}
+    </header>
+    <Viewer path={"/t/"+code} revision={revision} complete={complete} sections={sections} />
+  </main>;
+}

@@ -690,6 +690,14 @@ export const tournaments = pgTable("tournaments", {
   ...auditColumns,
 }, (table) => [index("tournament_club_date_idx").on(table.clubId, table.startsOn)]);
 
+// Keep retired short codes reserved, even if the tournament is deleted.
+export const tournamentLinks = pgTable("tournament_links", {
+  code: varchar("code", { length: 3 }).primaryKey(),
+  tournamentId: uuid("tournament_id").references(() => tournaments.id, { onDelete: "set null" }).unique(),
+  publishedAt: timestamp("published_at", { withTimezone: true }).defaultNow().notNull(),
+  publishedBy: uuid("published_by").references(() => users.id, { onDelete: "set null" }),
+});
+
 export const activityLogs = pgTable(
   "activity_logs",
   {

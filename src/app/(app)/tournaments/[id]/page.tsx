@@ -9,6 +9,9 @@ import { formats, schedule } from "@/lib/tournament";
 import { formatDate } from "@/lib/format";
 import { Icon } from "@/components/icon";
 import { Board } from "../board";
+import { tournamentLinks } from "@/db/schema";
+import { ShareCup } from "../share-cup";
+import { getRequestOrigin } from "@/lib/request-origin";
 import { updateTournament } from "../actions";
 import { ChangePlayer, TournamentManagement } from "../management";
 
@@ -26,6 +29,8 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   const t = row.state,
     r = t.rules;
   const action = updateTournament.bind(null, id, row.revision);
+  const [link] = manage && t.confirmed ? await db.select({ code: tournamentLinks.code })
+    .from(tournamentLinks).where(eq(tournamentLinks.tournamentId, id)) : [];
   const available = manage ? await db
     .select({ id: members.id, name: members.fullName, tier: memberDefaultSeeds.seedTier,
       positions: memberProfiles.desiredPositions, avatar: avatars.updatedAt })
@@ -56,6 +61,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
           {formats[r.format]} · Sân {r.size} · {r.count} đội · {t.roster.length} cầu thủ
         </p>
       </header>
+      {manage && t.confirmed && <ShareCup action={action} url={link ? (await getRequestOrigin()) + "/t/" + link.code : ""} />}
       <Board
         key={t.confirmed ? "confirmed-" + t.order.length + "-" + Object.keys(t.results).length : "draft-" + (t.drawRevision ?? 0)}
         t={t}

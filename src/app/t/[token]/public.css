@@ -1,0 +1,43 @@
+.public-cup {
+  --brand-primary: #cf3765;
+  width: min(1140px, 100%);
+  margin: auto;
+  padding: clamp(12px, 3vw, 32px);
+  padding-bottom: 64px;
+}
+.public-cup .cup-hero {
+  margin: 0;
+  background: radial-gradient(circle at 90% 120%, #195c83, transparent 52%), #082e4b;
+}
+.public-club, .public-counts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.public-club img { object-fit: contain; }
+.public-cup .cup-hero h1 { margin: 20px 0 8px; line-height: 1.15; }
+.public-counts {
+  margin-top: 20px;
+  border-top: 1px solid #ffffff42;
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.public-counts strong + strong { padding-left: 12px; border-left: 1px solid #ffffff55; }
+.public-cup .cup-hero h2 { margin-top: 16px; }
+.public-cup .cup-hero .cup-team-name { background: white; }
+.public-cup .cup-tabs { gap: 2px; }
+.public-cup .cup-tabs button:last-child { margin-left: auto; }
+.public-cup .cup-tabs button[aria-pressed=true] { background: white; }
+.public-cup .cup-grid { align-items: start; }
+.public-cup .data-table-wrap { min-width: 0; overflow-x: auto; }
+.public-cup .public-events { padding-block: 8px; line-height: 1.65; }
+.public-cup .cup-side.won strong { background: #e0f6ea; padding: 0 5px; }
+.public-cup .cup-game summary { color: var(--cup-muted); }
+.public-cup .cup-game details { border-top: 1px solid var(--line); }
+@media (max-width: 600px) {
+  .public-cup .cup-hero { padding: 16px; }
+  .public-cup .cup-grid { grid-template-columns: minmax(0,1fr); }
+  .public-counts { gap: 8px; font-size: 13px; }
+  .public-counts strong + strong { padding-left: 8px; }
+}

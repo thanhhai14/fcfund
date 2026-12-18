@@ -1,12 +1,58 @@
 "use client";
 
+import { useState } from "react";
+import { CupDocument } from "@/components/cup-document";
 import { MutationForm, SubmitButton } from "@/components/mutation-form";
 import { PositiveVndInput } from "@/components/positive-vnd-input";
 import { formatMoney } from "@/lib/format";
 import { MAX_TOURNAMENT_FINE } from "@/lib/positive-vnd";
-import { MAX_REGULATIONS_LENGTH } from "@/lib/tournament-regulations";
+import { MAX_REGULATIONS_LENGTH, drivePreviewUrl, googleDocumentId } from "@/lib/tournament-regulations";
 import type { Tournament } from "@/lib/tournament";
 import type { Save } from "./score";
+
+function RegulationsEditor({ t, action }: { t: Tournament; action: Save }) {
+  const [source, setSource] = useState<string>(t.regulationsSource ?? "html");
+  const [url, setUrl] = useState(drivePreviewUrl(t.regulationsDocumentId));
+  const [html, setHtml] = useState(t.regulationsHtml ?? "");
+  const [preview, setPreview] = useState(false);
+  const id = googleDocumentId(url);
+  return <details onToggle={event => { if (!event.currentTarget.open) setPreview(false); }}>
+    <summary>Chỉnh sửa nội dung điều lệ</summary>
+    <MutationForm action={action} className="cup-stack" closeDisclosureOnSuccess>
+      <input type="hidden" name="op" value="regulations" />
+      <label>Nguồn nội dung
+        <select name="regulationsSource" value={source} onChange={e => {
+          setSource(e.target.value);
+          setPreview(false);
+        }}>
+          <option value="html">Nhập trực tiếp</option>
+          <option value="google_docs">Google Docs</option>
+        </select>
+      </label>
+      {source === "google_docs" ? <>
+        <label>Liên kết Google Docs hoặc Drive
+          <input type="url" name="documentUrl" required maxLength={2048} value={url}
+            placeholder="https://docs.google.com/document/d/…/edit"
+            onChange={e => { setUrl(e.target.value); setPreview(false); }} />
+        </label>
+        {url && !id && <p role="alert" className="cup-alert">Dán đường dẫn tài liệu gốc, không dùng link công bố /pub.</p>}
+        <small>Để khách xem không cần đăng nhập, chọn “Bất kỳ ai có đường liên kết” → “Người xem” trên Google.
+          Kiểm tra bằng cửa sổ ẩn danh. Mọi nội dung trong tài liệu, kể cả Seed và tiền phạt, sẽ hiển thị.
+          Tắt chia sẻ giải không thu hồi quyền trên Google.</small>
+        <button className="button secondary" type="button" disabled={!id}
+          aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? "Đóng xem trước" : "Xem trước"}</button>
+        {preview && id && <CupDocument id={id} />}
+      </> : <>
+        <label>Nội dung điều lệ (văn bản hoặc HTML)
+          <textarea name="regulationsHtml" rows={12} maxLength={MAX_REGULATIONS_LENGTH}
+            value={html} onChange={e => setHtml(e.target.value)} aria-describedby="cup-regulations-hint" />
+        </label>
+        <small id="cup-regulations-hint">Bạn có thể nhập văn bản thường hoặc dán HTML có tiêu đề, danh sách, liên kết và bảng.</small>
+      </>}
+      <SubmitButton disabled={source === "google_docs" && !id}>Lưu nội dung điều lệ</SubmitButton>
+    </MutationForm>
+  </details>;
+}
 
 export function TournamentRegulations({ t, manage, action, revision }: {
   t: Tournament; manage: boolean; action: Save; revision: number;
@@ -16,28 +62,10 @@ export function TournamentRegulations({ t, manage, action, revision }: {
     <section className="cup-stack" aria-label="Điều lệ giải">
       <article className="cup-tile cup-stack">
         <h2>Nội dung điều lệ</h2>
-        {t.regulationsHtml
+        {t.regulationsSource === "google_docs" ? <CupDocument id={t.regulationsDocumentId} /> : t.regulationsHtml
           ? <div className="cup-regulations-document" dangerouslySetInnerHTML={{ __html: t.regulationsHtml }} />
           : <p>Chưa có nội dung điều lệ.</p>}
-        {manage && <details>
-          <summary>Chỉnh sửa nội dung điều lệ</summary>
-          <MutationForm action={action} className="cup-stack" closeDisclosureOnSuccess>
-            <input type="hidden" name="op" value="regulations" />
-            <label>
-              Nội dung điều lệ (văn bản hoặc HTML)
-              <textarea
-                key={t.regulationsHtml}
-                name="regulationsHtml"
-                rows={12}
-                maxLength={MAX_REGULATIONS_LENGTH}
-                defaultValue={t.regulationsHtml ?? ""}
-                aria-describedby="cup-regulations-hint"
-              />
-            </label>
-            <small id="cup-regulations-hint">Bạn có thể nhập văn bản thường hoặc dán HTML có tiêu đề, danh sách, liên kết và bảng.</small>
-            <SubmitButton>Lưu nội dung điều lệ</SubmitButton>
-          </MutationForm>
-        </details>}
+        {manage && <RegulationsEditor key={revision} t={t} action={action} />}
       </article>
       <article className="cup-tile cup-stack">
         <h2>Cấu hình thi đấu</h2>

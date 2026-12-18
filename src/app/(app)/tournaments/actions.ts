@@ -6,12 +6,14 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { activityLogs, avatars, memberDefaultSeeds, members, tournaments } from "@/db/schema";
+import { activityLogs, avatars, memberDefaultSeeds, members, tournaments, tournamentLinks } from "@/db/schema";
+import { newTournamentCode } from "@/lib/tournament-code";
 import { can, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { isActiveSeedTier } from "@/lib/seed-tier";
 import { MAX_TOURNAMENT_FINE, parsePositiveVnd } from "@/lib/positive-vnd";
 import { sanitizeTournamentRegulations } from "@/lib/sanitize-tournament-regulations";
+import { googleDocumentId } from "@/lib/tournament-regulations";
 import { changeTeamPlayer, cupSnapshot, drawTeams, manualScheduleOrder, record, renameTournamentTeams, rulesSchema, RuleError, shuffle, undo, type Tournament } from "@/lib/tournament";
 
 const random = () => randomInt(2 ** 32) / 2 ** 32;
@@ -113,10 +115,33 @@ export async function updateTournament(id: string, revision: number, form: FormD
         });
         await tx.delete(tournaments).where(where);
         return null;
+      } else if (op === "publish" && t.confirmed) {
+        const [link] = await tx.select().from(tournamentLinks).where(eq(tournamentLinks.tournamentId, id));
+        if (link) throw new RuleError("Giải đã được chia sẻ.");
+        let created = false;
+        for (let attempt = 0; attempt < 20 && !created; attempt++) {
+          const rows = await tx.insert(tournamentLinks).values({
+            tournamentId: id, code: newTournamentCode(), publishedBy: actor.id,
+          }).onConflictDoNothing().returning();
+          created = rows.length === 1;
+        }
+        if (!created) throw new RuleError("Không tạo được mã chia sẻ. Vui lòng thử lại.");
+        message = "Công khai giải đấu";
+      } else if (op === "unpublish") {
+        await tx.update(tournamentLinks).set({ tournamentId: null }).where(eq(tournamentLinks.tournamentId, id));
+        message = "Tắt chia sẻ giải đấu";
       } else if (op === "regulations") {
-        const html = sanitizeTournamentRegulations(form.get("regulationsHtml"));
-        if (html === null) throw new RuleError("Nội dung điều lệ quá dài hoặc không hợp lệ.");
-        t.regulationsHtml = html;
+        const source = form.get("regulationsSource") ?? "html";
+        if (source === "google_docs") {
+          const documentId = googleDocumentId(form.get("documentUrl"));
+          if (!documentId) throw new RuleError("Dùng liên kết gốc Google Docs hoặc Drive, không dùng bản công bố /pub.");
+          t.regulationsDocumentId = documentId;
+        } else if (source === "html") {
+          const html = sanitizeTournamentRegulations(form.get("regulationsHtml"));
+          if (html === null) throw new RuleError("Nội dung điều lệ quá dài hoặc không hợp lệ.");
+          t.regulationsHtml = html;
+        } else throw new RuleError("Nguồn điều lệ không hợp lệ.");
+        t.regulationsSource = source;
         message = "Cập nhật nội dung điều lệ giải";
       } else if (op === "fees") {
         const fees = readFees(form);
@@ -235,6 +260,8 @@ export async function updateTournament(id: string, revision: number, form: FormD
           revision,
           teamNames: op === "rename-teams" ? row.state.teams.map(team => team.name) : undefined,
           regulationsHtml: op === "regulations" ? row.state.regulationsHtml ?? "" : undefined,
+          regulationsSource: op === "regulations" ? row.state.regulationsSource ?? "html" : undefined,
+          regulationsDocumentId: op === "regulations" ? row.state.regulationsDocumentId : undefined,
           fees: op === "fees" ? { yellow: row.state.rules.yellow, red: row.state.rules.red } : undefined,
           result: op === "undo" ? row.state.results[game] : undefined,
           seeds:
@@ -244,6 +271,8 @@ export async function updateTournament(id: string, revision: number, form: FormD
           revision: revision + 1,
           teamNames: op === "rename-teams" ? t.teams.map(team => team.name) : undefined,
           regulationsHtml: op === "regulations" ? t.regulationsHtml : undefined,
+          regulationsSource: op === "regulations" ? t.regulationsSource : undefined,
+          regulationsDocumentId: op === "regulations" ? t.regulationsDocumentId : undefined,
           order: op === "schedule" || op === "manual-schedule" ? t.order : undefined,
           fees: op === "fees" ? { yellow: t.rules.yellow, red: t.rules.red } : undefined,
           game,
