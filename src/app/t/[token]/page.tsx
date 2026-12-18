@@ -11,8 +11,10 @@ import { cardNames, eligibility, formats, schedule, winner, type Fixture } from 
 import { tournamentStats } from "@/lib/tournament-stats";
 import { MemberIdentity } from "@/components/member-identity";
 import { CupDocument } from "@/components/cup-document";
+import { TournamentHero } from "@/components/tournament-banner";
 import { CupTeamName } from "../../(app)/tournaments/team-name";
 import { Viewer } from "./viewer";
+import { PublicRoster } from "./roster";
 import "../../(app)/tournaments/cup.css";
 import "./public.css";
 
@@ -24,7 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const robots = { index: false, follow: false };
   if (!cup) return { robots, title: "Giải đấu không khả dụng" };
   const title = cup.title + " · " + cup.club;
-  const description = formatDate(cup.date) + " · " + cup.t.teams.length + " đội · Lịch đấu, kết quả và thống kê";
+  const description = formatDate(cup.date) + " · " + cup.t.rules.count + " đội · " + cup.playerCount +
+    (cup.t.confirmed ? " cầu thủ · Đội hình và lịch đấu" : " cầu thủ · Đang chuẩn bị giải");
   const url = (await getRequestOrigin()) + "/t/" + cup.code;
   return { robots, title, description, referrer: "no-referrer",
     openGraph: { title, description, url, images: [url + "/opengraph-image?v=" + cup.revision] } };
@@ -39,12 +42,13 @@ export default async function PublicTournament({ params }: Props) {
   const profiles = await db.select({ id: members.id, shirt: memberProfiles.shirtNumber, avatar: avatars.updatedAt })
     .from(members).leftJoin(memberProfiles, eq(memberProfiles.memberId, members.id))
     .leftJoin(avatars, and(eq(avatars.memberId, members.id), eq(avatars.clubId, cup.clubId)))
-    .where(and(eq(members.clubId, cup.clubId), inArray(members.id, stats.map(p => p.id))));
+    .where(and(eq(members.clubId, cup.clubId), inArray(members.id, (t.confirmed ? stats : t.roster).map(p => p.id))));
   const profile = new Map(profiles.map(p => [p.id, p]));
   const names = new Map(stats.map(p => [p.id, p.name]));
   const played = games.filter(g => g.result);
   const upcoming = games.filter(g => !g.result && g.sides.every(s => s >= 0));
-  const goals = played.reduce((sum, g) => sum + g.result!.score[0] + g.result!.score[1], 0);
+  const onField = played.filter(g => g.result?.forfeit === undefined);
+  const goals = onField.reduce((sum, g) => sum + g.result!.goals.length, 0);
   const assets = "/api/public-tournaments/" + code + "/";
   const team = (i: number) => <CupTeamName name={t.teams[i].name} index={i} />;
   function player(p: typeof stats[number], squad = false) {
@@ -59,13 +63,14 @@ export default async function PublicTournament({ params }: Props) {
     const win = winner(g);
     return <article key={g.id} className="cup-game">
       <div className="cup-line"><small>{g.group && g.group !== "Chung" ? "Bảng " + g.group + " · " : ""}{g.round}</small>
-        <b>{r ? "Đã đấu" : g.sides.includes(-2) ? "Miễn vòng" : g.sides.includes(-1) ? "Chờ đội" : "Chưa đấu"}</b></div>
+        <b>{r?.forfeit !== undefined ? "Xử thua 0–3" : r ? "Đã đấu" : g.sides.includes(-2) ? "Miễn vòng" : g.sides.includes(-1) ? "Chờ đội" : "Chưa đấu"}</b></div>
       {g.sides.map((s, i) => <div key={i} className={"cup-side" + (s >= 0 && s === win ? " won" : "")}>
         <span>{s >= 0 ? team(s) : g.labels[i]}</span><strong>{r?.score[i] ?? "–"}</strong>
       </div>)}
       {r?.pens && <small>Luân lưu: {r.pens.join(" – ")}</small>}
       {r && <details><summary>Chi tiết trận</summary>
-        {g.sides.map((s, i) => <section key={s} className="public-events">
+        {r.forfeit !== undefined ? <p>{team(g.sides[r.forfeit])} bị xử thua 0–3. Không tính bàn cá nhân.</p> :
+        g.sides.map((s, i) => <section key={s} className="public-events">
           {team(s)}
           <p>GK: {names.get(r.keepers[i])}</p>
           {r.goals.filter(a => a.side === i).map((a, j) => <p key={j}>Bàn {j+1}: {names.get(a.scorer)}
@@ -103,11 +108,16 @@ export default async function PublicTournament({ params }: Props) {
     </article>;
   }
   const sections: Record<string, React.ReactNode> = {};
+  const roster = !t.confirmed && <PublicRoster players={t.roster.map((p, position) => ({
+    name: p.name, keeper: p.keeper, tier: p.tier, position,
+    avatarUrl: profile.get(p.id)?.avatar ? assets + "roster-" + position + "?v=" + revision : null,
+  }))} />;
   sections["Tổng quan"] = <div className="cup-stack">
-    {!games.length && <><p>Đã chốt đội hình. Ban tổ chức chưa công bố lịch thi đấu.</p>{squads}</>}
+    {!t.confirmed && <><p>Đội hình sẽ được công bố tại đây sau khi ban tổ chức xác nhận.</p>{roster}</>}
+    {t.confirmed && !games.length && <><p>Đã chốt đội hình. Ban tổ chức chưa công bố lịch thi đấu.</p>{squads}</>}
     {!!upcoming.length && <><h2>Trận tiếp theo</h2><div className="cup-grid">{upcoming.slice(0,2).map(match)}</div></>}
     {!!played.length && <><h2>Kết quả theo lịch</h2><div className="cup-grid">{played.slice(-2).reverse().map(match)}</div></>}
-    <div className="cup-grid">{leaders("goals","Ghi bàn nhiều nhất")}{leaders("assists","Kiến tạo nhiều nhất")}</div>
+    {!!played.length && <div className="cup-grid">{leaders("goals","Ghi bàn nhiều nhất")}{leaders("assists","Kiến tạo nhiều nhất")}</div>}
     {rankings}
   </div>;
   if (games.length) sections["Lịch đấu & kết quả"] = <div className="cup-grid">{games.map(match)}</div>;
@@ -118,9 +128,11 @@ export default async function PublicTournament({ params }: Props) {
     </section>)}</div>{third && match(third)}
   </div>;
   if (tables.length) sections["BXH"] = <div className="cup-stack">{rankings}</div>;
-  sections["Đội hình"] = squads;
-  sections["Thống kê"] = <article className="cup-tile cup-stack">
-    <h2>{goals} bàn thắng · {played.length ? (goals/played.length).toLocaleString("vi-VN",{ maximumFractionDigits: 2 }) : "–"} bàn/trận</h2>
+  if (t.confirmed) sections["Đội hình"] = squads;
+  else sections["Thành viên"] = roster;
+  if (played.length) sections["Thống kê"] = <article className="cup-tile cup-stack">
+    <h2>{goals} bàn thắng · {onField.length ? (goals/onField.length).toLocaleString("vi-VN",{ maximumFractionDigits: 2 }) : "–"} bàn/trận</h2>
+    {onField.length !== played.length && <small>Thống kê bàn thắng không tính các trận xử thua.</small>}
     <div className="data-table-wrap"><table className="data-table">
       <thead><tr>{["Cầu thủ","Bàn","Kiến tạo","Phản lưới","Vàng","Đỏ"].map(h => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{stats.map(p => <tr key={p.teamIndex+"-"+p.position}><td>{player(p)}</td><td>{p.goals}</td><td>{p.assists}</td>
@@ -133,15 +145,15 @@ export default async function PublicTournament({ params }: Props) {
       t.regulationsHtml && <div className="cup-regulations-document" dangerouslySetInnerHTML={{ __html: t.regulationsHtml }} />}
   </article>;
   return <main className="cup public-cup cup-stack">
-    <header className="cup-hero">
+    <TournamentHero src={assets + "banner"} banner={t.banner} title={cup.title}>
       <div className="cup-line"><div className="public-club">{cup.logo && <img src={assets+"logo"} width="40" height="40" alt="" />}{cup.club}</div>
-        <small>{complete ? "Đã kết thúc" : played.length ? "Đang diễn ra" : "Sắp diễn ra"}</small></div>
+        <small>{!t.confirmed ? "Đang chuẩn bị" : complete ? "Đã kết thúc" : played.length ? "Đang diễn ra" : "Sắp diễn ra"}</small></div>
       <h1>{cup.title}</h1>
       <p>{[formatDate(cup.date), t.rules.venue, formats[t.rules.format], "Sân "+t.rules.size].filter(Boolean).join(" · ")}</p>
-      <div className="public-counts"><strong>{t.teams.length} đội</strong><strong>{stats.length} cầu thủ</strong>
-        <strong>{games.length ? played.length+" / "+games.length+" trận" : "Chờ xếp lịch"}</strong></div>
+      <div className="public-counts"><strong>{t.rules.count} {t.confirmed ? "đội" : "đội dự kiến"}</strong><strong>{cup.playerCount} cầu thủ</strong>
+        <strong>{!t.confirmed ? "Chờ chốt đội" : games.length ? played.length+" / "+games.length+" trận" : "Chờ xếp lịch"}</strong></div>
       {complete && <h2>Vô địch · {team(champion)}</h2>}
-    </header>
+    </TournamentHero>
     <Viewer path={"/t/"+code} revision={revision} complete={complete} sections={sections} />
   </main>;
 }

@@ -13,7 +13,8 @@ function ScoreRow({ label, field }: { label: string; field: (side: 0 | 1) => Rea
 }
 
 export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; games: Fixture[]; action: Save }) {
-  const { banned, blocked } = eligibility(t, games, m);
+  const { banned, blocked, shortTeams } = eligibility(t, games, m);
+  const [mode, setMode] = useState("");
   const sides = m.sides.map((id) => t.teams[id]);
   const [scores, setScores] = useState(["", ""]);
   const [pens, setPens] = useState(["", ""]);
@@ -23,6 +24,36 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
     sides.map((team) => team.players.find((p) => p.keeper && !banned.has(p.id))?.id ?? ""),
   );
   if (blocked) return <p>{blocked}</p>;
+  const forfeit = mode === "0" ? 0 : mode === "1" ? 1 : null;
+  const method = (
+    <label>Cách ghi nhận kết quả
+      <select value={mode} onChange={e => setMode(e.target.value)}>
+        <option value="">{shortTeams.length ? "Chọn đội bị xử thua" : "Thi đấu bình thường"}</option>
+        {sides.map((team, i) => (
+          <option key={i} value={i} disabled={shortTeams.includes(m.sides[1-i])}>
+            Xử thua 0–3 · {team.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  if (forfeit !== null || shortTeams.length) {
+    return <MutationForm action={action} className="cup-stack">
+      <input type="hidden" name="op" value="result" />
+      <input type="hidden" name="game" value={m.id} />
+      {method}
+      {forfeit === null ? <p>{t.teams[shortTeams[0]].name} không đủ quân số tối thiểu theo điều lệ.</p> : <>
+        <input type="hidden" name="payload" value={JSON.stringify({ forfeit })} />
+        <div className="cup-score-grid">
+          <div className="cup-score-team"><CupTeamName name={sides[0].name} index={m.sides[0]} /></div>
+          <strong>{forfeit === 0 ? "0 – 3" : "3 – 0"}</strong>
+          <div className="cup-score-team"><CupTeamName name={sides[1].name} index={m.sides[1]} /></div>
+        </div>
+        <p>{sides[forfeit].name} bị xử thua. Không ghi nhận GK, bàn thắng cá nhân, kiến tạo hay thẻ phạt.</p>
+        <SubmitButton variant="danger">Xác nhận xử thua 0–3</SubmitButton>
+      </>}
+    </MutationForm>;
+  }
   const shoot = !m.group && scores[0] !== "" && scores[1] !== "" && +scores[0] === +scores[1];
   const eligible = sides.map((team) => team.players.filter((p) => !banned.has(p.id)));
   const participants = eligible.flat();
@@ -45,6 +76,7 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
       <input type="hidden" name="op" value="result" />
       <input type="hidden" name="game" value={m.id} />
       <input type="hidden" name="payload" value={JSON.stringify(payload)} />
+      {method}
       <div className="cup-score-grid">
         {sides.map((team, i) => (
           <Fragment key={m.sides[i]}>

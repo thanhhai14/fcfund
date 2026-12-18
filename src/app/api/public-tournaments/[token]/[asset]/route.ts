@@ -3,17 +3,21 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { avatars } from "@/db/schema";
 import { publicCup } from "@/lib/public-tournament";
+import { bannerResponse } from "@/lib/tournament-banner";
 
 export async function GET(_: Request, { params }: { params: Promise<{ token: string; asset: string }> }) {
   const { token, asset } = await params;
   const cup = await publicCup(token);
   const missing = () => new Response(null, { status: 404 });
   if (!cup) return missing();
+  if (asset === "banner") return bannerResponse(cup.t.banner);
   let url = cup.logo;
   if (asset !== "logo") {
-    if (!/^\d+-\d+$/.test(asset)) return missing();
-    const [team, index] = asset.split("-").map(Number);
-    const player = cup.t.teams[team]?.players[index];
+    const match = /^(roster|\d+)-(\d+)$/.exec(asset);
+    if (!match) return missing();
+    const [, team, index] = match;
+    const player = cup.t.confirmed ? cup.t.teams[Number(team)]?.players[Number(index)]
+      : team === "roster" ? cup.t.roster[Number(index)] : undefined;
     if (!player) return missing();
     const [avatar] = await db.select({ url: avatars.blobUrl }).from(avatars)
       .where(and(eq(avatars.clubId, cup.clubId), eq(avatars.memberId, player.id)));

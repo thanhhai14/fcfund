@@ -5,6 +5,14 @@ export const ACTIVE_SEED_TIERS = [
 export type SeedTier = (typeof ACTIVE_SEED_TIERS)[number];
 export type StoredSeedTier = SeedTier | "GOALKEEPER";
 
+export function compareCupSeeds(a: { name: string; tier: SeedTier }, b: { name: string; tier: SeedTier }, sort: string) {
+  const name = a.name.localeCompare(b.name, "vi");
+  if (sort === "name") return name;
+  if (sort === "reverse") return -name;
+  const tier = SEED_WEIGHT[b.tier] - SEED_WEIGHT[a.tier];
+  return (sort === "low" ? -tier : tier) || name;
+}
+
 export const SEED_LABELS: Record<StoredSeedTier, string> = {
   TIER_1: "Tier 1", TIER_2: "Tier 2", TIER_3: "Tier 3", TIER_4: "Tier 4",
   TIER_5: "Tier 5", TIER_6: "Tier 6", TIER_7: "Tier 7",

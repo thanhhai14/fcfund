@@ -30,6 +30,14 @@
 .public-cup .cup-tabs button:last-child { margin-left: auto; }
 .public-cup .cup-tabs button[aria-pressed=true] { background: white; }
 .public-cup .cup-grid { align-items: start; }
+.public-roster .cup-line select { width: auto; }
+.public-roster .seed-table { min-width: 0; }
+.public-roster .seed-table :is(td, th, strong) { font-size: 13px; }
+.public-roster .seed-table :is(th, td):not(:first-child) { width: 1%; white-space: nowrap; text-align: center; }
+.public-roster .member-identity strong { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .public-roster .seed-table :is(td, th) { padding: 8px 5px; }
+}
 .public-cup .data-table-wrap { min-width: 0; overflow-x: auto; }
 .public-cup .public-events { padding-block: 8px; line-height: 1.65; }
 .public-cup .cup-side.won strong { background: #e0f6ea; padding: 0 5px; }

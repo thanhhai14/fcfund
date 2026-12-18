@@ -3,7 +3,8 @@ import { useState } from "react";
 import { MemberIdentity } from "@/components/member-identity";
 import { SeedTierSelect } from "@/components/seed-tier-select";
 import { PositiveVndInput } from "@/components/positive-vnd-input";
-import { MutationForm, SubmitButton } from "@/components/mutation-form";
+import { SubmitButton } from "@/components/mutation-form";
+import { BannerForm, BannerInput } from "@/components/tournament-banner";
 import { MAX_TOURNAMENT_FINE } from "@/lib/positive-vnd";
 import { formats } from "@/lib/tournament";
 import { createTournament } from "./actions";
@@ -88,7 +89,7 @@ export function CreateCup({ players, today }: { players: Entry[]; today: string 
     [count, setCount] = useState(4),
     [format, setFormat] = useState("cup");
   return (
-    <MutationForm action={createTournament} className="cup-setup">
+    <BannerForm action={createTournament} className="cup-setup">
       <article className="panel cup-stack">
         <h2>Điều lệ giải</h2>
         <label>
@@ -103,6 +104,7 @@ export function CreateCup({ players, today }: { players: Entry[]; today: string 
           Địa điểm
           <input name="venue" maxLength={120} />
         </label>
+        <BannerInput />
         <label>
           Thể thức
           <select name="format" value={format} onChange={(e) => setFormat(e.target.value)}>
@@ -174,6 +176,6 @@ export function CreateCup({ players, today }: { players: Entry[]; today: string 
         <Roster players={players} selectable />
         <SubmitButton>Tạo giải đấu</SubmitButton>
       </article>
-    </MutationForm>
+    </BannerForm>
   );
 }

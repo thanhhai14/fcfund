@@ -41,6 +41,7 @@
     "react": "latest",
     "react-dom": "latest",
     "sanitize-html": "2.19.0",
+    "sharp": "0.35.4",
     "web-push": "^3.6.7",
     "zod": "latest"
   },

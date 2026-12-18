@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CupDocument } from "@/components/cup-document";
+import { BannerEditor } from "@/components/tournament-banner";
 import { MutationForm, SubmitButton } from "@/components/mutation-form";
 import { PositiveVndInput } from "@/components/positive-vnd-input";
 import { formatMoney } from "@/lib/format";
@@ -69,6 +70,7 @@ export function TournamentRegulations({ t, manage, action, revision }: {
       </article>
       <article className="cup-tile cup-stack">
         <h2>Cấu hình thi đấu</h2>
+        {manage && <BannerEditor action={action} exists={!!t.banner} />}
         <p>Sân {r.size} · {r.count} đội. Tối thiểu {r.minimum} người khi thi đấu. GK thay thế phải thuộc cùng đội.</p>
         <p>
           Thẻ vàng: {formatMoney(r.yellow)} · Thẻ đỏ: {formatMoney(r.red)}. Hai vàng trong cùng trận chỉ tính

@@ -19,7 +19,8 @@ export function ShareCup({ action, url }: { action: Save; url: string }) {
   return <aside className="panel cup-stack" style={{ marginBottom: 18 }}>
     <div className="cup-line"><h3>Chia sẻ giải đấu</h3><b>{url ? "Đang công khai" : "Đang tắt"}</b></div>
     {url && <a href={url} target="_blank" rel="noreferrer"><u>{url}</u></a>}
-    <small>Mã ngắn có thể đoán được. Bất kỳ ai cũng có thể xem tên, ảnh, đội hình, lịch, kết quả, thống kê và toàn bộ văn bản điều lệ. Hãy kiểm tra nội dung trước khi chia sẻ.</small>
+    <small>Mã ngắn có thể đoán được. Trước khi chốt, khách xem tên, ảnh, Tier và GK, không thấy đội hình nháp.
+      Sau khi chốt, cùng liên kết sẽ hiện đội hình chính thức, lịch và kết quả. Điều lệ luôn hiển thị khi công khai.</small>
     <MutationForm action={action} className="cup-line">
       <input type="hidden" name="op" value={url ? "unpublish" : "publish"} />
       {url && <>

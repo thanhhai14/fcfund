@@ -248,7 +248,7 @@ export function Board({
   function match(m: Fixture, index: number) {
     const bye = m.sides.includes(-2),
       win = winner(m);
-    const { blocked, banned } = eligibility(t, games, m);
+    const { blocked, banned, shortTeams } = eligibility(t, games, m);
     const waiting = m.sides.some((s) => s < 0);
     return (
       <article key={m.id} className="cup-game">
@@ -256,7 +256,7 @@ export function Board({
           <small>
             {m.group || m.id === "third" || m.round === "Chung kết" ? m.round : m.round + " " + (index + 1)}
           </small>
-          <b>{bye ? "Miễn vòng" : m.result ? "Đã đấu" : waiting ? "Chờ đội" : "Chưa đấu"}</b>
+          <b>{bye ? "Miễn vòng" : m.result?.forfeit !== undefined ? "Xử thua 0–3" : m.result ? "Đã đấu" : waiting ? "Chờ đội" : "Chưa đấu"}</b>
         </div>
         {m.sides.map((s, i) => (
           <div className={"cup-side" + (s === win && win >= 0 ? " won" : "")} key={i}>
@@ -275,6 +275,7 @@ export function Board({
                 </p>
               ))}
             {blocked && <small>{blocked}</small>}
+            {!blocked && shortTeams.length === 1 && <small>{t.teams[shortTeams[0]].name} không đủ quân số tối thiểu.</small>}
           </>
         )}
         {(m.result || (!blocked && manage && !bye)) && (
@@ -412,7 +413,9 @@ export function Board({
                 <CupTeamName name={t.teams[active.sides[0]].name} index={active.sides[0]} /> {result.score.join(" – ")} <CupTeamName name={t.teams[active.sides[1]].name} index={active.sides[1]} />
               </h3>
               {result.pens && <p>Luân lưu {result.pens.join(" – ")}</p>}
-              <p>GK: {result.keepers.map((id) => names.get(id)).join(" / ")}</p>
+              {result.forfeit !== undefined
+                ? <p>{t.teams[active.sides[result.forfeit]].name} bị xử thua 0–3. Không tính bàn cá nhân.</p>
+                : <p>GK: {result.keepers.map((id) => names.get(id)).join(" / ")}</p>}
               {result.goals.map((g, i) => (
                 <p key={i}>
                   <CupTeamName name={t.teams[active.sides[g.side]].name} index={active.sides[g.side]} /> · {names.get(g.scorer)}{" "}
@@ -436,7 +439,7 @@ export function Board({
               )}
             </div>
           ) : (
-            <Score t={t} m={active} games={games} action={action} />
+            <Score key={active.id} t={t} m={active} games={games} action={action} />
           ))}
       </dialog>
     </div>

@@ -2,11 +2,17 @@
 
 Chạy migration 0026 và 0027 trước khi triển khai. Kiểm thử luật: `npm run test:tournaments`.
 
+## Banner giải đấu
+
+Chọn một ảnh khi tạo giải hoặc vào **Điều lệ → Cấu hình thi đấu** để tải, thay hoặc xóa banner. Hỗ trợ ảnh tĩnh JPG, PNG, WebP tối đa 10 MB, nên dùng ảnh ngang 2:1. Cả tên và ngày giải vẫn hiển thị ngoài ảnh. Nhấn ảnh ở đầu trang để phóng to. Không có banner thì dùng giao diện và ảnh chia sẻ mặc định.
+
+Ảnh dùng chung cho thẻ giải, trang nội bộ, trang công khai và preview 1200 × 630 (thêm nền, không cắt ảnh). Kiểm tra nội dung trước khi bật công khai; ứng dụng mạng xã hội có thể lưu ảnh cũ. Production dùng Vercel Blob riêng tư. Với DB test 127.0.0.1:5433/fcfund_test, ảnh chỉ lưu tạm ở thư mục fcfund-test-banners trong thư mục tạm của hệ điều hành.
+
 ## Chia sẻ giải đấu
 
-Sau khi chốt đội hình, Admin hoặc Người tổ chức chọn **Công khai giải đấu** ở đầu trang chi tiết, sau đó **Sao chép link** hoặc **Chia sẻ**. Mỗi giải mặc định chưa công khai. Đường dẫn dạng `/t/A7K` có 3 ký tự gồm chữ và số, không phân biệt hoa thường. Mã ngắn dễ đoán, không phải mật khẩu. Khi tắt hoặc xóa giải, mã cũ hết hiệu lực và không được cấp lại. Tắt chia sẻ không xóa bản sao hay ảnh preview đã được người khác lưu.
+Ngay từ lúc chuẩn bị giải, Admin hoặc Người tổ chức chọn **Công khai giải đấu** ở đầu trang chi tiết, sau đó **Sao chép link** hoặc **Chia sẻ**. Mỗi giải mặc định chưa công khai. Đường dẫn dạng `/t/A7K` có 3 ký tự gồm chữ và số, không phân biệt hoa thường. Mã ngắn dễ đoán, không phải mật khẩu. Khi tắt hoặc xóa giải, mã cũ hết hiệu lực và không được cấp lại. Tắt chia sẻ không xóa bản sao hay ảnh preview đã được người khác lưu.
 
-Khách xem đội hình hiện hành, tên, ảnh, số áo, GK, lịch, kết quả, nhánh đấu, BXH theo thể thức, thống kê và điều lệ. Không gửi Seed, bản bốc thăm gốc hay dữ liệu tiền phạt từ cấu hình. **Toàn bộ văn bản điều lệ do người tổ chức nhập được công khai**, kể cả thông tin tài chính nếu tự viết vào đó.
+Trước khi chốt, khách xem tên, ảnh, Tier đã lưu của giải và GK. Bảng dùng màu của bảng Seed, mặc định Tier 1 → 7 rồi tên A–Z. Kết quả bốc thăm nháp không công khai. Khi chốt, cùng link chuyển sang đội hình chính thức thay cho bảng Tier, sau đó hiện lịch, kết quả, nhánh đấu, BXH theo thể thức và thống kê khi đã có kết quả. Không gửi bản bốc thăm gốc hay dữ liệu tiền phạt từ cấu hình. **Toàn bộ văn bản điều lệ do người tổ chức nhập được công khai**, kể cả thông tin tài chính nếu tự viết vào đó.
 
 Trang kiểm tra phiên bản mỗi 30 giây khi đang xem (2 phút sau khi giải kết thúc), tạm ngưng khi ẩn trang và kiểm tra khi quay lại. Có nút làm mới thủ công. Chưa có lịch vẫn xem được đội hình và điều lệ.
 
@@ -15,6 +21,12 @@ Trang kiểm tra phiên bản mỗi 30 giây khi đang xem (2 phút sau khi gi�
 Trong **Điều lệ → Chỉnh sửa nội dung điều lệ**, chọn **Google Docs**, dán đường dẫn gốc Google Docs hoặc Google Drive, chọn **Xem trước** rồi **Lưu nội dung điều lệ**. Không dùng đường dẫn xuất bản `/pub`. Giải cũ mặc định dùng **Nhập trực tiếp**; đổi nguồn không xóa nội dung đã lưu của nguồn kia.
 
 FCFund chỉ lưu ID và nhúng Google Drive Preview khi mở tab, không nhập bản sao. Sau khi sửa trên Google, bấm **Tải lại** nếu bản xem trước chưa cập nhật. Nếu muốn khách xem không cần đăng nhập, cấp quyền **Bất kỳ ai có đường liên kết → Người xem** và kiểm tra bằng cửa sổ ẩn danh. Tài liệu sẽ hiển thị nguyên nội dung kể cả Seed, tiền phạt hoặc thông tin riêng nếu có. Muốn thu hồi quyền xem tài liệu, cần thay đổi quyền trên Google riêng.
+
+## Xử thua 0–3
+
+Trong **Nhập kết quả → Cách ghi nhận kết quả**, chọn **Xử thua 0–3** kèm tên đội bị xử thua, kiểm tra tỉ số rồi xác nhận. Áp dụng cho trận không diễn ra. Không ghi GK, bàn cá nhân, kiến tạo, luân lưu hoặc thẻ. Tỉ số chính thức được tính vào BXH và nhánh đấu; thống kê bàn thắng và trung bình bàn/trận trên sân loại trừ trận xử thua. Không thay đổi cách tính án treo giò: kết quả xử thua vẫn tính là một lượt trận của đội.
+
+Nếu chỉ một đội không đủ quân số sau treo giò, chỉ có thể xử thua đội đó. Nếu cả hai đội đều thiếu, không tự chọn đội thắng. Trận chưa xác định cặp hoặc chưa ghi kết quả trận trước không được xử thua. Admin có thể hủy kết quả theo quy tắc phụ thuộc hiện tại.
 
 ## Tổ chức
 

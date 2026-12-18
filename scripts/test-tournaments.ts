@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { compareCupSeeds } from "../src/lib/seed-tier";
 import { newTournamentCode, normalizeTournamentCode } from "../src/lib/tournament-code";
 import { tournamentStats } from "../src/lib/tournament-stats";
 import { formatWholeVnd, MAX_TOURNAMENT_FINE, parsePositiveVnd } from "../src/lib/positive-vnd";
@@ -22,10 +23,18 @@ import {
   type Rules,
   type Tournament,
   type Fixture,
-  type Result,
+  type PlayedResult,
 } from "../src/lib/tournament";
 
 const parseFine = (value: unknown) => parsePositiveVnd(value, MAX_TOURNAMENT_FINE);
+const rosterRows = [
+  { name: "An", tier: "TIER_7" }, { name: "Duy", tier: "TIER_1" }, { name: "Bảo", tier: "TIER_1" },
+] as const;
+const sortedNames = (sort: string) => [...rosterRows].sort((a,b) => compareCupSeeds(a,b,sort)).map(p => p.name);
+assert.deepEqual(sortedNames("tier"), ["Bảo", "Duy", "An"]);
+assert.deepEqual(sortedNames("low"), ["An", "Bảo", "Duy"]);
+assert.deepEqual(sortedNames("name"), ["An", "Bảo", "Duy"]);
+assert.deepEqual(sortedNames("reverse"), ["Duy", "Bảo", "An"]);
 const docId = "example_123-ABC";
 for (const link of [
   `https://docs.google.com/document/d/${docId}/preview?tab=t.0`,
@@ -105,7 +114,7 @@ function setup(
     order: teams.map((_, i) => i),
   };
 }
-function blank(t: Tournament, m: Fixture): Result {
+function blank(t: Tournament, m: Fixture): PlayedResult {
   return {
     score: [0, 0],
     pens: m.group ? null : [4, 3],
@@ -114,6 +123,47 @@ function blank(t: Tournament, m: Fixture): Result {
     keepers: [t.teams[m.sides[0]].players[0].id, t.teams[m.sides[1]].players[0].id],
   };
 }
+for (const forfeit of [0, 1] as const) {
+  const cup = setup(4);
+  const [first, second] = schedule(cup).games;
+  const loser = first.sides[forfeit], victor = first.sides[1 - forfeit];
+  assert.throws(() => record(cup, first.id, { forfeit: 2 }));
+  assert.throws(() => record(cup, first.id, { forfeit, ...blank(cup, first) }));
+  assert.throws(() => record(cup, first.id, { ...blank(cup, first), score: [3, 0], pens: null }), /Số bàn/);
+  record(cup, first.id, { forfeit });
+  assert.throws(() => record(cup, first.id, { forfeit }));
+  assert.throws(() => record(cup, schedule(cup).games.at(-1)!.id, { forfeit }), /Chờ xác định/);
+  record(cup, second.id, { forfeit });
+  const bracket = schedule(cup);
+  assert.equal(bracket.games.at(-1)!.sides[0], victor);
+  assert.equal(bracket.games.find(g => g.id === "third")!.sides[0], loser);
+  assert(tournamentStats(cup).every(p => !p.goals && !p.assists && !p.own && !p.fee));
+  undo(cup, first.id);
+  assert.equal(schedule(cup).games.at(-1)!.sides[0], -1);
+  for (const format of ["groups", "league"] as const) {
+    const competition = setup(4, format);
+    const game = schedule(competition).games[0];
+    record(competition, game.id, { forfeit });
+    const rows = schedule(competition).tables.flatMap(table => table.rows);
+    const winning = rows.find(row => row.id === game.sides[1 - forfeit])!;
+    assert.deepEqual([winning.points, winning.gf, winning.gd], [3, 3, 3]);
+    assert.equal(rows.find(row => row.id === game.sides[forfeit])!.gd, -3);
+  }
+}
+const shortage = setup(2, "league", 5, 2);
+shortage.rules.minimum = 5;
+const [leg1, leg2] = schedule(shortage).games;
+const shortTeam = shortage.teams.findIndex(team => team.players.length === 5);
+const shortSide = leg2.sides.indexOf(shortTeam);
+assert.throws(() => record(shortage, leg2.id, { forfeit: shortSide }), /trận trước/);
+const opening = blank(shortage, leg1);
+opening.cards.push({ player: shortage.teams[shortTeam].players[1].id, kind: "red" });
+record(shortage, leg1.id, opening);
+assert.throws(() => record(shortage, leg2.id, blank(shortage, leg2)), /quân số/);
+assert.throws(() => record(shortage, leg2.id, { forfeit: 1 - shortSide }), /quân số/);
+record(shortage, leg2.id, { forfeit: shortSide });
+assert.equal(schedule(shortage).complete, true);
+
 for (const [format, counts] of [["cup", [2,3,4,5,8]], ["league", [2,3,4,5]], ["groups", [4,5,7,8]]] as const) {
   for (const count of counts) {
     const t = setup(count, format);

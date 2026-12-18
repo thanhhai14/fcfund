@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activityLogs, avatars, memberDefaultSeeds, members, tournaments, tournamentLinks } from "@/db/schema";
 import { newTournamentCode } from "@/lib/tournament-code";
+import { removeBanner, uploadBanner } from "@/lib/tournament-banner";
 import { can, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { isActiveSeedTier } from "@/lib/seed-tier";
@@ -66,6 +67,15 @@ export async function createTournament(form: FormData) {
     roster.push({ ...row, tier, keeper: form.has("gk_" + row.id), avatar: row.avatar?.getTime() ?? null });
   }
   if (roster.filter((p) => p.keeper).length < rules.data.count) return error("Chưa đủ GK cho từng đội.");
+  const file = form.get("banner");
+  let banner: Tournament["banner"];
+  if (file instanceof File && file.size) {
+    try { banner = await uploadBanner(file); }
+    catch (e) {
+      if (e instanceof RuleError) return error(e.message);
+      throw e;
+    }
+  }
   const id = await db.transaction(async (tx) => {
     const [created] = await tx
       .insert(tournaments)
@@ -74,7 +84,7 @@ export async function createTournament(form: FormData) {
         clubId: actor.clubId,
         createdBy: actor.id,
         startsOn: date.data,
-        state: { rules: rules.data, roster, teams: [], draw: [], confirmed: false, order: [], results: {} },
+        state: { banner, rules: rules.data, roster, teams: [], draw: [], confirmed: false, order: [], results: {} },
       })
       .returning({ id: tournaments.id });
     await tx.insert(activityLogs).values({
@@ -86,6 +96,9 @@ export async function createTournament(form: FormData) {
       message: "Tạo giải " + title,
     });
     return created.id;
+  }).catch(async (e) => {
+    await removeBanner(banner);
+    throw e;
   });
   revalidatePath("/tournaments");
   redirect("/tournaments/" + id);
@@ -96,7 +109,15 @@ export async function updateTournament(id: string, revision: number, form: FormD
   if (!z.uuid().safeParse(id).success) return error("Giải không hợp lệ.");
   const op = form.get("op");
   const game = String(form.get("game") ?? "");
+  let uploaded: Tournament["banner"];
+  let retired: Tournament["banner"];
   try {
+    if (op === "banner") {
+      const [existing] = await db.select({ id: tournaments.id }).from(tournaments)
+        .where(and(eq(tournaments.id, id), eq(tournaments.clubId, actor.clubId), eq(tournaments.revision, revision)));
+      if (!existing) return error("Giải đã thay đổi. Tải lại trang trước khi tiếp tục.");
+      uploaded = await uploadBanner(form.get("banner"));
+    }
     const draw = await db.transaction(async (tx) => {
       const where = and(
         eq(tournaments.id, id),
@@ -108,6 +129,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
       const t = structuredClone(row.state);
       let message: string;
       if (op === "delete") {
+        retired = t.banner;
         if (Object.keys(t.results).length) throw new RuleError("Không thể xóa giải đã có kết quả.");
         await tx.insert(activityLogs).values({
           clubId: actor.clubId, entityType: "tournament", entityId: id, actorId: actor.id,
@@ -115,7 +137,11 @@ export async function updateTournament(id: string, revision: number, form: FormD
         });
         await tx.delete(tournaments).where(where);
         return null;
-      } else if (op === "publish" && t.confirmed) {
+      } else if (op === "banner" || op === "remove-banner") {
+        retired = t.banner;
+        t.banner = uploaded;
+        message = uploaded ? "Cập nhật banner giải đấu" : "Xóa banner giải đấu";
+      } else if (op === "publish") {
         const [link] = await tx.select().from(tournamentLinks).where(eq(tournamentLinks.tournamentId, id));
         if (link) throw new RuleError("Giải đã được chia sẻ.");
         let created = false;
@@ -240,7 +266,8 @@ export async function updateTournament(id: string, revision: number, form: FormD
           throw new RuleError("Dữ liệu kết quả không hợp lệ.");
         }
         record(t, game, payload);
-        message = "Ghi kết quả " + game;
+        const loser = t.results[game].forfeit;
+        message = loser === undefined ? "Ghi kết quả " + game : "Xử thua 0–3 · " + game + " · bên " + (loser + 1);
       } else if (op === "undo" && actor.role === "ADMIN") {
         undo(t, game);
         message = "Hủy kết quả " + game;
@@ -285,9 +312,11 @@ export async function updateTournament(id: string, revision: number, form: FormD
     // Refreshing the keyed board now would unmount the presentation. Refresh on close instead.
     if (draw) return { ok: true, message: "Đã bốc thăm chia đội.", draw };
   } catch (e) {
+    await removeBanner(uploaded);
     if (e instanceof RuleError) return error(e.message);
     throw e;
   }
+  await removeBanner(retired);
   revalidatePath("/tournaments/" + id);
   revalidatePath("/tournaments");
   if (op === "delete") redirect("/tournaments");

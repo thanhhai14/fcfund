@@ -7,6 +7,7 @@ import { can, requirePermission } from "@/lib/permissions";
 import { formats, schedule } from "@/lib/tournament";
 import { formatDate } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
+import { BannerThumbnail } from "@/components/tournament-banner";
 import { Icon } from "@/components/icon";
 import { MutationForm } from "@/components/mutation-form";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
@@ -44,6 +45,7 @@ export default async function Cups() {
           return (
             <article key={id} className="cup-tile cup-list-tile">
               <Link href={"/tournaments/" + id} className="cup-tile-link">
+                {t.banner && <BannerThumbnail key={t.banner.key} id={id} banner={t.banner} />}
                 <div className="cup-line">
                   <small>{formatDate(startsOn)}</small>
                   <b>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CollectionToolbar, normalizeSearch } from "@/components/collection-controls";
 import { MemberIdentity } from "@/components/member-identity";
 import { SeedTierSelect } from "@/components/seed-tier-select";
-import { ACTIVE_SEED_TIERS, SEED_LABELS, SEED_WEIGHT, isActiveSeedTier } from "@/lib/seed-tier";
+import { ACTIVE_SEED_TIERS, SEED_LABELS, compareCupSeeds, isActiveSeedTier } from "@/lib/seed-tier";
 import type { Player, Tournament } from "@/lib/tournament";
 import type { Save } from "./score";
 
@@ -38,13 +38,7 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
   const search = searchKey(query);
   const visible = (p: Player) => (!filter || filter === p.tier) && searchKey(p.name).includes(search);
   const count = rows.filter(visible).length;
-  rows.sort((a, b) => {
-    const name = a.name.localeCompare(b.name, "vi");
-    if (sort === "name") return name;
-    if (sort === "reverse") return -name;
-    const tier = SEED_WEIGHT[b.tier] - SEED_WEIGHT[a.tier];
-    return (sort === "tier" ? tier : -tier) || name;
-  });
+  rows.sort((a, b) => compareCupSeeds(a, b, sort));
 
   function change(id: string, patch: Partial<Pick<Player, "tier" | "keeper">>) {
     setNotice("");

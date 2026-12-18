@@ -91,8 +91,14 @@ export const resultSchema = z.object({
     .max(200),
   keepers: z.tuple([z.string().uuid(), z.string().uuid()]),
 });
-export type Result = z.infer<typeof resultSchema>;
+const forfeitSchema = z.strictObject({ forfeit: z.union([z.literal(0), z.literal(1)]) });
+export type PlayedResult = z.infer<typeof resultSchema>;
+export type Result = (PlayedResult & { forfeit?: never }) | (Omit<PlayedResult, "keepers"> & {
+  forfeit: 0 | 1;
+  keepers: [];
+});
 export type Tournament = {
+  banner?: { key: string; width: number; height: number };
   drawRevision?: number;
   regulationsHtml?: string;
   regulationsSource?: "html" | "google_docs";
@@ -430,23 +436,37 @@ export function eligibility(t: Tournament, games: Fixture[], m: Fixture) {
   );
   const banned = new Set<string>();
   let blocked = m.sides.some((x) => x < 0) ? "Chờ xác định cặp đấu." : "";
+  const shortTeams: number[] = [];
   for (const team of m.sides) {
     if (team < 0) continue;
     const last = previous.filter((g) => g.sides.includes(team)).at(-1);
     if (last && !last.result) blocked = "Cần nhập kết quả trận trước của đội.";
     for (const c of last?.result?.cards ?? []) if (c.kind !== "yellow") banned.add(c.player);
     if (t.teams[team].players.filter((p) => !banned.has(p.id)).length < t.rules.minimum)
-      blocked = "Không đủ quân số tối thiểu theo điều lệ.";
+      shortTeams.push(team);
   }
-  return { banned, blocked };
+  if (shortTeams.length === 2) blocked = "Cả hai đội đều không đủ quân số tối thiểu.";
+  return { banned, blocked, shortTeams };
 }
 
 export function record(t: Tournament, id: string, payload: unknown) {
   const { games } = schedule(t);
   const m = games.find((g) => g.id === id);
   if (!m || m.result) throw new RuleError("Trận không hợp lệ hoặc đã có kết quả.");
-  const { banned, blocked } = eligibility(t, games, m);
+  const { banned, blocked, shortTeams } = eligibility(t, games, m);
   if (blocked) throw new RuleError(blocked);
+  if (payload && typeof payload === "object" && "forfeit" in payload) {
+    const parsed = forfeitSchema.safeParse(payload);
+    if (!parsed.success) throw new RuleError("Chỉ chọn đội bị xử thua, không nhập thêm sự kiện trận đấu.");
+    const { forfeit } = parsed.data;
+    if (shortTeams.includes(m.sides[1 - forfeit])) throw new RuleError("Đội thắng không đủ quân số tối thiểu.");
+    t.results[id] = {
+      forfeit, score: forfeit === 0 ? [0, 3] : [3, 0],
+      pens: null, keepers: [], goals: [], cards: [],
+    };
+    return;
+  }
+  if (shortTeams.length) throw new RuleError("Không đủ quân số tối thiểu theo điều lệ.");
   const parsed = resultSchema.safeParse(payload);
   if (!parsed.success) throw new RuleError("Kiểm tra tỷ số, GK và sự kiện trận đấu.");
   const r = parsed.data;

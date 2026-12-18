@@ -8,6 +8,7 @@ export function Viewer({ path, revision, complete, sections }: {
 }) {
   const router = useRouter();
   const [tab, setTab] = useState("Tổng quan");
+  const current = sections[tab] ? tab : tab === "Thành viên" && sections["Đội hình"] ? "Đội hình" : "Tổng quan";
   const [pending, start] = useTransition();
   const [offline, setOffline] = useState(false);
   useEffect(() => {
@@ -33,10 +34,10 @@ export function Viewer({ path, revision, complete, sections }: {
   }, [path, revision, complete, router]);
   return <>
     <nav className="cup-tabs" aria-label="Thông tin giải">
-      {Object.keys(sections).map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+      {Object.keys(sections).map(name => <button key={name} aria-pressed={current === name} onClick={() => setTab(name)}>{name}</button>)}
       <button disabled={pending} onClick={() => start(() => router.refresh())}>{pending ? "Đang tải…" : "↻ Làm mới"}</button>
     </nav>
     {offline && <p role="status">Chưa thể cập nhật. Đang hiển thị dữ liệu lần trước.</p>}
-    {sections[tab] ?? sections["Tổng quan"]}
+    {sections[current]}
   </>;
 }

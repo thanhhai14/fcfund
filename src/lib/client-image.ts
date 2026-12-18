@@ -149,6 +149,23 @@ async function encodeCanvas(canvas: HTMLCanvasElement) {
   throw new ClientImageError("Trình duyệt không thể tạo ảnh avatar từ file đã chọn.");
 }
 
+export async function optimizeBannerFile(file: File) {
+  if (!PASSTHROUGH_TYPES.has(file.type) || file.size > 10 * 1024 * 1024 || !file.size)
+    throw new ClientImageError("Chọn ảnh JPG, PNG hoặc WebP tối đa 10 MB.");
+  const { image, objectUrl } = await loadImage(file);
+  try {
+    if (Math.max(image.naturalWidth, image.naturalHeight) <= 1920 && file.size <= 3 * 1024 * 1024)
+      return file;
+    const canvas = await renderCanvas(image, 1920);
+    const blob = await canvasBlob(canvas, "image/webp", 0.92) ?? await encodeJpeg(canvas);
+    if (!blob || blob.size > 3 * 1024 * 1024)
+      throw new ClientImageError("Ảnh sau khi nén vẫn quá lớn. Vui lòng chọn ảnh khác.");
+    return outputFile(blob, file, blob.type === "image/webp" ? "webp" : "jpg");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function optimizeAvatarFile(file: File) {
   if (!file.size) throw new ClientImageError("Ảnh được chọn đang rỗng.");
   if (file.size > MAX_INPUT_BYTES) {
