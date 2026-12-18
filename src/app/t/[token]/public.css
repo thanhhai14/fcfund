@@ -29,7 +29,16 @@
 .public-cup .cup-tabs { gap: 2px; }
 .public-cup .cup-tabs button:last-child { margin-left: auto; }
 .public-cup .cup-tabs button[aria-pressed=true] { background: white; }
-.public-cup .cup-grid { align-items: start; }
+.public-cup .cup-grid {
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.public-cup .cup-grid > :only-child { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .public-cup .cup-grid:has(> :nth-child(4)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .public-roster .cup-line select { width: auto; }
 .public-roster .seed-table { min-width: 0; }
 .public-roster .seed-table :is(td, th, strong) { font-size: 13px; }
