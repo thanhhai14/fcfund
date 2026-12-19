@@ -13,6 +13,7 @@ import {
   renameTournamentTeams,
   configureTeams,
   squadShirtLabel,
+  squadNickname,
   cupSnapshot,
   withTournamentIdentities,
   changeTeamPlayer,
@@ -36,6 +37,10 @@ assert.equal(squadShirtLabel(10, false), "#10");
 assert.equal(squadShirtLabel(1, true), "#1 · GK");
 assert.equal(squadShirtLabel(null, true), "GK");
 assert.equal(squadShirtLabel(undefined, false), "");
+assert.equal(squadNickname("Võ Thọ", "  võ   THỌ  "), null);
+assert.equal(squadNickname("Võ Thọ", "   "), null);
+assert.equal(squadNickname("Võ Thọ", null), null);
+assert.equal(squadNickname("Võ Thọ", "  Thọ  Messi "), "Thọ Messi");
 const rosterRows = [
   { name: "An", tier: "TIER_7" }, { name: "Duy", tier: "TIER_1" }, { name: "Bảo", tier: "TIER_1" },
 ] as const;

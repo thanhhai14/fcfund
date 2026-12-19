@@ -22,6 +22,14 @@ export type Rules = z.infer<typeof rulesSchema>;
 export type Player = { id: string; name: string; tier: SeedTier; keeper: boolean; avatar: number | null };
 export type Team = { name: string; players: Player[]; color?: string; captainId?: string | null };
 
+export type SquadProfile = { shirt: number | null; nickname: string | null };
+
+export function squadNickname(name: string, nickname?: string | null) {
+  const value = nickname?.trim().replace(/\s+/g, " ");
+  return value && value.localeCompare(name.trim().replace(/\s+/g, " "), "vi", { sensitivity: "accent" }) !== 0
+    ? value : null;
+}
+
 export function squadShirtLabel(number: number | null | undefined, keeper: boolean) {
   return [number != null ? "#" + number : "", keeper ? "GK" : ""].filter(Boolean).join(" · ");
 }

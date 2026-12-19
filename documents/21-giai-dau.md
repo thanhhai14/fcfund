@@ -30,7 +30,7 @@ Nếu chỉ một đội không đủ quân số sau treo giò, chỉ có thể 
 
 ## Tổ chức
 
-Khi tải trang, tên, ảnh và số áo lấy từ hồ sơ hiện tại theo ID thành viên cùng CLB. Xem lại bốc thăm cũng dùng tên và ảnh hiện tại, kể cả người đã được thay ra. Không thay đổi bản bốc thăm đã lưu, đội, màu áo, GK, Tier hay kết quả. Nếu không tìm thấy thành viên, dùng tên đã lưu trong giải.
+Khi tải trang, tên, ảnh, số áo và biệt danh lấy từ hồ sơ hiện tại theo ID thành viên cùng CLB. Đội hình nội bộ và công khai hiển thị số áo · GK · biệt danh, bỏ phần trống và biệt danh trùng tên. Rê chuột hoặc nhấn vào biệt danh để xem đầy đủ. Xem lại bốc thăm cũng dùng tên và ảnh hiện tại, kể cả người đã được thay ra. Không thay đổi bản bốc thăm đã lưu, đội, màu áo, GK, Tier hay kết quả. Nếu không tìm thấy thành viên, dùng tên đã lưu trong giải.
 
 Admin và Người tổ chức có quyền mặc định xem và tổ chức; Thủ quỹ và Thành viên chỉ xem giải đã chốt đội. Hai policy riêng: tournaments.view, tournaments.manage. Ban tổ chức chọn thành viên hoạt động cùng CLB, không mở RSVP. Điều lệ được lưu khi tạo; danh sách tham gia có thể đổi đến trước khi xác nhận đội hình.
 

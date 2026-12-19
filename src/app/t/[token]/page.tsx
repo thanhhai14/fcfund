@@ -5,7 +5,8 @@ import { tournamentView } from "@/lib/tournament-profiles";
 import { publicCup } from "@/lib/public-tournament";
 import { formatDate } from "@/lib/format";
 import { getRequestOrigin } from "@/lib/request-origin";
-import { cardNames, eligibility, formats, playersByTier, schedule, squadShirtLabel, winner, type Fixture } from "@/lib/tournament";
+import { cardNames, eligibility, formats, playersByTier, schedule, winner, type Fixture } from "@/lib/tournament";
+import { SquadPlayerMeta } from "@/components/squad-player-meta";
 import { tournamentStats } from "@/lib/tournament-stats";
 import { MemberIdentity } from "@/components/member-identity";
 import { CupDocument } from "@/components/cup-document";
@@ -35,7 +36,7 @@ export default async function PublicTournament({ params }: Props) {
   const cup = await publicCup((await params).token);
   if (!cup) notFound();
   const { code, revision } = cup;
-  const { t, shirts } = await tournamentView(cup.t, cup.clubId);
+  const { t, squadProfiles } = await tournamentView(cup.t, cup.clubId);
   const { games, tables, rounds, complete, champion } = schedule(t);
   const stats = tournamentStats(t);
   const names = new Map(stats.map(p => [p.id, p.name]));
@@ -49,7 +50,7 @@ export default async function PublicTournament({ params }: Props) {
     const src = p.avatar ? assets + p.teamIndex + "-" + p.position + "?v=" + revision + "-" + p.avatar : null;
     return <MemberIdentity compact name={p.name} avatarUrl={src}
       nameBadge={squad && t.teams[p.teamIndex].captainId === p.id && <CaptainBadge color={t.teams[p.teamIndex].color} index={p.teamIndex} />}
-      secondary={squad ? squadShirtLabel(shirts[p.id], p.keeper) : team(p.teamIndex)} />;
+      secondary={squad ? <SquadPlayerMeta profile={squadProfiles[p.id]} keeper={p.keeper} /> : team(p.teamIndex)} />;
   }
 
   function match(g: Fixture) {

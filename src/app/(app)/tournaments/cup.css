@@ -723,6 +723,29 @@
   white-space: nowrap;
 }
 .cup-squad .cup-inline-tier { display: none; }
+.cup-player-meta {
+  display: flex;
+  min-width: 0;
+  min-height: 16px;
+  line-height: 16px;
+  white-space: pre;
+}
+.cup-player-meta > :is(.cup-inline-tier, .cup-shirt) { flex: none; }
+.cup-player-meta .info-tooltip-trigger.cup-nickname {
+  display: block;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cup-player-meta .cup-nickname:is(:hover, :focus-visible) { text-decoration: underline; }
 @container (max-width: 229px) {
   .cup-squad .cup-squad-player > .seed-chip { display: none; }
   .cup-squad .team-member-cards > .cup-squad-player .member-identity {

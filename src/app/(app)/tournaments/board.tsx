@@ -6,7 +6,8 @@ import { TEAM_COLOR_PALETTE, TEAM_COLOR_FALLBACK, teamColorForIndex } from "@/li
 import { formatMoney } from "@/lib/format";
 import { tournamentStats } from "@/lib/tournament-stats";
 import { matchSeedLabel } from "@/lib/seed-tier";
-import { averageTournamentTeamSeed, cardNames, cupSnapshot, eligibility, fine, playersByTier, schedule, squadShirtLabel, winner, type Fixture, type Tournament } from "@/lib/tournament";
+import { averageTournamentTeamSeed, cardNames, cupSnapshot, eligibility, fine, playersByTier, schedule, winner, type Fixture, type SquadProfile, type Tournament } from "@/lib/tournament";
+import { SquadPlayerMeta } from "@/components/squad-player-meta";
 import { Score, type Save } from "./score";
 import { CupSeeds } from "./cup-seeds";
 import { ManualSchedule } from "./manual-schedule";
@@ -54,9 +55,9 @@ function SquadTeamSelect({ teams, index, player }: { teams: Tournament["teams"];
   );
 }
 
-type Shirts = Record<string, number | null>;
+type SquadProfiles = Record<string, SquadProfile>;
 
-function Squads({ t, shirts, edit = false }: { t: Tournament; shirts: Shirts; edit?: boolean }) {
+function Squads({ t, squadProfiles, edit = false }: { t: Tournament; squadProfiles: SquadProfiles; edit?: boolean }) {
   return (
     <div className="cup-grid cup-squads-grid">
       {t.teams.map((team, i) => (
@@ -80,10 +81,7 @@ function Squads({ t, shirts, edit = false }: { t: Tournament; shirts: Shirts; ed
               <MemberIdentity
                 name={p.name}
                 nameBadge={p.id === team.captainId && <CaptainBadge color={team.color} index={i} />}
-                secondary={<>
-                  <span className="cup-inline-tier">{[matchSeedLabel(p.tier, p.keeper), squadShirtLabel(shirts[p.id], false)].filter(Boolean).join(" · ")}</span>
-                  <span className="cup-shirt">{squadShirtLabel(shirts[p.id], p.keeper)}</span>
-                </>}
+                secondary={<SquadPlayerMeta profile={squadProfiles[p.id]} keeper={p.keeper} tierLabel={matchSeedLabel(p.tier, p.keeper)} />}
                 memberId={p.id}
                 avatarVersion={p.avatar}
                 compact
@@ -190,7 +188,7 @@ function Stats({ t }: { t: Tournament }) {
 
 export function Board({
   t,
-  shirts,
+  squadProfiles,
   admin,
   manage,
   action,
@@ -199,7 +197,7 @@ export function Board({
   setupEditor,
 }: {
   t: Tournament;
-  shirts: Shirts;
+  squadProfiles: SquadProfiles;
   admin: boolean;
   manage: boolean;
   action: Save;
@@ -241,7 +239,7 @@ export function Board({
         </div>
         <p>Chọn đội mới để đổi cầu thủ trước khi chốt. Mỗi đội phải có đúng 1 GK chính. Bạn có thể đặt tên đội sau khi xác nhận.</p>
         <MutationForm action={action} className="cup-stack">
-          <Squads t={t} shirts={shirts} edit />
+          <Squads t={t} squadProfiles={squadProfiles} edit />
           <div className="cup-pair">
             <PendingButton className="button secondary" name="op" value="save-lineup">Lưu đội hình nháp</PendingButton>
             <PendingButton name="op" value="confirm">Xác nhận đội hình</PendingButton>
@@ -260,7 +258,7 @@ export function Board({
     return renderSetup(
       <div className="cup-stack">
         <h2>Đội hình đã chốt</h2>
-        <Squads t={t} shirts={shirts} />
+        <Squads t={t} squadProfiles={squadProfiles} />
         {manage && (
           <>
             <TeamSettings t={t} revision={revision} action={action} />
@@ -411,13 +409,13 @@ export function Board({
       )}
       {tab === "Đội hình" && (
         <>
-          <Squads t={t} shirts={shirts} />
+          <Squads t={t} squadProfiles={squadProfiles} />
           {manage && <TeamSettings t={t} revision={revision} action={action} />}
           {playerEditor}
           <CupDraw t={t} />
           <details>
             <summary>Đội hình gốc khi bốc thăm</summary>
-            <Squads t={{ ...t, teams: t.draw }} shirts={shirts} />
+            <Squads t={{ ...t, teams: t.draw }} squadProfiles={squadProfiles} />
           </details>
         </>
       )}

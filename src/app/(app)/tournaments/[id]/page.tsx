@@ -28,7 +28,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   if (!row) notFound();
   const manage = await can(PERMISSIONS.TOURNAMENTS_MANAGE);
   if (!manage && !row.state.confirmed) notFound();
-  const { t, shirts } = await tournamentView(row.state, user.clubId);
+  const { t, squadProfiles } = await tournamentView(row.state, user.clubId);
   const r = t.rules;
   const action = updateTournament.bind(null, id, row.revision);
   const [link] = manage ? await db.select({ code: tournamentLinks.code })
@@ -66,7 +66,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
       <Board
         key={t.confirmed ? "confirmed-" + t.order.length + "-" + Object.keys(t.results).length : "draft-" + (t.drawRevision ?? 0)}
         t={t}
-        shirts={shirts}
+        squadProfiles={squadProfiles}
         admin={user.role === "ADMIN"}
         manage={manage}
         action={action}

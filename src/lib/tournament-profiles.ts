@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { avatars, memberProfiles, members } from "@/db/schema";
-import { withTournamentIdentities, type Tournament } from "./tournament";
+import { squadNickname, withTournamentIdentities, type Tournament } from "./tournament";
 
 export async function tournamentView(state: Tournament, clubId: string, query: Pick<typeof db, "select"> = db) {
   const ids = new Set(state.roster.map(p => p.id));
@@ -11,7 +11,8 @@ export async function tournamentView(state: Tournament, clubId: string, query: P
     for (const player of team.players) ids.add(player.id);
   }
   const rows = ids.size ? await query
-    .select({ id: members.id, name: members.fullName, shirt: memberProfiles.shirtNumber, avatar: avatars.updatedAt })
+    .select({ id: members.id, name: members.fullName, shirt: memberProfiles.shirtNumber,
+      nickname: memberProfiles.nickname, avatar: avatars.updatedAt })
     .from(members)
     .leftJoin(memberProfiles, eq(memberProfiles.memberId, members.id))
     .leftJoin(avatars, and(eq(avatars.memberId, members.id), eq(avatars.clubId, clubId)))
@@ -19,6 +20,6 @@ export async function tournamentView(state: Tournament, clubId: string, query: P
   const profiles = new Map(rows.map(p => [p.id, { name: p.name, avatar: p.avatar?.getTime() ?? null }]));
   return {
     t: withTournamentIdentities(state, profiles),
-    shirts: Object.fromEntries(rows.map(p => [p.id, p.shirt])),
+    squadProfiles: Object.fromEntries(rows.map(p => [p.id, { shirt: p.shirt, nickname: squadNickname(p.name, p.nickname) }])),
   };
 }
