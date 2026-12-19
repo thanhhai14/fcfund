@@ -71,7 +71,8 @@ export function TeamDrawExperience({
   const [countdown, setCountdown] = useState(3);
   const [active, setActive] = useState<(Participant & { teamId: string; teamName: string; teamColor: string }) | null>(null);
   const [revealed, setRevealed] = useState<string[]>([]);
-  const [latestDraw, setLatestDraw] = useState<TeamDrawData | null>(initialDraw ?? null);
+  const [generatedDraw, setLatestDraw] = useState<TeamDrawData | null>(null);
+  const latestDraw = generatedDraw ?? initialDraw;
   const [presentationDraw, setPresentationDraw] = useState<TeamDrawData | null>(null);
   const [haptics, setHaptics] = useState(false);
   const openedAt = useRef(0);

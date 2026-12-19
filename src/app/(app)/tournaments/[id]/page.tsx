@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
+import { tournamentView } from "@/lib/tournament-profiles";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/db";
@@ -27,15 +28,9 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   if (!row) notFound();
   const manage = await can(PERMISSIONS.TOURNAMENTS_MANAGE);
   if (!manage && !row.state.confirmed) notFound();
-  const t = row.state,
-    r = t.rules;
+  const { t, shirts } = await tournamentView(row.state, user.clubId);
+  const r = t.rules;
   const action = updateTournament.bind(null, id, row.revision);
-  const squadIds = [...new Set([...t.teams, ...t.draw].flatMap(team => team.players.map(p => p.id)))];
-  const shirts = squadIds.length ? await db
-    .select({ id: members.id, number: memberProfiles.shirtNumber })
-    .from(members)
-    .innerJoin(memberProfiles, eq(memberProfiles.memberId, members.id))
-    .where(and(eq(members.clubId, user.clubId), inArray(members.id, squadIds))) : [];
   const [link] = manage ? await db.select({ code: tournamentLinks.code })
     .from(tournamentLinks).where(eq(tournamentLinks.tournamentId, id)) : [];
   const available = manage ? await db
@@ -71,7 +66,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
       <Board
         key={t.confirmed ? "confirmed-" + t.order.length + "-" + Object.keys(t.results).length : "draft-" + (t.drawRevision ?? 0)}
         t={t}
-        shirts={Object.fromEntries(shirts.map(p => [p.id, p.number]))}
+        shirts={shirts}
         admin={user.role === "ADMIN"}
         manage={manage}
         action={action}

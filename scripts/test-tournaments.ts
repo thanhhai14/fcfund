@@ -14,6 +14,7 @@ import {
   configureTeams,
   squadShirtLabel,
   cupSnapshot,
+  withTournamentIdentities,
   changeTeamPlayer,
   averageTournamentTeamSeed,
   playersByTier,
@@ -382,6 +383,21 @@ changeTeamPlayer(transfers, 0, newPlayer, oldKeeper.id);
 assert.equal(transfers.teams[0].captainId, null);
 assert(!transfers.roster.some(p => p.id === oldKeeper.id));
 assert(transfers.teams[0].players.some(p => p.id === newPlayer.id && p.keeper));
+const stored = structuredClone(transfers);
+const view = withTournamentIdentities(transfers, new Map([
+  [oldKeeper.id, { name: "GK cũ đổi tên", avatar: 123 }],
+  [newPlayer.id, { name: "GK mới đổi tên", avatar: null }],
+]));
+const replay = cupSnapshot(view).teams[0].members.find(p => p.memberId === oldKeeper.id)!;
+assert.equal(replay.name, "GK cũ đổi tên");
+assert.equal(replay.avatarVersion, 123);
+assert.equal(replay.assignedAsGoalkeeper, true);
+assert.equal(replay.seedTier, oldKeeper.tier);
+assert.equal(view.roster.find(p => p.id === newPlayer.id)?.name, "GK mới đổi tên");
+assert.equal(view.teams[0].players.find(p => p.id === newPlayer.id)?.avatar, null);
+assert.equal(tournamentStats(view).find(p => p.id === newPlayer.id)?.name, "GK mới đổi tên");
+assert.deepEqual(view.teams[1], transfers.teams[1]);
+assert.deepEqual(transfers, stored);
 assert.throws(() => changeTeamPlayer(transfers, 1, newPlayer));
 const addition = { ...newPlayer, id: randomUUID() };
 changeTeamPlayer(transfers, 1, addition);

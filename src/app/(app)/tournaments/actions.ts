@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activityLogs, avatars, memberDefaultSeeds, members, tournaments, tournamentLinks } from "@/db/schema";
 import { newTournamentCode } from "@/lib/tournament-code";
+import { tournamentView } from "@/lib/tournament-profiles";
 import { removeBanner, uploadBanner } from "@/lib/tournament-banner";
 import { can, requirePermission } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
@@ -309,7 +310,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
           seeds: op === "seeds" ? t.roster.map(({ id, tier, keeper }) => ({ id, tier, keeper })) : undefined,
         },
       });
-      return op === "draw" ? cupSnapshot(t) : null;
+      return op === "draw" ? cupSnapshot((await tournamentView(t, actor.clubId, tx)).t) : null;
     });
     // Refreshing the keyed board now would unmount the presentation. Refresh on close instead.
     if (draw) return { ok: true, message: "Đã bốc thăm chia đội.", draw };

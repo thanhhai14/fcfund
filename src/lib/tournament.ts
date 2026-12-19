@@ -74,6 +74,16 @@ export function averageTournamentTeamSeed(team: Team) {
   return weight ? score / weight : 0;
 }
 
+// Presentation only: don't persist profile edits back into the draw or team snapshots.
+export function withTournamentIdentities(t: Tournament, profiles: ReadonlyMap<string, Pick<Player, "name" | "avatar">>): Tournament {
+  function current(p: Player) {
+    const profile = profiles.get(p.id);
+    return profile ? { ...p, name: profile.name, avatar: profile.avatar } : p;
+  }
+  const team = (s: Team) => ({ ...s, players: s.players.map(current) });
+  return { ...t, roster: t.roster.map(current), teams: t.teams.map(team), draw: t.draw.map(team) };
+}
+
 export function cupSnapshot(t: Tournament): TeamDrawSnapshot {
   return {
     runId: "cup-" + (t.drawRevision ?? 0),

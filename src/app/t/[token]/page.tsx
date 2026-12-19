@@ -1,9 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { and, eq, inArray } from "drizzle-orm";
-import { db } from "@/db";
-import { avatars, memberProfiles, members } from "@/db/schema";
+import { tournamentView } from "@/lib/tournament-profiles";
 import { publicCup } from "@/lib/public-tournament";
 import { formatDate } from "@/lib/format";
 import { getRequestOrigin } from "@/lib/request-origin";
@@ -36,14 +34,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PublicTournament({ params }: Props) {
   const cup = await publicCup((await params).token);
   if (!cup) notFound();
-  const { t, code, revision } = cup;
+  const { code, revision } = cup;
+  const { t, shirts } = await tournamentView(cup.t, cup.clubId);
   const { games, tables, rounds, complete, champion } = schedule(t);
   const stats = tournamentStats(t);
-  const profiles = await db.select({ id: members.id, shirt: memberProfiles.shirtNumber, avatar: avatars.updatedAt })
-    .from(members).leftJoin(memberProfiles, eq(memberProfiles.memberId, members.id))
-    .leftJoin(avatars, and(eq(avatars.memberId, members.id), eq(avatars.clubId, cup.clubId)))
-    .where(and(eq(members.clubId, cup.clubId), inArray(members.id, (t.confirmed ? stats : t.roster).map(p => p.id))));
-  const profile = new Map(profiles.map(p => [p.id, p]));
   const names = new Map(stats.map(p => [p.id, p.name]));
   const played = games.filter(g => g.result);
   const upcoming = games.filter(g => !g.result && g.sides.every(s => s >= 0));
@@ -52,11 +46,10 @@ export default async function PublicTournament({ params }: Props) {
   const assets = "/api/public-tournaments/" + code + "/";
   const team = (i: number) => <CupTeamName team={t.teams[i]} index={i} />;
   function player(p: typeof stats[number], squad = false) {
-    const info = profile.get(p.id);
-    const src = info?.avatar ? assets + p.teamIndex + "-" + p.position + "?v=" + revision : null;
+    const src = p.avatar ? assets + p.teamIndex + "-" + p.position + "?v=" + revision + "-" + p.avatar : null;
     return <MemberIdentity compact name={p.name} avatarUrl={src}
       nameBadge={squad && t.teams[p.teamIndex].captainId === p.id && <CaptainBadge color={t.teams[p.teamIndex].color} index={p.teamIndex} />}
-      secondary={squad ? squadShirtLabel(info?.shirt, p.keeper) : team(p.teamIndex)} />;
+      secondary={squad ? squadShirtLabel(shirts[p.id], p.keeper) : team(p.teamIndex)} />;
   }
 
   function match(g: Fixture) {
@@ -111,7 +104,7 @@ export default async function PublicTournament({ params }: Props) {
   const sections: Record<string, React.ReactNode> = {};
   const roster = !t.confirmed && <PublicRoster players={t.roster.map((p, position) => ({
     name: p.name, keeper: p.keeper, tier: p.tier, position,
-    avatarUrl: profile.get(p.id)?.avatar ? assets + "roster-" + position + "?v=" + revision : null,
+    avatarUrl: p.avatar ? assets + "roster-" + position + "?v=" + revision + "-" + p.avatar : null,
   }))} />;
   sections["Tổng quan"] = <div className="cup-stack">
     {!t.confirmed && <><p>Đội hình sẽ được công bố tại đây sau khi ban tổ chức xác nhận.</p>{roster}</>}
