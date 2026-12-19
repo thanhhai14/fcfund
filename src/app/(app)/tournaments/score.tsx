@@ -45,9 +45,9 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
       {forfeit === null ? <p>{t.teams[shortTeams[0]].name} không đủ quân số tối thiểu theo điều lệ.</p> : <>
         <input type="hidden" name="payload" value={JSON.stringify({ forfeit })} />
         <div className="cup-score-grid">
-          <div className="cup-score-team"><CupTeamName name={sides[0].name} index={m.sides[0]} /></div>
+          <div className="cup-score-team"><CupTeamName team={sides[0]} index={m.sides[0]} /></div>
           <strong>{forfeit === 0 ? "0 – 3" : "3 – 0"}</strong>
-          <div className="cup-score-team"><CupTeamName name={sides[1].name} index={m.sides[1]} /></div>
+          <div className="cup-score-team"><CupTeamName team={sides[1]} index={m.sides[1]} /></div>
         </div>
         <p>{sides[forfeit].name} bị xử thua. Không ghi nhận GK, bàn thắng cá nhân, kiến tạo hay thẻ phạt.</p>
         <SubmitButton variant="danger">Xác nhận xử thua 0–3</SubmitButton>
@@ -81,7 +81,7 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
         {sides.map((team, i) => (
           <Fragment key={m.sides[i]}>
             {i === 1 && <span aria-hidden="true" />}
-            <div className="cup-score-team"><CupTeamName name={team.name} index={m.sides[i]} /></div>
+            <div className="cup-score-team"><CupTeamName team={team} index={m.sides[i]} /></div>
           </Fragment>
         ))}
         <ScoreRow label="Tỉ số" field={(i) => (
@@ -134,7 +134,7 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
         return (
           <fieldset key={key}>
             <legend>
-              <CupTeamName name={sides[g.side].name} index={m.sides[g.side]} /> · Bàn {n + 1}
+              <CupTeamName team={sides[g.side]} index={m.sides[g.side]} /> · Bàn {n + 1}
             </legend>
             <label className="check-field">
               <input

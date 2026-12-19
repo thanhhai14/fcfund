@@ -2,16 +2,16 @@
 import { useRef, useState } from "react";
 import { MemberIdentity } from "@/components/member-identity";
 import { MutationForm, PendingButton, SubmitButton } from "@/components/mutation-form";
-import { teamColorForIndex } from "@/lib/constants";
+import { TEAM_COLOR_PALETTE, TEAM_COLOR_FALLBACK, teamColorForIndex } from "@/lib/constants";
 import { formatMoney } from "@/lib/format";
 import { tournamentStats } from "@/lib/tournament-stats";
 import { matchSeedLabel } from "@/lib/seed-tier";
-import { averageTournamentTeamSeed, cardNames, cupSnapshot, eligibility, fine, playersByTier, schedule, winner, type Fixture, type Tournament } from "@/lib/tournament";
+import { averageTournamentTeamSeed, cardNames, cupSnapshot, eligibility, fine, playersByTier, schedule, squadShirtLabel, winner, type Fixture, type Tournament } from "@/lib/tournament";
 import { Score, type Save } from "./score";
 import { CupSeeds } from "./cup-seeds";
 import { ManualSchedule } from "./manual-schedule";
 import { TournamentRegulations } from "./regulations";
-import { CupTeamName, cupTeamColorStyle } from "./team-name";
+import { CaptainBadge, CupTeamName, cupTeamColorStyle } from "./team-name";
 import { TeamDrawExperience } from "@/components/team-draw-experience";
 
 function CupDraw({ t, action }: { t: Tournament; action?: Save }) {
@@ -46,7 +46,7 @@ function CupDraw({ t, action }: { t: Tournament; action?: Save }) {
 function SquadTeamSelect({ teams, index, player }: { teams: Tournament["teams"]; index: number; player: Tournament["roster"][number] }) {
   const [selected, setSelected] = useState(index);
   return (
-    <select className="cup-squad-select cup-team-select" style={cupTeamColorStyle(selected)}
+    <select className="cup-squad-select cup-team-select" style={cupTeamColorStyle(selected, teams[selected].color)}
       name={"team_" + player.id} value={selected} aria-label={"Đội của " + player.name}
       onChange={(event) => setSelected(Number(event.target.value))}>
       {teams.map((team, i) => <option key={i} value={i}>{team.name}</option>)}
@@ -54,14 +54,16 @@ function SquadTeamSelect({ teams, index, player }: { teams: Tournament["teams"];
   );
 }
 
-function Squads({ t, edit = false }: { t: Tournament; edit?: boolean }) {
+type Shirts = Record<string, number | null>;
+
+function Squads({ t, shirts, edit = false }: { t: Tournament; shirts: Shirts; edit?: boolean }) {
   return (
-    <div className="cup-grid">
+    <div className="cup-grid cup-squads-grid">
       {t.teams.map((team, i) => (
-        <article key={i} className="team-card cup-squad" style={{ borderTopColor: teamColorForIndex(i + 1) }}>
+        <article key={i} className="team-card cup-squad" style={{ borderTopColor: team.color ?? teamColorForIndex(i + 1) }}>
           <header>
             <div>
-              <h3><CupTeamName name={team.name} index={i} /></h3>
+              <h3><CupTeamName team={team} index={i} /></h3>
             </div>
             <strong>{team.players.length} người</strong>
           </header>
@@ -72,11 +74,16 @@ function Squads({ t, edit = false }: { t: Tournament; edit?: boolean }) {
             </span>
           </div>
           <div className="team-member-cards">
-          {playersByTier(team.players).map((p) => (
+          {playersByTier(team.players, team.captainId).map((p) => (
             <div className="cup-squad-player" key={p.id}>
               <span className={`seed-chip ${p.tier.toLowerCase()}`}>{matchSeedLabel(p.tier, p.keeper)}</span>
               <MemberIdentity
                 name={p.name}
+                nameBadge={p.id === team.captainId && <CaptainBadge color={team.color} index={i} />}
+                secondary={<>
+                  <span className="cup-inline-tier">{[matchSeedLabel(p.tier, p.keeper), squadShirtLabel(shirts[p.id], false)].filter(Boolean).join(" · ")}</span>
+                  <span className="cup-shirt">{squadShirtLabel(shirts[p.id], p.keeper)}</span>
+                </>}
                 memberId={p.id}
                 avatarVersion={p.avatar}
                 compact
@@ -91,21 +98,41 @@ function Squads({ t, edit = false }: { t: Tournament; edit?: boolean }) {
   );
 }
 
-function RenameTeams({ t, revision, action }: { t: Tournament; revision: number; action: Save }) {
+function TeamFields({ teams }: { teams: Tournament["teams"] }) {
+  const [colors, setColors] = useState(() => teams.map((s,i) => (s.color ?? teamColorForIndex(i+1)).toLowerCase()));
+  const palette = [...TEAM_COLOR_PALETTE, TEAM_COLOR_FALLBACK, "#315EDC", "#743FAD", "#000000", "#FFFFFF"];
+  return <>
+    <div className="cup-grid">
+      {teams.map((team, i) => (
+        <fieldset key={i} className="cup-settings-fields">
+          <legend><CupTeamName team={{ name: team.name, color: colors[i] }} index={i} /></legend>
+          <label>Tên đội<input name="teamName" defaultValue={team.name} maxLength={40} required /></label>
+          <label>Màu áo
+            <input type="color" name="teamColor" value={colors[i]} list="cup-shirts"
+              onChange={e => setColors(current => current.map((color,j) => i === j ? e.target.value : color))} />
+          </label>
+          <label>Đội trưởng
+            <select name="captain" defaultValue={team.captainId ?? ""}>
+              <option value="">Chưa chọn</option>
+              {playersByTier(team.players).map(p => <option key={p.id} value={p.id}>{p.name}{p.keeper ? " · GK" : ""}</option>)}
+            </select>
+          </label>
+        </fieldset>
+      ))}
+    </div>
+    <datalist id="cup-shirts">{palette.map(color => <option key={color} value={color} />)}</datalist>
+    {new Set(colors).size !== colors.length && <small role="status">Một số đội đang trùng màu áo. Bạn vẫn có thể lưu.</small>}
+  </>;
+}
+
+function TeamSettings({ t, revision, action }: { t: Tournament; revision: number; action: Save }) {
   return (
     <details className="panel">
-      <summary>Đổi tên đội</summary>
+      <summary>Thiết lập đội bóng</summary>
       <MutationForm action={action} className="cup-stack">
-        <input type="hidden" name="op" value="rename-teams" />
-        <div className="cup-grid" key={revision}>
-          {t.teams.map((team, i) => (
-            <label key={i}>
-              <span>Tên đội · <CupTeamName name={team.name} index={i} /></span>
-              <input name="teamName" defaultValue={team.name} maxLength={40} required />
-            </label>
-          ))}
-        </div>
-        <SubmitButton>Lưu tên đội</SubmitButton>
+        <input type="hidden" name="op" value="configure-teams" />
+        <TeamFields key={revision} teams={t.teams} />
+        <SubmitButton>Lưu thiết lập đội</SubmitButton>
       </MutationForm>
     </details>
   );
@@ -135,7 +162,7 @@ function Stats({ t }: { t: Tournament }) {
                   <td>
                     <MemberIdentity
                       name={p.name}
-                      secondary={<CupTeamName name={p.team} index={p.teamIndex} />}
+                      secondary={<CupTeamName team={t.teams[p.teamIndex]} index={p.teamIndex} />}
                       avatarVersion={p.avatar}
                       memberId={p.id}
                       compact
@@ -163,6 +190,7 @@ function Stats({ t }: { t: Tournament }) {
 
 export function Board({
   t,
+  shirts,
   admin,
   manage,
   action,
@@ -171,6 +199,7 @@ export function Board({
   setupEditor,
 }: {
   t: Tournament;
+  shirts: Shirts;
   admin: boolean;
   manage: boolean;
   action: Save;
@@ -212,7 +241,7 @@ export function Board({
         </div>
         <p>Chọn đội mới để đổi cầu thủ trước khi chốt. Mỗi đội phải có đúng 1 GK chính. Bạn có thể đặt tên đội sau khi xác nhận.</p>
         <MutationForm action={action} className="cup-stack">
-          <Squads t={t} edit />
+          <Squads t={t} shirts={shirts} edit />
           <div className="cup-pair">
             <PendingButton className="button secondary" name="op" value="save-lineup">Lưu đội hình nháp</PendingButton>
             <PendingButton name="op" value="confirm">Xác nhận đội hình</PendingButton>
@@ -231,10 +260,10 @@ export function Board({
     return renderSetup(
       <div className="cup-stack">
         <h2>Đội hình đã chốt</h2>
-        <Squads t={t} />
+        <Squads t={t} shirts={shirts} />
         {manage && (
           <>
-            <RenameTeams t={t} revision={revision} action={action} />
+            <TeamSettings t={t} revision={revision} action={action} />
             <MutationForm action={action}>
               <input type="hidden" name="op" value="schedule" />
               <SubmitButton>Bốc thăm lịch thi đấu</SubmitButton>
@@ -260,7 +289,7 @@ export function Board({
         </div>
         {m.sides.map((s, i) => (
           <div className={"cup-side" + (s === win && win >= 0 ? " won" : "")} key={i}>
-            <span>{s < 0 ? m.labels[i] : <CupTeamName name={t.teams[s].name} index={s} />}</span>
+            <span>{s < 0 ? m.labels[i] : <CupTeamName team={t.teams[s]} index={s} />}</span>
             <strong>{m.result?.score[i] ?? "–"}</strong>
           </div>
         ))}
@@ -298,7 +327,7 @@ export function Board({
   return (
     <div className="cup-stack">
       <div className="cup-line">
-        <h2>{complete ? <>Vô địch · <CupTeamName name={t.teams[champion].name} index={champion} /></> : "Tiến độ giải"}</h2>
+        <h2>{complete ? <>Vô địch · <CupTeamName team={t.teams[champion]} index={champion} /></> : "Tiến độ giải"}</h2>
         <b>
           {Object.keys(t.results).length} / {games.length} trận
         </b>
@@ -355,7 +384,7 @@ export function Board({
                     {rows.map((row, i) => (
                       <tr key={row.id}>
                         <td>{i + 1}</td>
-                        <td><CupTeamName name={t.teams[row.id].name} index={row.id} /></td>
+                        <td><CupTeamName team={t.teams[row.id]} index={row.id} /></td>
                         <td>{row.played}</td>
                         <td>{row.won}</td>
                         <td>{row.drawn}</td>
@@ -382,13 +411,13 @@ export function Board({
       )}
       {tab === "Đội hình" && (
         <>
-          <Squads t={t} />
-          {manage && <RenameTeams t={t} revision={revision} action={action} />}
+          <Squads t={t} shirts={shirts} />
+          {manage && <TeamSettings t={t} revision={revision} action={action} />}
           {playerEditor}
           <CupDraw t={t} />
           <details>
             <summary>Đội hình gốc khi bốc thăm</summary>
-            <Squads t={{ ...t, teams: t.draw }} />
+            <Squads t={{ ...t, teams: t.draw }} shirts={shirts} />
           </details>
         </>
       )}
@@ -410,7 +439,7 @@ export function Board({
           (result ? (
             <div className="cup-stack">
               <h3>
-                <CupTeamName name={t.teams[active.sides[0]].name} index={active.sides[0]} /> {result.score.join(" – ")} <CupTeamName name={t.teams[active.sides[1]].name} index={active.sides[1]} />
+                <CupTeamName team={t.teams[active.sides[0]]} index={active.sides[0]} /> {result.score.join(" – ")} <CupTeamName team={t.teams[active.sides[1]]} index={active.sides[1]} />
               </h3>
               {result.pens && <p>Luân lưu {result.pens.join(" – ")}</p>}
               {result.forfeit !== undefined
@@ -418,7 +447,7 @@ export function Board({
                 : <p>GK: {result.keepers.map((id) => names.get(id)).join(" / ")}</p>}
               {result.goals.map((g, i) => (
                 <p key={i}>
-                  <CupTeamName name={t.teams[active.sides[g.side]].name} index={active.sides[g.side]} /> · {names.get(g.scorer)}{" "}
+                  <CupTeamName team={t.teams[active.sides[g.side]]} index={active.sides[g.side]} /> · {names.get(g.scorer)}{" "}
                   {g.own ? "(phản lưới)" : g.assist ? " · Kiến tạo: " + names.get(g.assist) : ""}
                 </p>
               ))}

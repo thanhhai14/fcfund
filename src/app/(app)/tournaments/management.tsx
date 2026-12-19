@@ -9,7 +9,7 @@ import { Roster, type Entry } from "./setup";
 import type { Save } from "./score";
 import { cupTeamColorStyle } from "./team-name";
 
-type TeamOption = { index: number; name: string; blocked: boolean; players: { id: string; name: string; keeper: boolean }[] };
+type TeamOption = { index: number; color?: string; name: string; blocked: boolean; players: { id: string; name: string; keeper: boolean }[] };
 
 export function ChangePlayer({ action, teams, outsiders }: { action: Save; teams: TeamOption[]; outsiders: MemberSelectOption[] }) {
   const [index, setIndex] = useState(teams.find(team => !team.blocked)?.index);
@@ -22,7 +22,7 @@ export function ChangePlayer({ action, teams, outsiders }: { action: Save; teams
       <MutationForm action={action} className="cup-stack">
         <input type="hidden" name="op" value="change-player" />
         <label>Đội nhận cầu thủ
-          <select name="teamIndex" className="cup-team-select" style={cupTeamColorStyle(selected.index)} value={index} onChange={event => { setIndex(Number(event.target.value)); setOutgoing(""); }}>
+          <select name="teamIndex" className="cup-team-select" style={cupTeamColorStyle(selected.index, selected.color)} value={index} onChange={event => { setIndex(Number(event.target.value)); setOutgoing(""); }}>
             {teams.map(team => <option key={team.index} value={team.index} disabled={team.blocked}>
               {team.name}{team.blocked ? " · Đã có kết quả" : ""}
             </option>)}

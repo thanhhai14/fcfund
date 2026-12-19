@@ -11,6 +11,9 @@ import {
   manualScheduleOrder,
   openingScheduleSlots,
   renameTournamentTeams,
+  configureTeams,
+  squadShirtLabel,
+  cupSnapshot,
   changeTeamPlayer,
   averageTournamentTeamSeed,
   playersByTier,
@@ -27,6 +30,11 @@ import {
 } from "../src/lib/tournament";
 
 const parseFine = (value: unknown) => parsePositiveVnd(value, MAX_TOURNAMENT_FINE);
+assert.equal(squadShirtLabel(0, false), "#0");
+assert.equal(squadShirtLabel(10, false), "#10");
+assert.equal(squadShirtLabel(1, true), "#1 · GK");
+assert.equal(squadShirtLabel(null, true), "GK");
+assert.equal(squadShirtLabel(undefined, false), "");
 const rosterRows = [
   { name: "An", tier: "TIER_7" }, { name: "Duy", tier: "TIER_1" }, { name: "Bảo", tier: "TIER_1" },
 ] as const;
@@ -197,6 +205,28 @@ assert.equal(named.teams[0].name, "Sao Đỏ");
 assert.deepEqual(named.order, priorOrder);
 assert.deepEqual(named.draw, priorDraw);
 assert.deepEqual(schedule(named).games, priorGames);
+const originalReplay = cupSnapshot(named);
+const openingGame = priorGames[0];
+record(named, openingGame.id, blank(named, openingGame));
+const savedResults = structuredClone(named.results);
+function settings(color: string, captain: string) {
+  const form = new FormData();
+  named.teams.forEach((s,i) => {
+    form.append("teamName", s.name);
+    form.append("captain", i === 0 ? captain : "");
+    form.append("teamColor", color);
+  });
+  return form;
+}
+const firstKeeper = named.teams[0].players.find(p => p.keeper)!;
+assert.throws(() => configureTeams(named, settings("#fff", firstKeeper.id)), /Màu áo/);
+assert.throws(() => configureTeams(named, settings("#FFDDEE", named.teams[1].players[0].id)), /Đội trưởng/);
+configureTeams(named, settings("#ffffff", firstKeeper.id));
+assert.equal(named.teams[0].captainId, firstKeeper.id);
+assert(named.teams.every(s => s.color === "#FFFFFF"));
+assert.deepEqual(cupSnapshot(named), originalReplay);
+assert.deepEqual(named.results, savedResults);
+assert.deepEqual(named.order, priorOrder);
 for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 16, 19, 32]) {
   const t = setup(n);
   const expected = n - 1 + Number(n >= 4);
@@ -321,7 +351,9 @@ const transfers = setup(4);
 const sampleTeam = { name: "Seed", players: (["TIER_7","TIER_2","TIER_1","TIER_2","TIER_3","TIER_4"] as const).map((tier, i) => ({
   id: String(i), name: String(i), tier, keeper: i === 0, avatar: null,
 })) };
-assert.deepEqual(playersByTier(sampleTeam.players).map(p => p.id), ["2","1","3","4","5","0"]);
+assert.deepEqual(playersByTier(sampleTeam.players).map(p => p.id), ["0","2","1","3","4","5"]);
+assert.deepEqual(playersByTier(sampleTeam.players, "5").map(p => p.id), ["5","0","2","1","3","4"]);
+assert.deepEqual(playersByTier(sampleTeam.players, "0").map(p => p.id), ["0","2","1","3","4","5"]);
 assert.equal(averageTournamentTeamSeed(sampleTeam), (7 + 6 + 6 + 5 + 4 + 0.8) / 5.8);
 assert.equal(averageTournamentTeamSeed({ ...sampleTeam, players: [] }), 0);
 assert.equal(sampleTeam.players[0].id, "0");
@@ -345,7 +377,9 @@ const originalDraw = structuredClone(transfers.draw);
 const originalFixtures = schedule(transfers).games.map(game => game.sides);
 const newPlayer = { ...transfers.roster[0], id: randomUUID() };
 const oldKeeper = transfers.teams[0].players.find(p => p.keeper)!;
+transfers.teams[0].captainId = oldKeeper.id;
 changeTeamPlayer(transfers, 0, newPlayer, oldKeeper.id);
+assert.equal(transfers.teams[0].captainId, null);
 assert(!transfers.roster.some(p => p.id === oldKeeper.id));
 assert(transfers.teams[0].players.some(p => p.id === newPlayer.id && p.keeper));
 assert.throws(() => changeTeamPlayer(transfers, 1, newPlayer));

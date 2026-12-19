@@ -30,7 +30,7 @@ export function ManualSchedule({ t, action }: { t: Tournament; action: Save }) {
                 <div className={positions.length === 2 ? "cup-pair" : undefined}>
                   {positions.map((slot, side) => (
                     <label key={slot}>{positions.length === 1 ? "Đội" : "Đội " + (side + 1)}
-                      <select required className={slots[slot] === "" ? undefined : "cup-team-select"} style={slots[slot] === "" ? undefined : cupTeamColorStyle(Number(slots[slot]))} value={slots[slot]} onChange={event => {
+                      <select required className={slots[slot] === "" ? undefined : "cup-team-select"} style={slots[slot] === "" ? undefined : cupTeamColorStyle(Number(slots[slot]), t.teams[Number(slots[slot])].color)} value={slots[slot]} onChange={event => {
                         const value = event.target.value;
                         setSlots(current => current.map((team, j) => j === slot ? value : team));
                       }}>

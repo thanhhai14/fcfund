@@ -18,9 +18,9 @@ export function MemberAvatar({ memberId, userId, name, avatarVersion, avatarUrl,
   </span>;
 }
 
-export function MemberIdentity({ memberId, userId, name, avatarVersion, avatarUrl, secondary, compact = false }: { memberId?: string | null; userId?: string | null; name: string; avatarVersion?: string | number | Date | null; avatarUrl?: string | null; secondary?: React.ReactNode; compact?: boolean }) {
+export function MemberIdentity({ memberId, userId, name, avatarVersion, avatarUrl, secondary, nameBadge, compact = false }: { memberId?: string | null; userId?: string | null; name: string; avatarVersion?: string | number | Date | null; avatarUrl?: string | null; secondary?: React.ReactNode; nameBadge?: React.ReactNode; compact?: boolean }) {
   return <span className={`member-identity ${compact ? "compact" : ""}`}>
     <MemberAvatar memberId={memberId} userId={userId} name={name} avatarVersion={avatarVersion} avatarUrl={avatarUrl} />
-    <span><strong>{name}</strong>{secondary && <small>{secondary}</small>}</span>
+    <span>{nameBadge ? <span className="member-name-badged"><strong title={name}>{name}</strong>{nameBadge}</span> : <strong>{name}</strong>}{secondary && <small>{secondary}</small>}</span>
   </span>;
 }

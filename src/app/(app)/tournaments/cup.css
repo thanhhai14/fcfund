@@ -353,7 +353,6 @@
   display: inline-block;
   max-width: 100%;
   padding: 0.12em 0.48em;
-  border-inline-start: 4px solid var(--cup-team-color);
   border-radius: 3px;
   background: #f2f5f7;
   background: color-mix(in srgb, var(--cup-team-color, #073b5c) 16%, white);
@@ -653,4 +652,94 @@
 }
 .cup-squad .cup-seed-metrics {
   grid-template-columns: 1fr 2fr;
+}
+.cup .cup-settings-fields {
+  grid-template-columns: minmax(0, 1fr) 68px;
+  margin: 0;
+}
+.cup-settings-fields label:last-child { grid-column: 1 / -1; }
+.cup .cup-settings-fields input[type="color"] { cursor: pointer; padding: 3px; }
+.cup .member-name-badged {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.cup .cup-captain {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font: 800 12px/1 system-ui, sans-serif;
+  color: white;
+}
+.cup-share-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cup-share-actions a { margin-right: auto; min-width: 0; }
+.cup-share-actions .button[aria-label] {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.cup-share-actions > div[aria-live]:empty { display: none; }
+.cup-share-actions > div[aria-live] { flex-basis: 100%; }
+.cup-squads-grid { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 600px) {
+  .cup-share-actions a { flex-basis: 100%; }
+}
+@media (min-width: 601px) {
+  .cup-squads-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1025px) {
+  .cup-squads-grid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1600px) {
+  .cup-squads-grid:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (min-width: 2100px) {
+  .app-main:has(.cup-squads-grid > :nth-child(8)) { max-width: none; }
+  .cup-squads-grid:has(> :nth-child(8)) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (min-width: 2600px) {
+  .cup-squads-grid:has(> :nth-child(10)) { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+.cup-squad { min-width: 0; container-type: inline-size; }
+.cup-squad .team-member-cards > .cup-squad-player {
+  grid-template-rows: 44px;
+  padding-block: 9px 10px;
+}
+.cup-squad .team-member-cards > .cup-squad-player:first-child { padding-top: 10px; }
+.cup-squad .cup-squad-player .member-identity small {
+  min-height: 16px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.cup-squad .cup-inline-tier { display: none; }
+@container (max-width: 229px) {
+  .cup-squad .cup-squad-player > .seed-chip { display: none; }
+  .cup-squad .team-member-cards > .cup-squad-player .member-identity {
+    grid-column: 1 / -1;
+  }
+  .cup-squad .cup-inline-tier { display: inline; }
+  .cup-squad .cup-shirt { display: none; }
+  .cup-squad > header { padding-inline: 7px; gap: 4px; }
+}
+@container (max-width: 299px) {
+  .cup-squad .team-member-cards > .cup-squad-player:has(select) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cup-squad .cup-squad-select { grid-column: 1 / -1; }
+  .cup-squad .team-member-cards > .cup-squad-player {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .cup-squad .cup-seed-metrics span { padding-inline: 5px; }
 }

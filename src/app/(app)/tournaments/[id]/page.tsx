@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/db";
@@ -30,6 +30,12 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   const t = row.state,
     r = t.rules;
   const action = updateTournament.bind(null, id, row.revision);
+  const squadIds = [...new Set([...t.teams, ...t.draw].flatMap(team => team.players.map(p => p.id)))];
+  const shirts = squadIds.length ? await db
+    .select({ id: members.id, number: memberProfiles.shirtNumber })
+    .from(members)
+    .innerJoin(memberProfiles, eq(memberProfiles.memberId, members.id))
+    .where(and(eq(members.clubId, user.clubId), inArray(members.id, squadIds))) : [];
   const [link] = manage ? await db.select({ code: tournamentLinks.code })
     .from(tournamentLinks).where(eq(tournamentLinks.tournamentId, id)) : [];
   const available = manage ? await db
@@ -65,6 +71,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
       <Board
         key={t.confirmed ? "confirmed-" + t.order.length + "-" + Object.keys(t.results).length : "draft-" + (t.drawRevision ?? 0)}
         t={t}
+        shirts={Object.fromEntries(shirts.map(p => [p.id, p.number]))}
         admin={user.role === "ADMIN"}
         manage={manage}
         action={action}
@@ -73,7 +80,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
           players={choices} selectedIds={t.roster.map(player => player.id)} hasDraw={t.teams.length > 0} />}
         playerEditor={manage && t.confirmed && !!t.order.length && <ChangePlayer key={row.revision} action={action}
           teams={t.teams.map((team, index) => ({
-          index, name: team.name, players: team.players.map(p => ({ id: p.id, name: p.name, keeper: p.keeper })),
+          index, name: team.name, color: team.color, players: team.players.map(p => ({ id: p.id, name: p.name, keeper: p.keeper })),
           blocked: played.has(index),
         }))}
         outsiders={available.filter(player => !roster.has(player.id) &&

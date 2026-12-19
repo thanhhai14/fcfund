@@ -15,7 +15,7 @@ import { isActiveSeedTier } from "@/lib/seed-tier";
 import { MAX_TOURNAMENT_FINE, parsePositiveVnd } from "@/lib/positive-vnd";
 import { sanitizeTournamentRegulations } from "@/lib/sanitize-tournament-regulations";
 import { googleDocumentId } from "@/lib/tournament-regulations";
-import { changeTeamPlayer, cupSnapshot, drawTeams, manualScheduleOrder, record, renameTournamentTeams, rulesSchema, RuleError, shuffle, undo, type Tournament } from "@/lib/tournament";
+import { changeTeamPlayer, configureTeams, cupSnapshot, drawTeams, manualScheduleOrder, record, rulesSchema, RuleError, shuffle, undo, type Tournament } from "@/lib/tournament";
 
 const random = () => randomInt(2 ** 32) / 2 ** 32;
 const error = (message: string) => ({ ok: false, message });
@@ -111,6 +111,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
   const game = String(form.get("game") ?? "");
   let uploaded: Tournament["banner"];
   let retired: Tournament["banner"];
+  let captainRemoved = false;
   try {
     if (op === "banner") {
       const [existing] = await db.select({ id: tournaments.id }).from(tournaments)
@@ -190,6 +191,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
         if (!isActiveSeedTier(tier)) throw new RuleError("Cầu thủ chưa có Seed mặc định. Hãy chọn Tier của giải.");
         const team = t.teams[Number(index)];
         const removed = team?.players.find(p => p.id === outgoing);
+        captainRemoved = !!removed && removed.id === team.captainId;
         changeTeamPlayer(t, Number(index), { ...player, tier, avatar: player.avatar?.getTime() ?? null, keeper: false }, outgoing || undefined);
         message = (removed ? "Thay " + removed.name + " bằng " : "Bổ sung ") + player.name + " vào " + team.name;
       } else if (op === "roster" && !t.confirmed) {
@@ -247,9 +249,9 @@ export async function updateTournament(id: string, revision: number, form: FormD
           throw new RuleError("Thiếu cầu thủ trong đội hình.");
         t.confirmed = op === "confirm";
         message = t.confirmed ? "Chốt đội hình" : "Lưu đội hình nháp";
-      } else if (op === "rename-teams") {
-        renameTournamentTeams(t, form.getAll("teamName"));
-        message = "Đổi tên đội";
+      } else if (op === "configure-teams") {
+        configureTeams(t, form);
+        message = "Cập nhật tên, màu áo và đội trưởng";
       } else if ((op === "schedule" || op === "manual-schedule") && t.confirmed && !t.order.length) {
         t.order = op === "manual-schedule"
           ? manualScheduleOrder(form.getAll("slot"), t.teams.length)
@@ -285,7 +287,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
         message,
         beforeData: {
           revision,
-          teamNames: op === "rename-teams" ? row.state.teams.map(team => team.name) : undefined,
+          teamSettings: op === "configure-teams" || op === "change-player" ? row.state.teams.map(({ name, color, captainId }) => ({ name, color, captainId })) : undefined,
           regulationsHtml: op === "regulations" ? row.state.regulationsHtml ?? "" : undefined,
           regulationsSource: op === "regulations" ? row.state.regulationsSource ?? "html" : undefined,
           regulationsDocumentId: op === "regulations" ? row.state.regulationsDocumentId : undefined,
@@ -296,7 +298,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
         },
         afterData: {
           revision: revision + 1,
-          teamNames: op === "rename-teams" ? t.teams.map(team => team.name) : undefined,
+          teamSettings: op === "configure-teams" || op === "change-player" ? t.teams.map(({ name, color, captainId }) => ({ name, color, captainId })) : undefined,
           regulationsHtml: op === "regulations" ? t.regulationsHtml : undefined,
           regulationsSource: op === "regulations" ? t.regulationsSource : undefined,
           regulationsDocumentId: op === "regulations" ? t.regulationsDocumentId : undefined,
@@ -320,9 +322,10 @@ export async function updateTournament(id: string, revision: number, form: FormD
   revalidatePath("/tournaments/" + id);
   revalidatePath("/tournaments");
   if (op === "delete") redirect("/tournaments");
+  if (captainRemoved) return { ok: true, message: "Đã thay đội trưởng ra sân. Hãy chọn đội trưởng mới trong Thiết lập đội bóng." };
   return { ok: true, message: op === "seeds" ? "Đã lưu Tier và GK của giải."
     : op === "save-lineup" ? "Đã lưu đội hình nháp."
     : op === "fees" ? "Đã áp dụng mức phạt mới cho toàn giải."
     : op === "regulations" ? "Đã lưu nội dung điều lệ."
-    : op === "rename-teams" ? "Đã lưu tên đội." : "Đã cập nhật giải đấu." };
+    : op === "configure-teams" ? "Đã lưu thiết lập đội." : "Đã cập nhật giải đấu." };
 }

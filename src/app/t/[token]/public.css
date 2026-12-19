@@ -25,7 +25,7 @@
 }
 .public-counts strong + strong { padding-left: 12px; border-left: 1px solid #ffffff55; }
 .public-cup .cup-hero h2 { margin-top: 16px; }
-.public-cup .cup-hero .cup-team-name { background: white; }
+.public-cup .cup-hero .cup-team-name { background: color-mix(in srgb, var(--cup-team-color) 25%, white); }
 .public-cup .cup-tabs { gap: 2px; }
 .public-cup .cup-tabs button:last-child { margin-left: auto; }
 .public-cup .cup-tabs button[aria-pressed=true] { background: white; }
@@ -34,6 +34,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .public-cup .cup-grid > :only-child { grid-column: 1 / -1; }
+.public-cup .public-squad { border-top-color: var(--cup-team-color); }
+.public-cup .public-squad .public-squad-row {
+  height: 64px;
+  flex-wrap: nowrap;
+}
+.public-squad-row .member-identity { flex: 1; }
+.public-squad-row .member-identity > span:last-child { min-width: 0; }
+.public-squad-row .member-identity strong { white-space: nowrap; }
+.public-squad-row > b { flex: none; }
 @media (min-width: 1024px) {
   .public-cup .cup-grid:has(> :nth-child(4)) {
     grid-template-columns: repeat(4, minmax(0, 1fr));

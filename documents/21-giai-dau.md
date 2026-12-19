@@ -40,11 +40,13 @@ Admin và Người tổ chức có quyền mặc định xem và tổ chức; Th
    Trước khi chốt, **Lưu đội hình nháp** lưu đổi đội mà không ghi đè kết quả bốc thăm gốc. Đổi danh sách tham gia sẽ bỏ bản chia cũ và yêu cầu bốc lại. Có thể xóa giải chưa có kết quả từ thẻ giải trong danh sách; thao tác có xác nhận và ghi nhật ký.
 5. Nhập sau trận, chọn GK của từng đội. Kết quả và thẻ được kiểm tra lại trên máy chủ. Admin có thể hủy để nhập lại, từ trận phụ thuộc cuối về trước.
 
-Sau khi chốt đội hình, ban tổ chức có thể chọn **Đổi tên đội** ngay ở phần Đội hình đã chốt, hoặc ở tab **Đội hình** nếu đã có lịch. Đổi tên không thay đổi cặp đấu, kết quả hay tên đội trong bản bốc thăm gốc.
+Sau khi chốt đội hình, chọn **Thiết lập đội bóng** ở phần Đội hình đã chốt hoặc tab **Đội hình** để đổi tên, màu áo và chọn đội trưởng, kể cả sau khi có kết quả. Màu trùng chỉ hiện cảnh báo. Đội trưởng phải thuộc đội, có thể là GK; nếu bị thay ra thì cần chọn lại. Thiết lập không đổi lịch, kết quả hoặc tên và màu của lần bốc thăm gốc.
+
+Đội hình chính thức xếp đội trưởng (huy hiệu C), GK rồi Tier 1–7, cùng Tier theo tên. Trang công khai không hiện Tier sau khi chốt. Tổng quan hiện đội hình đến khi xếp lịch; tab Đội hình vẫn hiện sau khi xếp lịch.
 
 Sau khi bốc lịch, ban tổ chức có thể bổ sung hoặc thay cầu thủ ngoài danh sách giải ở tab **Đội hình**. Người thay GK nhận vị trí GK của đội. Không đổi cặp đấu hoặc đội hình gốc khi xem lại. Đội đã có kết quả không thể chỉnh danh sách bằng thao tác này.
 
-Thẻ đội sắp cầu thủ theo Tier 1–7, bằng Tier thì theo tên. Seed trung bình dùng chung khi bốc thăm và hiển thị trong Giải đấu, tính cả cầu thủ dự bị: lấy tổng điểm Seed có trọng số chia cho tổng trọng số, với cầu thủ sân tính 100% và GK tính 80%. Cách tính ở Trận đấu thường không đổi.
+Seed trung bình dùng chung khi bốc thăm và hiển thị trong Giải đấu, tính cả cầu thủ dự bị: lấy tổng điểm Seed có trọng số chia cho tổng trọng số, với cầu thủ sân tính 100% và GK tính 80%. Cách tính ở Trận đấu thường không đổi.
 Tab **Điều lệ** mở được từ lúc chuẩn bị giải. Người có quyền tổ chức có thể lưu văn bản thường hoặc HTML (tiêu đề, in đậm, danh sách, liên kết, bảng), sau đó nội dung hiển thị trong giải như một văn bản. Phần này lưu riêng với cấu hình thi đấu và mức phạt.
 
 Trong tab **Điều lệ**, người có quyền tổ chức có thể lưu lại mức phạt thẻ. Khi tạo giải hoặc cập nhật mức phạt, mỗi ô nhận số nguyên từ 1 đến 1.000.000.000 ₫ và tự thêm dấu phân cách hàng nghìn khi rời ô. Tiền phạt trong giải được tính lại cho cả thẻ đã ghi; không đổi thẻ, án treo giò, Fair Play hay công nợ chung.

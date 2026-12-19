@@ -20,7 +20,27 @@ export const rulesSchema = z
   .refine((r) => r.minimum <= r.size && (r.format !== "groups" || r.count >= 4));
 export type Rules = z.infer<typeof rulesSchema>;
 export type Player = { id: string; name: string; tier: SeedTier; keeper: boolean; avatar: number | null };
-export type Team = { name: string; players: Player[] };
+export type Team = { name: string; players: Player[]; color?: string; captainId?: string | null };
+
+export function squadShirtLabel(number: number | null | undefined, keeper: boolean) {
+  return [number != null ? "#" + number : "", keeper ? "GK" : ""].filter(Boolean).join(" · ");
+}
+
+export function configureTeams(t: Tournament, form: FormData) {
+  const colors = form.getAll("teamColor");
+  const captains = form.getAll("captain");
+  if (colors.length !== t.teams.length || captains.length !== t.teams.length)
+    throw new RuleError("Thiếu thiết lập đội.");
+  const settings = t.teams.map((team, index) => {
+    const color = colors[index], captain = captains[index];
+    if (typeof color !== "string" || !/^#[a-f0-9]{6}$/i.test(color)) throw new RuleError("Màu áo không hợp lệ.");
+    if (typeof captain !== "string" || (captain && !team.players.some(p => p.id === captain)))
+      throw new RuleError("Đội trưởng phải là cầu thủ trong đội.");
+    return { color: color.toUpperCase(), captainId: captain || null };
+  });
+  renameTournamentTeams(t, form.getAll("teamName"));
+  t.teams = t.teams.map((team, i) => ({ ...team, ...settings[i] }));
+}
 
 export function renameTournamentTeams(t: Tournament, names: unknown[]) {
   if (!t.confirmed || !t.teams.length) throw new RuleError("Hãy xác nhận đội hình trước khi đổi tên đội.");
@@ -36,8 +56,11 @@ export function renameTournamentTeams(t: Tournament, names: unknown[]) {
 const FIELD_SEED_WEIGHT = 5;
 const GK_SEED_WEIGHT = 4;
 
-export function playersByTier(players: Player[]) {
-  return [...players].sort((a, b) => SEED_WEIGHT[b.tier] - SEED_WEIGHT[a.tier] || a.name.localeCompare(b.name, "vi"));
+export function playersByTier<T extends Player>(players: T[], captainId?: string | null) {
+  return [...players].sort((a, b) =>
+    Number(b.id === captainId) - Number(a.id === captainId) ||
+    Number(b.keeper) - Number(a.keeper) ||
+    SEED_WEIGHT[b.tier] - SEED_WEIGHT[a.tier] || a.name.localeCompare(b.name, "vi"));
 }
 
 export function averageTournamentTeamSeed(team: Team) {
@@ -59,7 +82,7 @@ export function cupSnapshot(t: Tournament): TeamDrawSnapshot {
       id: String(i + 1),
       name: team.name,
       index: i + 1,
-      color: teamColorForIndex(i + 1),
+      color: team.color ?? teamColorForIndex(i + 1),
       goalkeeperCount: 1,
       members: team.players.map((p) => ({
         participantId: p.id,
@@ -148,6 +171,7 @@ export function drawTeams(players: Player[], rules: Rules, random: () => number)
     ).sort((a, b) => SEED_WEIGHT[b.tier] - SEED_WEIGHT[a.tier]);
     const teams = assigned.map((p, i) => ({
       name: "Đội " + (i < 26 ? String.fromCharCode(65 + i) : i + 1),
+      color: teamColorForIndex(i + 1),
       players: [p],
     }));
     const totals = assigned.map((p) => GK_SEED_WEIGHT * SEED_WEIGHT[p.tier]);
@@ -332,6 +356,7 @@ export function changeTeamPlayer(t: Tournament, index: number, player: Player, o
     throw new RuleError("Giải đã đạt giới hạn 500 cầu thủ.");
   const incoming = { ...player, keeper: slot >= 0 && team.players[slot].keeper };
   if (slot >= 0) {
+    if (team.captainId === outgoing) team.captainId = null;
     team.players[slot] = incoming;
     t.roster = t.roster.filter(p => p.id !== outgoing);
   } else team.players.push(incoming);

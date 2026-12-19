@@ -7,12 +7,12 @@ import { avatars, memberProfiles, members } from "@/db/schema";
 import { publicCup } from "@/lib/public-tournament";
 import { formatDate } from "@/lib/format";
 import { getRequestOrigin } from "@/lib/request-origin";
-import { cardNames, eligibility, formats, schedule, winner, type Fixture } from "@/lib/tournament";
+import { cardNames, eligibility, formats, playersByTier, schedule, squadShirtLabel, winner, type Fixture } from "@/lib/tournament";
 import { tournamentStats } from "@/lib/tournament-stats";
 import { MemberIdentity } from "@/components/member-identity";
 import { CupDocument } from "@/components/cup-document";
 import { TournamentHero } from "@/components/tournament-banner";
-import { CupTeamName } from "../../(app)/tournaments/team-name";
+import { CaptainBadge, CupTeamName, cupTeamColorStyle } from "../../(app)/tournaments/team-name";
 import { Viewer } from "./viewer";
 import { PublicRoster } from "./roster";
 import "../../(app)/tournaments/cup.css";
@@ -50,12 +50,13 @@ export default async function PublicTournament({ params }: Props) {
   const onField = played.filter(g => g.result?.forfeit === undefined);
   const goals = onField.reduce((sum, g) => sum + g.result!.goals.length, 0);
   const assets = "/api/public-tournaments/" + code + "/";
-  const team = (i: number) => <CupTeamName name={t.teams[i].name} index={i} />;
+  const team = (i: number) => <CupTeamName team={t.teams[i]} index={i} />;
   function player(p: typeof stats[number], squad = false) {
     const info = profile.get(p.id);
     const src = info?.avatar ? assets + p.teamIndex + "-" + p.position + "?v=" + revision : null;
     return <MemberIdentity compact name={p.name} avatarUrl={src}
-      secondary={squad ? [info?.shirt != null ? "#" + info.shirt : "", p.keeper ? "GK" : ""].filter(Boolean).join(" · ") : team(p.teamIndex)} />;
+      nameBadge={squad && t.teams[p.teamIndex].captainId === p.id && <CaptainBadge color={t.teams[p.teamIndex].color} index={p.teamIndex} />}
+      secondary={squad ? squadShirtLabel(info?.shirt, p.keeper) : team(p.teamIndex)} />;
   }
 
   function match(g: Fixture) {
@@ -94,10 +95,10 @@ export default async function PublicTournament({ params }: Props) {
   const squads = <div className="cup-grid">{t.teams.map((s, i) => {
     const next = games.find(g => !g.result && g.sides.includes(i));
     const banned = next && eligibility(t, games, next).banned;
-    return <article key={i} className="cup-tile">
+    return <article key={i} className="cup-tile public-squad" style={cupTeamColorStyle(i, s.color)}>
       <div className="cup-line"><h3>{team(i)}</h3><small>{s.players.length} cầu thủ</small></div>
-      {stats.filter(p => p.teamIndex === i).sort((a,b) => a.name.localeCompare(b.name,"vi")).map(p =>
-        <div className="cup-line" key={p.position}>{player(p,true)}{banned?.has(p.id) && <b>Treo giò</b>}</div>)}
+      {playersByTier(stats.filter(p => p.teamIndex === i), s.captainId).map(p =>
+        <div className="cup-line public-squad-row" key={p.position}>{player(p,true)}{banned?.has(p.id) && <b>Treo giò</b>}</div>)}
     </article>;
   })}</div>;
   function leaders(field: "goals" | "assists", title: string) {
