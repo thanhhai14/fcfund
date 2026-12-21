@@ -2,7 +2,7 @@
 
 FCFUND là web app/PWA quản lý quỹ và hoạt động cho câu lạc bộ bóng đá, tập trung vào việc minh bạch thu chi, công nợ thành viên, quản lý trận đấu và hỗ trợ chia đội dựa trên dữ liệu cầu thủ.
 
-Ứng dụng được xây dựng bằng **Next.js + TypeScript + PostgreSQL**, hỗ trợ cài đặt dưới dạng PWA và triển khai trên Vercel.
+Ứng dụng được xây dựng bằng **Next.js + TypeScript + PostgreSQL**, hỗ trợ cài đặt dưới dạng PWA và hiện chạy production bằng Docker trên VM103.
 
 README này cũng đóng vai trò là tài liệu khởi động nhanh cho việc phát triển, kiểm thử và vận hành dự án.
 
@@ -612,7 +612,11 @@ npm run db:seed
 
 ---
 
-# Triển khai Vercel
+# Phát hành production trên VM103
+
+Production dùng Docker trên VM103. Xem [quy trình phát hành và quay lui](./documents/docker-release-vm103.md). Push lên `main` không tự cập nhật production.
+
+# Triển khai Vercel (tài liệu cũ)
 
 ## 1. Tạo project
 

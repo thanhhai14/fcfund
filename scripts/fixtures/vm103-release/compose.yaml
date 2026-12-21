@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fcfund_restore
+      POSTGRES_PASSWORD: lab-only-not-production
+      POSTGRES_DB: fcfund_release_lab
+    volumes:
+      - lab-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, fcfund_restore, -d, fcfund_release_lab]
+      interval: 1s
+      timeout: 3s
+      retries: 20
+  live-app:
+    image: ${FCFUND_IMAGE:?Select lab image}
+    environment:
+      DATABASE_URL: postgres://fcfund_restore:lab-only-not-production@db:5432/fcfund_release_lab
+      ACB_IOS_API_KEY: lab-fixture
+    volumes:
+      - lab-assets:/assets
+    command:
+      - node
+      - -e
+      - >-
+        require('node:http').createServer((r,s)=>{
+          if(r.url==='/api/cron/monthly-charges'){s.writeHead(401);return s.end();}
+          if(r.url==='/api/integrations/acb-ios'){
+            s.writeHead(400,{'Content-Type':'application/json'});
+            return s.end(JSON.stringify({status:'INVALID_PAYLOAD'}));
+          }
+          if(r.url==='/api/public-report/logo') s.setHeader('Content-Type','image/png');
+          s.writeHead(Number(process.env.LAB_HTTP_STATUS));
+          s.end('fcfund isolated test');
+        }).listen(3000);
+networks:
+  default:
+    internal: true
+volumes:
+  lab-db:
+  lab-assets:
