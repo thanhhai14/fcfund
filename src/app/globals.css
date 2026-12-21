@@ -3192,13 +3192,8 @@ label>textarea {
 .avatar-preview-hover {
   position: fixed;
   z-index: 10000;
-  top: 50%;
-  transform: translateY(-50%);
   pointer-events: none;
-  width: min(521px, 46vw);
 }
-.avatar-preview-hover.left { left: 2vw; }
-.avatar-preview-hover.right { right: 2vw; }
 .avatar-preview-dialog {
   width: min(521px, calc(100vw - 32px));
   max-width: none;
@@ -3220,6 +3215,10 @@ body:has(.avatar-preview-dialog[open]) { overflow: hidden; }
   border-radius: 8px;
   background: #102e49;
   box-shadow: 0 8px 32px rgb(0 0 0 / 24%);
+}
+.avatar-preview-hover > img {
+  height: 100%;
+  max-height: none;
 }
 .avatar-preview-dialog button {
   position: absolute;

@@ -90,7 +90,7 @@ export default async function PublicTournament({ params }: Props) {
     const next = games.find(g => !g.result && g.sides.includes(i));
     const banned = next && eligibility(t, games, next).banned;
     return <article key={i} className="cup-tile public-squad" style={cupTeamColorStyle(i, s.color)}>
-      <div className="cup-line"><h3>{team(i)}</h3><small>{s.players.length} cầu thủ</small></div>
+      <div className="cup-line"><h3>{team(i)}</h3></div>
       {playersByTier(stats.filter(p => p.teamIndex === i), s.captainId).map(p =>
         <div className="cup-line public-squad-row" key={p.position}>{player(p,true)}{banned?.has(p.id) && <b>Treo giò</b>}</div>)}
     </article>;
