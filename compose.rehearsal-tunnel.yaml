@@ -1,0 +1,30 @@
+# Use together with compose.rehearsal.yaml, never as a standalone Compose file.
+services:
+  app:
+    environment:
+      APP_URL: https://fcfund-test.trailang.io.vn
+    networks: [isolated, tunnel_origin]
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    user: "${FCFUND_TUNNEL_UID:?Use the rehearsal tunnel startup script}:${FCFUND_TUNNEL_GID:?Use the rehearsal tunnel startup script}"
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/fcfund-tunnel/token"]
+    restart: unless-stopped
+    networks: [tunnel_origin, tunnel_egress]
+    volumes:
+      - type: bind
+        source: ./tunnel.token
+        target: /run/fcfund-tunnel/token
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 96m
+    cpus: 0.25
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+networks:
+  tunnel_origin:
+    internal: true
+  tunnel_egress:

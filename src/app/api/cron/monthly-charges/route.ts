@@ -18,6 +18,8 @@ function authorized(request: Request) {
 }
 
 export async function GET(request: Request) {
+  if (process.env.FCFUND_REHEARSAL === "1" || process.env.FCFUND_PRE_CUTOVER === "1")
+    return new NextResponse(null, { status: 404 });
   if (!authorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

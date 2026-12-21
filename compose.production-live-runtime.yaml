@@ -1,0 +1,29 @@
+services:
+  live-app:
+    env_file:
+      - path: ./integrations.live.env
+        format: raw
+    environment:
+      DATABASE_URL: postgres://fcfund_live_app:${FCFUND_APP_PASSWORD:?Provide app DB password}@db:5432/${FCFUND_LIVE_DATABASE:?Provide verified live database}
+      FCFUND_PRE_CUTOVER: "0"
+    networks:
+      live_egress: {}
+  apex-redirect:
+    image: ${FCFUND_IMAGE:?Provide verified FCFund image}
+    restart: unless-stopped
+    networks: [tunnel_origin]
+    command:
+      - node
+      - -e
+      - >-
+        require('node:http').createServer((req,res) => {
+          const path = req.url?.startsWith('/') ? req.url : '/';
+          res.writeHead(308, {location: 'https://www.trailang.io.vn' + path});
+          res.end();
+        }).listen(3000, '0.0.0.0');
+    mem_limit: 64m
+    cpus: 0.20
+    logging:
+      options: {max-size: "2m", max-file: "2"}
+networks:
+  live_egress: {}

@@ -17,6 +17,7 @@ function digest(value: string) {
 }
 
 export async function POST(request: Request) {
+  if (process.env.FCFUND_PRE_CUTOVER === "1") return new Response(null, { status: 404 });
   const key = process.env.ACB_IOS_API_KEY;
   const clubId = z.uuid().safeParse(process.env.ACB_IOS_CLUB_ID);
   const authorization = request.headers.get("authorization");

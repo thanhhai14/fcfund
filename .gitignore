@@ -13,6 +13,14 @@
 .env.*
 !.env.example
 
+# Docker deployment credentials (stored only on the deployment host)
+compose.env
+compose.live.env
+integrations.live.env
+acb-ios.production.env
+tunnel.token
+preview-tunnel.token
+
 # logs
 npm-debug.log*
 yarn-debug.log*

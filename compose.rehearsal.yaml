@@ -1,0 +1,47 @@
+name: fcfund-rehearsal
+services:
+  app:
+    image: ${FCFUND_IMAGE:?Provide rehearsal image}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://fcfund_rehearsal:${FCFUND_DB_PASSWORD:?Provide DB password}@db:5432/fcfund_rehearsal
+      AUTH_SECRET: ${FCFUND_AUTH_SECRET:?Provide rehearsal auth secret}
+      APP_URL: http://localhost:31803
+      FCFUND_STORAGE_DIR: /var/lib/fcfund/assets
+      FCFUND_REHEARSAL: "1"
+      ZALO_LOGIN_ENABLED: "false"
+    volumes:
+      - assets:/var/lib/fcfund/assets
+    networks: [isolated]
+    mem_limit: 512m
+    cpus: 0.75
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fcfund_rehearsal
+      POSTGRES_USER: fcfund_rehearsal
+      POSTGRES_PASSWORD: ${FCFUND_DB_PASSWORD:?Provide DB password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [isolated]
+    mem_limit: 384m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fcfund_rehearsal", "-d", "fcfund_rehearsal"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+networks:
+  isolated:
+    internal: true
+volumes:
+  assets:
+  pgdata:

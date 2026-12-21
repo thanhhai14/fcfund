@@ -1,4 +1,4 @@
-import { get } from "@vercel/blob";
+import { get } from "@/lib/asset-storage";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { avatars, users } from "@/db/schema";

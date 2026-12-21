@@ -16,6 +16,7 @@ const payloadSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (process.env.FCFUND_PRE_CUTOVER === "1") return new Response(null, { status: 404 });
   const key = request.headers.get("authorization")?.match(/^Bearer (fcf_acb_[a-f0-9]{64})$/)?.[1];
   if (!key) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const [setting] = await db.select().from(acbEmailSettings).where(eq(acbEmailSettings.keyHash, emailHash(key))).limit(1);

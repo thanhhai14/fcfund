@@ -299,6 +299,30 @@ npm ci
 
 # Cấu hình môi trường
 
+## Test với bản sao dữ liệu PRD trên Docker
+
+Yêu cầu Node 22.12+, Docker Compose v2 trở lên và quyền đọc PRD qua `.env.production.local`.
+Không chạy các lệnh này trên máy chủ production. Dùng terminal mới, không export biến môi trường PRD.
+
+- Lần đầu hoặc khi cần thay dữ liệu: `npm run db:local:refresh`. Kiểm tra và nhập `fcfund_test` để xác nhận.
+  Lệnh khởi động PostgreSQL, chạy migration **chỉ ở local**, sau đó thay toàn bộ dữ liệu thử nghiệm
+  (bao gồm giải đã tạo local) trong một giao dịch. PRD được đọc bằng snapshot chỉ đọc.
+- Lần sau: `npm run db:local:start` giữ dữ liệu trong volume `fcfund-local_data`, chạy các migration còn thiếu.
+  Lệnh start không tự sao chép PRD. Nếu chưa có bản sao, hãy chạy refresh để có tài khoản.
+- Chạy `npm run dev`, mở http://127.0.0.1:3000/tournaments. Dùng `LOCAL_ADMIN_PHONE` và
+  `LOCAL_ADMIN_PASSWORD` trong `.env.local`. Không dùng mật khẩu thật. Không chạy `npm start` để thử bản này:
+  Next.js ở production có thể ưu tiên `.env.production.local`. Biến shell có ưu tiên cao hơn file env.
+- Dừng app bằng Ctrl+C. Dừng DB mà vẫn giữ volume:
+  `docker compose --env-file .env.fcfund-test -f compose.local.yaml stop`.
+
+DB đích cố định ở 127.0.0.1:5433/fcfund_test. Script lưu mật khẩu ngẫu nhiên trong `.env.fcfund-test`;
+giữ file này cùng volume. Cấu hình cũ được sao lưu thành `.env.before-fcfund-test-*`.
+Không chia sẻ các file này hoặc volume. Bản test giữ tên, Seed, lịch sử đấu và số liệu quỹ thật;
+thay điện thoại, vô hiệu hóa mật khẩu cũ, bỏ thông tin ngân hàng, ảnh Blob, cấu hình ACB,
+định danh Zalo, push, lịch sử thông báo và nhật ký. Không phải bản sao lưu đầy đủ để khôi phục PRD.
+
+## Cấu hình thủ công (không dùng bản sao Docker)
+
 Copy file mẫu:
 
 ```bash

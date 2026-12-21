@@ -40,7 +40,9 @@ export async function loginAction(
     return { error: "Số điện thoại hoặc mật khẩu không đúng." };
   }
 
-  await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
+  if (process.env.FCFUND_PRE_CUTOVER !== "1") {
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
+  }
   await createSession({
     sub: user.id,
     clubId: user.clubId,

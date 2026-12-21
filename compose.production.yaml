@@ -1,0 +1,56 @@
+name: fcfund-production
+services:
+  app:
+    image: ${FCFUND_IMAGE:?Provide production image}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://fcfund_preview:${FCFUND_APP_PASSWORD:?Provide preview DB password}@db:5432/fcfund_production
+      AUTH_SECRET: ${FCFUND_AUTH_SECRET:?Provide preview auth secret}
+      APP_URL: http://localhost:31804
+      FCFUND_STORAGE_DIR: /var/lib/fcfund/assets
+      FCFUND_PRE_CUTOVER: "1"
+      ZALO_LOGIN_ENABLED: "false"
+    volumes:
+      - assets:/var/lib/fcfund/assets:ro
+    networks: [isolated]
+    mem_limit: 512m
+    cpus: 0.75
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fcfund_production
+      POSTGRES_USER: fcfund_restore
+      POSTGRES_PASSWORD: ${FCFUND_DB_PASSWORD:?Provide restore DB password}
+      FCFUND_APP_PASSWORD: ${FCFUND_APP_PASSWORD:?Provide preview DB password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [isolated]
+    mem_limit: 384m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fcfund_restore", "-d", "fcfund_production"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  asset-loader:
+    image: ${FCFUND_IMAGE:?Provide production image}
+    profiles: [restore]
+    network_mode: none
+    volumes:
+      - assets:/var/lib/fcfund/assets
+    mem_limit: 128m
+    cpus: 0.25
+networks:
+  isolated:
+    internal: true
+volumes:
+  pgdata:
+  assets:

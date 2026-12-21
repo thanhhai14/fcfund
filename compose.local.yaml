@@ -1,0 +1,19 @@
+name: fcfund-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: fcfund_test
+      POSTGRES_USER: fcfund_local
+      POSTGRES_PASSWORD: ${FCFUND_LOCAL_PASSWORD:?Missing local DB password}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fcfund_local -d fcfund_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  data:

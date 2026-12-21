@@ -44,7 +44,7 @@ export default function RootLayout({
       <body>
         {children}
         <PwaRegister />
-        <Analytics />
+        {!process.env.FCFUND_STORAGE_DIR && <Analytics />}
       </body>
     </html>
   );

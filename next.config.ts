@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  ...(process.env.FCFUND_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   experimental: {
     // Use the supported compiler API with the installed TypeScript 6.
     useTypeScriptCli: false,

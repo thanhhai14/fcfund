@@ -1,0 +1,30 @@
+# Only for the protected preview hostname; keep the production stack read-only.
+services:
+  app:
+    environment:
+      APP_URL: https://preview.trailang.io.vn
+    networks: [isolated, preview_origin]
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0
+    user: "${FCFUND_TUNNEL_UID:?Use the production preview startup script}:${FCFUND_TUNNEL_GID:?Use the production preview startup script}"
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/fcfund-tunnel/token"]
+    restart: unless-stopped
+    networks: [preview_origin, preview_egress]
+    volumes:
+      - type: bind
+        source: ./preview-tunnel.token
+        target: /run/fcfund-tunnel/token
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 96m
+    cpus: 0.25
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+networks:
+  preview_origin:
+    internal: true
+  preview_egress:

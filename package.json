@@ -5,7 +5,9 @@
   "scripts": {
     "test:acb": "tsx scripts/test-acb-email.ts",
     "test:transactions-export": "node --import tsx scripts/test-transactions-export.ts",
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
+    "db:local:start": "node scripts/local-db.mjs start",
+    "db:local:refresh": "node scripts/local-db.mjs refresh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",

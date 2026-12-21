@@ -1,0 +1,64 @@
+name: fcfund-live
+services:
+  live-app:
+    image: ${FCFUND_IMAGE:?Provide verified FCFund image}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./acb-ios.production.env
+    environment:
+      DATABASE_URL: postgres://fcfund_live_app:${FCFUND_APP_PASSWORD:?Provide app DB password}@db:5432/fcfund_production
+      AUTH_SECRET: ${FCFUND_AUTH_SECRET:?Provide production auth secret}
+      APP_URL: https://www.trailang.io.vn
+      FCFUND_STORAGE_DIR: /var/lib/fcfund/assets
+      ACB_IOS_CLUB_ID: ${ACB_IOS_CLUB_ID:?Provide verified club ID}
+      # Kept as a candidate until the operator explicitly selects live mode.
+      FCFUND_PRE_CUTOVER: ${FCFUND_PRE_CUTOVER:-1}
+    volumes:
+      - assets:/var/lib/fcfund/assets
+    networks:
+      isolated: {}
+      tunnel_origin:
+        aliases: [live-app]
+    mem_limit: 512m
+    cpus: 0.75
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fcfund_production
+      POSTGRES_USER: fcfund_restore
+      POSTGRES_PASSWORD: ${FCFUND_DB_PASSWORD:?Provide restore DB password}
+      FCFUND_APP_PASSWORD: ${FCFUND_APP_PASSWORD:?Provide app DB password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [isolated]
+    mem_limit: 384m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fcfund_restore", "-d", "fcfund_production"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  asset-loader:
+    image: ${FCFUND_IMAGE:?Provide verified FCFund image}
+    profiles: [restore]
+    network_mode: none
+    volumes:
+      - assets:/var/lib/fcfund/assets
+    mem_limit: 128m
+networks:
+  isolated:
+    internal: true
+  tunnel_origin:
+    external: true
+    name: fcfund-production_preview_origin
+volumes:
+  pgdata:
+  assets:
