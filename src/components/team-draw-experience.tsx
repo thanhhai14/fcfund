@@ -1,4 +1,5 @@
 "use client";
+import { CupShield } from "./cup-logo";
 
 import { createContext, startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -293,7 +294,7 @@ export function TeamDrawExperience({
           {phase === "drawing" && active && <div ref={flyingRef} className="team-draw-player" style={{ "--destination-color": active.teamColor } as React.CSSProperties}>
             <MemberAvatar memberId={active.memberId} name={active.name} avatarVersion={active.avatarVersion} className="large" />
             <span className="team-draw-player-meta">
-              <strong>{active.name}</strong><small>{matchSeedLabel(active.seedTier, active.assignedAsGoalkeeper)}{!tierOnly && <> · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</>}</small><b>{active.teamName}</b>
+              <strong>{active.name}</strong><small>{matchSeedLabel(active.seedTier, active.assignedAsGoalkeeper)}{!tierOnly && <> · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</>}</small><b>{tierOnly && <CupShield name={active.teamName} color={active.teamColor} />}{active.teamName}</b>
             </span>
           </div>}
           {phase === "complete" && <div className="team-draw-complete"><Icon name="trophy" /><strong>Đội hình đã hoàn tất</strong><small>{totalMembers} cầu thủ · {draw?.teams.length ?? 0} đội</small></div>}
@@ -302,7 +303,7 @@ export function TeamDrawExperience({
 
         {draw && <div className="team-draw-destinations" style={{ "--draw-team-count": draw.teams.length } as React.CSSProperties}>
           {draw.teams.map((team) => <article className="team-draw-destination" style={{ "--team-color": team.color } as React.CSSProperties} ref={(node) => { if (node) teamRefs.current.set(team.id, node); else teamRefs.current.delete(team.id); }} key={team.id}>
-            <header><strong>{team.name}{team.goalkeeperCount === 0 && <small> · Mượn TM</small>}</strong><span>{team.members.filter((member) => revealedSet.has(member.participantId)).length}/{team.members.length}</span></header>
+            <header><strong>{tierOnly && <CupShield name={team.name} color={team.color} />}{team.name}{team.goalkeeperCount === 0 && <small> · Mượn TM</small>}</strong><span>{team.members.filter((member) => revealedSet.has(member.participantId)).length}/{team.members.length}</span></header>
             <ol>
               {team.members.map((member) => {
                 const memberDetail = participantMap.get(member.participantId);

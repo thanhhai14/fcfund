@@ -349,8 +349,27 @@
 .cup-side + .cup-side {
   border-top: 1px solid var(--line);
 }
+.cup-logo {
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.cup-draw-stage .cup-logo { margin-right: 0.25em; width: 1.2em; height: 1.2em; }
+.cup-logo-field {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cup-logo-field img { object-fit: contain; }
+.cup-logo-field input[type="file"] { width: 100%; min-width: 0; }
 .cup-team-name {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 0.35em;
   max-width: 100%;
   padding: 0.12em 0.48em;
   border-radius: 3px;

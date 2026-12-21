@@ -54,7 +54,7 @@ function scaledSize(width: number, height: number, maxDimension: number) {
 
 function canvasBlob(
   canvas: HTMLCanvasElement,
-  type: "image/webp" | "image/jpeg",
+  type: "image/webp" | "image/jpeg" | "image/png",
   quality: number,
 ) {
   return new Promise<Blob | null>((resolve) => {
@@ -147,6 +147,20 @@ async function encodeCanvas(canvas: HTMLCanvasElement) {
   if (jpeg) return { blob: jpeg, extension: "jpg" as const };
 
   throw new ClientImageError("Trình duyệt không thể tạo ảnh avatar từ file đã chọn.");
+}
+
+export async function optimizeTeamLogo(file: File) {
+  if (!PASSTHROUGH_TYPES.has(file.type) || file.size > 10 * 1024 * 1024)
+    throw new ClientImageError("Chọn logo JPG, PNG hoặc WebP tối đa 10 MB.");
+  const { image, objectUrl } = await loadImage(file);
+  try {
+    const canvas = await renderCanvas(image, 512);
+    const blob = await canvasBlob(canvas, "image/webp", 0.92) ?? await canvasBlob(canvas, "image/png", 1);
+    if (!blob) throw new ClientImageError("Không thể nén logo.");
+    return new File([blob], blob.type === "image/webp" ? "logo.webp" : "logo.png", { type: blob.type });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export async function optimizeBannerFile(file: File) {

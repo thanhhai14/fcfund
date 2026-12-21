@@ -32,6 +32,10 @@ Nếu chỉ một đội không đủ quân số sau treo giò, chỉ có thể 
 
 Khi tải trang, tên, ảnh, số áo và biệt danh lấy từ hồ sơ hiện tại theo ID thành viên cùng CLB. Đội hình nội bộ và công khai hiển thị số áo · GK · biệt danh, bỏ phần trống và biệt danh trùng tên. Rê chuột hoặc nhấn vào biệt danh để xem đầy đủ. Xem lại bốc thăm cũng dùng tên và ảnh hiện tại, kể cả người đã được thay ra. Không thay đổi bản bốc thăm đã lưu, đội, màu áo, GK, Tier hay kết quả. Nếu không tìm thấy thành viên, dùng tên đã lưu trong giải.
 
+Khi nhập kết quả, danh sách chọn người ghi bàn (kể cả phản lưới), kiến tạo và nhận thẻ hiển thị #số áo · tên · biệt danh nếu có. Các ô chọn khác giữ nguyên.
+
+Sau khi chốt đội hình, người quản lý có thể thêm, thay hoặc xóa logo tại Thiết lập đội bóng, kể cả khi đã có kết quả. Chọn JPG, PNG hoặc WebP tối đa 10 MB/ảnh, tổng sau nén tối đa 3 MB/lần lưu. Logo giữ tỉ lệ, lưu WebP tối đa 512 px cạnh dài. Trang nội bộ và công khai dùng chung logo trước tên đội, trừ danh sách thả xuống. Khi chưa có logo hoặc không tải được, dùng hình khiên theo màu áo và tên viết tắt. Bốc thăm gốc luôn dùng hình khiên với tên và màu gốc.
+
 Admin và Người tổ chức có quyền mặc định xem và tổ chức; Thủ quỹ và Thành viên chỉ xem giải đã chốt đội. Hai policy riêng: tournaments.view, tournaments.manage. Ban tổ chức chọn thành viên hoạt động cùng CLB, không mở RSVP. Điều lệ được lưu khi tạo; danh sách tham gia có thể đổi đến trước khi xác nhận đội hình.
 
 1. Chọn sân 5/7/11, 2–32 đội, quân số tối thiểu mỗi đội khi thi đấu, phí thẻ và thể thức. Chọn thành viên, chỉnh Tier 1–7 và GK. Giá trị ban đầu lấy từ Seed mặc định và vị trí mong muốn; chỉnh trong giải không ghi ngược.

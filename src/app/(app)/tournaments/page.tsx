@@ -58,7 +58,7 @@ export default async function Cups() {
                 </p>
                 <strong>
                   {complete
-                    ? <>Vô địch · <CupTeamName team={t.teams[champion]} index={champion} /></>
+                    ? <>Vô địch · <CupTeamName tournamentId={id} team={t.teams[champion]} index={champion} /></>
                     : games.length
                       ? resultCount + " / " + games.length + " trận đã đấu"
                       : t.roster.length + " cầu thủ"}

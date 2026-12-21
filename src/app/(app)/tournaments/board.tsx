@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { ClientImageError, optimizeTeamLogo } from "@/lib/client-image";
+import { useEffect, useRef, useState } from "react";
 import { MemberIdentity } from "@/components/member-identity";
 import { MutationForm, PendingButton, SubmitButton } from "@/components/mutation-form";
 import { TEAM_COLOR_PALETTE, TEAM_COLOR_FALLBACK, teamColorForIndex } from "@/lib/constants";
@@ -96,6 +97,34 @@ function Squads({ t, squadProfiles, edit = false }: { t: Tournament; squadProfil
   );
 }
 
+function TeamLogoField({ index, exists }: { index: number; exists: boolean }) {
+  const [preview, setPreview] = useState("");
+  const [clear, setClear] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const form = fileInput.current?.form;
+    const reset = () => { setPreview(""); setClear(false); };
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, []);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  return <div className="cup-logo-field">
+    <label>{exists ? "Thay logo" : "Logo đội"}
+      <input ref={fileInput} type="file" name={"logo-" + index} accept="image/jpeg,image/png,image/webp" disabled={clear}
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          setPreview(file ? URL.createObjectURL(file) : "");
+        }} />
+    </label>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {preview && <img width="56" height="56" src={preview} alt="Logo đã chọn" />}
+    {exists && !preview && <label className="check-field">
+      <input type="checkbox" name={"clear-" + index} checked={clear} onChange={e => setClear(e.target.checked)} />
+      Xóa logo, dùng hình khiên
+    </label>}
+  </div>;
+}
+
 function TeamFields({ teams }: { teams: Tournament["teams"] }) {
   const [colors, setColors] = useState(() => teams.map((s,i) => (s.color ?? teamColorForIndex(i+1)).toLowerCase()));
   const palette = [...TEAM_COLOR_PALETTE, TEAM_COLOR_FALLBACK, "#315EDC", "#743FAD", "#000000", "#FFFFFF"];
@@ -103,12 +132,13 @@ function TeamFields({ teams }: { teams: Tournament["teams"] }) {
     <div className="cup-grid">
       {teams.map((team, i) => (
         <fieldset key={i} className="cup-settings-fields">
-          <legend><CupTeamName team={{ name: team.name, color: colors[i] }} index={i} /></legend>
+          <legend><CupTeamName team={{ name: team.name, logo: team.logo, color: colors[i] }} index={i} /></legend>
           <label>Tên đội<input name="teamName" defaultValue={team.name} maxLength={40} required /></label>
           <label>Màu áo
             <input type="color" name="teamColor" value={colors[i]} list="cup-shirts"
               onChange={e => setColors(current => current.map((color,j) => i === j ? e.target.value : color))} />
           </label>
+          <TeamLogoField index={i} exists={!!team.logo} />
           <label>Đội trưởng
             <select name="captain" defaultValue={team.captainId ?? ""}>
               <option value="">Chưa chọn</option>
@@ -124,11 +154,30 @@ function TeamFields({ teams }: { teams: Tournament["teams"] }) {
 }
 
 function TeamSettings({ t, revision, action }: { t: Tournament; revision: number; action: Save }) {
+  async function save(data: FormData) {
+    let bytes = 0;
+    try {
+      for (const i of t.teams.keys()) {
+        const key = "logo-" + i;
+        const file = data.get(key);
+        data.delete(key);
+        if (!(file instanceof File) || !file.size) continue;
+        const logo = await optimizeTeamLogo(file);
+        bytes += logo.size;
+        if (bytes > 3 * 1024 * 1024) throw new ClientImageError("Tổng logo quá lớn. Hãy lưu ít đội hơn mỗi lần.");
+        data.set(key, logo);
+      }
+    } catch (e) {
+      return { ok: false, message: e instanceof ClientImageError ? e.message : "Không xử lý được logo." };
+    }
+    return action(data);
+  }
   return (
     <details className="panel">
       <summary>Thiết lập đội bóng</summary>
-      <MutationForm action={action} className="cup-stack">
+      <MutationForm action={save} className="cup-stack">
         <input type="hidden" name="op" value="configure-teams" />
+        <small>Logo tùy chọn · JPG, PNG hoặc WebP tối đa 10 MB/ảnh. Nếu không có logo, đội dùng hình khiên theo màu áo.</small>
         <TeamFields key={revision} teams={t.teams} />
         <SubmitButton>Lưu thiết lập đội</SubmitButton>
       </MutationForm>
@@ -302,7 +351,7 @@ export function Board({
                 </p>
               ))}
             {blocked && <small>{blocked}</small>}
-            {!blocked && shortTeams.length === 1 && <small>{t.teams[shortTeams[0]].name} không đủ quân số tối thiểu.</small>}
+            {!blocked && shortTeams.length === 1 && <small><CupTeamName team={t.teams[shortTeams[0]]} index={shortTeams[0]} /> không đủ quân số tối thiểu.</small>}
           </>
         )}
         {(m.result || (!blocked && manage && !bye)) && (
@@ -441,7 +490,7 @@ export function Board({
               </h3>
               {result.pens && <p>Luân lưu {result.pens.join(" – ")}</p>}
               {result.forfeit !== undefined
-                ? <p>{t.teams[active.sides[result.forfeit]].name} bị xử thua 0–3. Không tính bàn cá nhân.</p>
+                ? <p><CupTeamName team={t.teams[active.sides[result.forfeit]]} index={active.sides[result.forfeit]} /> bị xử thua 0–3. Không tính bàn cá nhân.</p>
                 : <p>GK: {result.keepers.map((id) => names.get(id)).join(" / ")}</p>}
               {result.goals.map((g, i) => (
                 <p key={i}>
@@ -466,7 +515,7 @@ export function Board({
               )}
             </div>
           ) : (
-            <Score key={active.id} t={t} m={active} games={games} action={action} />
+            <Score squadProfiles={squadProfiles} key={active.id} t={t} m={active} games={games} action={action} />
           ))}
       </dialog>
     </div>

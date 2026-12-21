@@ -20,17 +20,18 @@ function pathFor(key: string) {
   return localTest() ? join(tmpdir(), "fcfund-test-banners", key + ".webp") : "tournament-banners/" + key + ".webp";
 }
 
-export async function uploadBanner(file: FormDataEntryValue | null): Promise<Banner> {
+export async function uploadBanner(file: FormDataEntryValue | null, kind: "banner" | "logo" = "banner"): Promise<Banner> {
+  const limit = kind === "logo" ? 512 : 1920;
   if (!(file instanceof File) || !file.size || file.size > 3 * 1024 * 1024)
-    throw new RuleError("Chọn ảnh banner hợp lệ trước khi lưu.");
+    throw new RuleError(`Chọn ảnh ${kind} hợp lệ trước khi lưu.`);
   const key = randomUUID();
   const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 24_000_000 });
   const meta = await image.metadata().catch(() => null);
   if (!meta || !["jpeg", "png", "webp"].includes(meta.format) || (meta.pages ?? 1) > 1)
-    throw new RuleError("Banner phải là ảnh tĩnh JPG, PNG hoặc WebP.");
-  const result = await image.rotate().resize(1920, 1920, { fit: "inside", withoutEnlargement: true })
+    throw new RuleError("Ảnh tải lên phải là ảnh tĩnh JPG, PNG hoặc WebP.");
+  const result = await image.rotate().resize(limit, limit, { fit: "inside", withoutEnlargement: true })
     .webp({ quality: 92 }).toBuffer({ resolveWithObject: true }).catch(() => null);
-  if (!result) throw new RuleError("Không đọc được ảnh banner.");
+  if (!result) throw new RuleError(`Không đọc được ảnh ${kind}.`);
   try {
     if (localTest()) {
       await mkdir(join(tmpdir(), "fcfund-test-banners"), { recursive: true, mode: 0o700 });
@@ -39,7 +40,7 @@ export async function uploadBanner(file: FormDataEntryValue | null): Promise<Ban
       await put(pathFor(key), result.data, { access: "private", contentType: "image/webp", addRandomSuffix: false });
     }
   } catch {
-    throw new RuleError("Không thể tải banner lên. Vui lòng thử lại.");
+    throw new RuleError(`Không thể tải ${kind} lên. Vui lòng thử lại.`);
   }
   return { key, width: result.info.width, height: result.info.height };
 }

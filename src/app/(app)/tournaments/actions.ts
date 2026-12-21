@@ -111,9 +111,23 @@ export async function updateTournament(id: string, revision: number, form: FormD
   const op = form.get("op");
   const game = String(form.get("game") ?? "");
   let uploaded: Tournament["banner"];
-  let retired: Tournament["banner"];
+  const logos = new Map<number, NonNullable<Tournament["banner"]>>();
+  const retired: Tournament["banner"][] = [];
   let captainRemoved = false;
   try {
+    if (op === "configure-teams" && Array.from(form.keys()).some(k => k.startsWith("logo-"))) {
+      const [existing] = await db.select({ state: tournaments.state }).from(tournaments)
+        .where(and(eq(tournaments.id, id), eq(tournaments.clubId, actor.clubId), eq(tournaments.revision, revision)));
+      if (!existing) throw new RuleError("Giải đã thay đổi. Tải lại trang trước khi tiếp tục.");
+      const state = existing.state;
+      configureTeams(state, form);
+      for (const i of state.teams.keys()) {
+        const file = form.get("logo-" + i);
+        if (!(file instanceof File) || !file.size) continue;
+        if (form.has("clear-" + i)) throw new RuleError("Chỉ chọn thay hoặc xóa logo.");
+        logos.set(i, await uploadBanner(file, "logo"));
+      }
+    }
     if (op === "banner") {
       const [existing] = await db.select({ id: tournaments.id }).from(tournaments)
         .where(and(eq(tournaments.id, id), eq(tournaments.clubId, actor.clubId), eq(tournaments.revision, revision)));
@@ -131,7 +145,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
       const t = structuredClone(row.state);
       let message: string;
       if (op === "delete") {
-        retired = t.banner;
+        retired.push(t.banner, ...t.teams.map(team => team.logo));
         if (Object.keys(t.results).length) throw new RuleError("Không thể xóa giải đã có kết quả.");
         await tx.insert(activityLogs).values({
           clubId: actor.clubId, entityType: "tournament", entityId: id, actorId: actor.id,
@@ -140,7 +154,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
         await tx.delete(tournaments).where(where);
         return null;
       } else if (op === "banner" || op === "remove-banner") {
-        retired = t.banner;
+        retired.push(t.banner);
         t.banner = uploaded;
         message = uploaded ? "Cập nhật banner giải đấu" : "Xóa banner giải đấu";
       } else if (op === "publish") {
@@ -252,7 +266,12 @@ export async function updateTournament(id: string, revision: number, form: FormD
         message = t.confirmed ? "Chốt đội hình" : "Lưu đội hình nháp";
       } else if (op === "configure-teams") {
         configureTeams(t, form);
-        message = "Cập nhật tên, màu áo và đội trưởng";
+        t.teams.forEach((team, i) => {
+          if (!logos.has(i) && !form.has("clear-" + i)) return;
+          retired.push(team.logo);
+          team.logo = logos.get(i);
+        });
+        message = "Cập nhật tên, logo, màu áo và đội trưởng";
       } else if ((op === "schedule" || op === "manual-schedule") && t.confirmed && !t.order.length) {
         t.order = op === "manual-schedule"
           ? manualScheduleOrder(form.getAll("slot"), t.teams.length)
@@ -288,7 +307,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
         message,
         beforeData: {
           revision,
-          teamSettings: op === "configure-teams" || op === "change-player" ? row.state.teams.map(({ name, color, captainId }) => ({ name, color, captainId })) : undefined,
+          teamSettings: op === "configure-teams" || op === "change-player" ? row.state.teams.map(({ name, color, captainId, logo }) => ({ name, color, captainId, logo: logo?.key })) : undefined,
           regulationsHtml: op === "regulations" ? row.state.regulationsHtml ?? "" : undefined,
           regulationsSource: op === "regulations" ? row.state.regulationsSource ?? "html" : undefined,
           regulationsDocumentId: op === "regulations" ? row.state.regulationsDocumentId : undefined,
@@ -299,7 +318,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
         },
         afterData: {
           revision: revision + 1,
-          teamSettings: op === "configure-teams" || op === "change-player" ? t.teams.map(({ name, color, captainId }) => ({ name, color, captainId })) : undefined,
+          teamSettings: op === "configure-teams" || op === "change-player" ? t.teams.map(({ name, color, captainId, logo }) => ({ name, color, captainId, logo: logo?.key })) : undefined,
           regulationsHtml: op === "regulations" ? t.regulationsHtml : undefined,
           regulationsSource: op === "regulations" ? t.regulationsSource : undefined,
           regulationsDocumentId: op === "regulations" ? t.regulationsDocumentId : undefined,
@@ -315,11 +334,11 @@ export async function updateTournament(id: string, revision: number, form: FormD
     // Refreshing the keyed board now would unmount the presentation. Refresh on close instead.
     if (draw) return { ok: true, message: "Đã bốc thăm chia đội.", draw };
   } catch (e) {
-    await removeBanner(uploaded);
+    await Promise.all([uploaded, ...logos.values()].map(removeBanner));
     if (e instanceof RuleError) return error(e.message);
     throw e;
   }
-  await removeBanner(retired);
+  await Promise.all(retired.map(removeBanner));
   revalidatePath("/tournaments/" + id);
   revalidatePath("/tournaments");
   if (op === "delete") redirect("/tournaments");

@@ -14,6 +14,8 @@ import {
   configureTeams,
   squadShirtLabel,
   squadNickname,
+  scorePlayerLabel,
+  teamInitials,
   cupSnapshot,
   withTournamentIdentities,
   changeTeamPlayer,
@@ -40,6 +42,12 @@ assert.equal(squadShirtLabel(undefined, false), "");
 assert.equal(squadNickname("Võ Thọ", "  võ   THỌ  "), null);
 assert.equal(squadNickname("Võ Thọ", "   "), null);
 assert.equal(squadNickname("Võ Thọ", null), null);
+assert.equal(scorePlayerLabel("Võ Thọ", { shirt: 10, nickname: "Thọ Messi" }), "#10 · Võ Thọ · Thọ Messi");
+assert.equal(scorePlayerLabel("Võ Thọ", { shirt: 0, nickname: "võ thọ" }), "#0 · Võ Thọ");
+assert.equal(scorePlayerLabel("Võ Thọ", { shirt: null, nickname: "Thọ Messi" }), "Võ Thọ · Thọ Messi");
+assert.equal(scorePlayerLabel("Võ Thọ"), "Võ Thọ");
+assert.equal(teamInitials("Đội A"), "A");
+assert.equal(teamInitials("Sói Cam"), "SC");
 assert.equal(squadNickname("Võ Thọ", "  Thọ  Messi "), "Thọ Messi");
 const rosterRows = [
   { name: "An", tier: "TIER_7" }, { name: "Duy", tier: "TIER_1" }, { name: "Bảo", tier: "TIER_1" },
@@ -227,7 +235,11 @@ function settings(color: string, captain: string) {
 const firstKeeper = named.teams[0].players.find(p => p.keeper)!;
 assert.throws(() => configureTeams(named, settings("#fff", firstKeeper.id)), /Màu áo/);
 assert.throws(() => configureTeams(named, settings("#FFDDEE", named.teams[1].players[0].id)), /Đội trưởng/);
+named.teams[0].logo = { key: "test", width: 32, height: 24 };
 configureTeams(named, settings("#ffffff", firstKeeper.id));
+assert.equal(named.teams[0].logo?.key, "test");
+assert.equal(named.draw[0].logo, undefined);
+assert.ok(!JSON.stringify(cupSnapshot(named)).includes('"logo"'));
 assert.equal(named.teams[0].captainId, firstKeeper.id);
 assert(named.teams.every(s => s.color === "#FFFFFF"));
 assert.deepEqual(cupSnapshot(named), originalReplay);

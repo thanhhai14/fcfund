@@ -16,5 +16,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .where(and(eq(tournaments.id, id), eq(tournaments.clubId, user.clubId)));
   if (!row || (!row.state.confirmed && !(await can(PERMISSIONS.TOURNAMENTS_MANAGE))))
     return new Response(null, { status: 404 });
-  return bannerResponse(row.state.banner, new URL(request.url).searchParams.has("thumb") ? "thumb" : "full");
+  const query = new URL(request.url).searchParams;
+  const key = query.get("logo");
+  if (key !== null) return bannerResponse(row.state.confirmed ? row.state.teams.find(team => team.logo?.key === key)?.logo : undefined);
+  return bannerResponse(row.state.banner, query.has("thumb") ? "thumb" : "full");
 }

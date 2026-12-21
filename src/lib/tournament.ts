@@ -20,7 +20,8 @@ export const rulesSchema = z
   .refine((r) => r.minimum <= r.size && (r.format !== "groups" || r.count >= 4));
 export type Rules = z.infer<typeof rulesSchema>;
 export type Player = { id: string; name: string; tier: SeedTier; keeper: boolean; avatar: number | null };
-export type Team = { name: string; players: Player[]; color?: string; captainId?: string | null };
+export type CupImage = { key: string; width: number; height: number };
+export type Team = { logo?: CupImage; name: string; players: Player[]; color?: string; captainId?: string | null };
 
 export type SquadProfile = { shirt: number | null; nickname: string | null };
 
@@ -32,6 +33,15 @@ export function squadNickname(name: string, nickname?: string | null) {
 
 export function squadShirtLabel(number: number | null | undefined, keeper: boolean) {
   return [number != null ? "#" + number : "", keeper ? "GK" : ""].filter(Boolean).join(" · ");
+}
+
+export function scorePlayerLabel(name: string, profile?: SquadProfile) {
+  return [squadShirtLabel(profile?.shirt, false), name, squadNickname(name, profile?.nickname)].filter(Boolean).join(" · ");
+}
+
+export function teamInitials(name: string) {
+  const words = name.trim().replace(/^đội\s+/iu, "").split(/\s+/);
+  return words.slice(0, 2).map(word => Array.from(word)[0]).join("").toLocaleUpperCase("vi");
 }
 
 export function configureTeams(t: Tournament, form: FormData) {
@@ -139,7 +149,7 @@ export type Result = (PlayedResult & { forfeit?: never }) | (Omit<PlayedResult, 
   keepers: [];
 });
 export type Tournament = {
-  banner?: { key: string; width: number; height: number };
+  banner?: CupImage;
   drawRevision?: number;
   regulationsHtml?: string;
   regulationsSource?: "html" | "google_docs";

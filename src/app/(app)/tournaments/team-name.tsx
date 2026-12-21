@@ -1,3 +1,5 @@
+import { CupLogo } from "@/components/cup-logo";
+import type { Team } from "@/lib/tournament";
 import type { CSSProperties } from "react";
 import { teamColorForIndex } from "@/lib/constants";
 
@@ -5,8 +7,13 @@ export function cupTeamColorStyle(index: number, color?: string): CSSProperties 
   return { "--cup-team-color": color ?? teamColorForIndex(index + 1) } as CSSProperties;
 }
 
-export function CupTeamName({ team, index }: { team: { name: string; color?: string }; index: number }) {
-  return <span className="cup-team-name" style={cupTeamColorStyle(index, team.color)}>{team.name}</span>;
+export function CupTeamName({ team, index, tournamentId }: {
+  team: Pick<Team, "name" | "color" | "logo">; index: number; tournamentId?: string;
+}) {
+  return <span className="cup-team-name" style={cupTeamColorStyle(index, team.color)}>
+    <CupLogo name={team.name} color={team.color ?? teamColorForIndex(index + 1)} imageKey={team.logo?.key} tournamentId={tournamentId} />
+    <span>{team.name}</span>
+  </span>;
 }
 
 export function CaptainBadge({ color, index }: { color?: string; index: number }) {

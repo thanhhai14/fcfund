@@ -11,6 +11,10 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   const missing = () => new Response(null, { status: 404 });
   if (!cup) return missing();
   if (asset === "banner") return bannerResponse(cup.t.banner);
+  if (asset.startsWith("team-")) {
+    const key = asset.slice(5);
+    return bannerResponse(cup.t.confirmed ? cup.t.teams.find(team => team.logo?.key === key)?.logo : undefined);
+  }
   let url = cup.logo;
   if (asset !== "logo") {
     const match = /^(roster|\d+)-(\d+)$/.exec(asset);

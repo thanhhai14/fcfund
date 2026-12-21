@@ -2,7 +2,7 @@
 
 import { Fragment, useState, type ReactNode } from "react";
 import { MutationForm, SubmitButton } from "@/components/mutation-form";
-import { cardNames, eligibility, fine, type Fixture, type Result, type Tournament } from "@/lib/tournament";
+import { scorePlayerLabel, type SquadProfile, cardNames, eligibility, fine, type Fixture, type Result, type Tournament } from "@/lib/tournament";
 import { formatMoney } from "@/lib/format";
 import { CupTeamName } from "./team-name";
 
@@ -12,7 +12,7 @@ function ScoreRow({ label, field }: { label: string; field: (side: 0 | 1) => Rea
   return <>{field(0)}<span className="cup-score-label">{label}</span>{field(1)}</>;
 }
 
-export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; games: Fixture[]; action: Save }) {
+export function Score({ t, m, games, action, squadProfiles }: { squadProfiles: Record<string, SquadProfile>; t: Tournament; m: Fixture; games: Fixture[]; action: Save }) {
   const { banned, blocked, shortTeams } = eligibility(t, games, m);
   const [mode, setMode] = useState("");
   const sides = m.sides.map((id) => t.teams[id]);
@@ -42,14 +42,14 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
       <input type="hidden" name="op" value="result" />
       <input type="hidden" name="game" value={m.id} />
       {method}
-      {forfeit === null ? <p>{t.teams[shortTeams[0]].name} không đủ quân số tối thiểu theo điều lệ.</p> : <>
+      {forfeit === null ? <p><CupTeamName team={t.teams[shortTeams[0]]} index={shortTeams[0]} /> không đủ quân số tối thiểu theo điều lệ.</p> : <>
         <input type="hidden" name="payload" value={JSON.stringify({ forfeit })} />
         <div className="cup-score-grid">
           <div className="cup-score-team"><CupTeamName team={sides[0]} index={m.sides[0]} /></div>
           <strong>{forfeit === 0 ? "0 – 3" : "3 – 0"}</strong>
           <div className="cup-score-team"><CupTeamName team={sides[1]} index={m.sides[1]} /></div>
         </div>
-        <p>{sides[forfeit].name} bị xử thua. Không ghi nhận GK, bàn thắng cá nhân, kiến tạo hay thẻ phạt.</p>
+        <p><CupTeamName team={sides[forfeit]} index={m.sides[forfeit]} /> bị xử thua. Không ghi nhận GK, bàn thắng cá nhân, kiến tạo hay thẻ phạt.</p>
         <SubmitButton variant="danger">Xác nhận xử thua 0–3</SubmitButton>
       </>}
     </MutationForm>;
@@ -155,7 +155,7 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
                   <option value="">Chọn cầu thủ</option>
                   {eligible[g.own ? 1 - g.side : g.side].map((p) => (
                     <option value={p.id} key={p.id}>
-                      {p.name}
+                      {scorePlayerLabel(p.name, squadProfiles[p.id])}
                     </option>
                   ))}
                 </select>
@@ -172,7 +172,7 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
                       .filter((p) => p.id !== g.scorer)
                       .map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name}
+                          {scorePlayerLabel(p.name, squadProfiles[p.id])}
                         </option>
                       ))}
                   </select>
@@ -208,7 +208,7 @@ export function Score({ t, m, games, action }: { t: Tournament; m: Fixture; game
                   .filter((p) => !cards.some((c, k) => k !== i && c.player === p.id))
                   .map((p) => (
                     <option value={p.id} key={p.id}>
-                      {p.name}
+                      {scorePlayerLabel(p.name, squadProfiles[p.id])}
                     </option>
                   ))}
               </optgroup>
