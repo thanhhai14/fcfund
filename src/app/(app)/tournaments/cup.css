@@ -365,11 +365,23 @@
 }
 .cup-logo-field img { object-fit: contain; }
 .cup-logo-field input[type="file"] { width: 100%; min-width: 0; }
-.cup-team-name {
+.cup-team-identity {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
-  gap: 0.35em;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.cup-team-identity > .cup-logo {
+  width: 3.1em;
+  height: 3.1em;
+}
+@media (max-width: 600px) {
+  .cup-score-team .cup-team-identity { flex-direction: column; gap: 4px; }
+}
+.cup-team-name {
+  min-width: 0;
   max-width: 100%;
   padding: 0.12em 0.48em;
   border-radius: 3px;
@@ -415,7 +427,8 @@
   border-inline-start-color: var(--cup-team-color, #b6c5d4);
 }
 .cup label.check-field,
-.cup-person label {
+.cup-person label,
+.cup .cup-player-choice {
   display: flex;
   align-items: center;
   gap: 8px;

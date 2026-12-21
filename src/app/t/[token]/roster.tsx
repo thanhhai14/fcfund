@@ -23,7 +23,7 @@ export function PublicRoster({ players }: { players: Entry[] }) {
       <table className="seed-table">
         <thead><tr><th>Thành viên</th><th>Tier giải</th><th>GK</th></tr></thead>
         <tbody>{rows.map(p => <tr key={p.position} data-seed-tier={p.tier.slice(5)}>
-          <td><MemberIdentity compact name={p.name} avatarUrl={p.avatarUrl} /></td>
+          <td><MemberIdentity preview compact name={p.name} avatarUrl={p.avatarUrl} /></td>
           <td><strong>{SEED_LABELS[p.tier]}</strong></td>
           <td>{p.keeper ? "GK" : "—"}</td>
         </tr>)}</tbody>

@@ -10,9 +10,9 @@ export function cupTeamColorStyle(index: number, color?: string): CSSProperties 
 export function CupTeamName({ team, index, tournamentId }: {
   team: Pick<Team, "name" | "color" | "logo">; index: number; tournamentId?: string;
 }) {
-  return <span className="cup-team-name" style={cupTeamColorStyle(index, team.color)}>
+  return <span className="cup-team-identity" style={cupTeamColorStyle(index, team.color)}>
     <CupLogo name={team.name} color={team.color ?? teamColorForIndex(index + 1)} imageKey={team.logo?.key} tournamentId={tournamentId} />
-    <span>{team.name}</span>
+    <span className="cup-team-name">{team.name}</span>
   </span>;
 }
 

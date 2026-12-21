@@ -48,7 +48,7 @@ export default async function PublicTournament({ params }: Props) {
   const team = (i: number) => <CupTeamName team={t.teams[i]} index={i} />;
   function player(p: typeof stats[number], squad = false) {
     const src = p.avatar ? assets + p.teamIndex + "-" + p.position + "?v=" + revision + "-" + p.avatar : null;
-    return <MemberIdentity compact name={p.name} avatarUrl={src}
+    return <MemberIdentity preview compact name={p.name} avatarUrl={src}
       nameBadge={squad && t.teams[p.teamIndex].captainId === p.id && <CaptainBadge color={t.teams[p.teamIndex].color} index={p.teamIndex} />}
       secondary={squad ? <SquadPlayerMeta profile={squadProfiles[p.id]} keeper={p.keeper} /> : team(p.teamIndex)} />;
   }

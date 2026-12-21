@@ -79,7 +79,7 @@ function Squads({ t, squadProfiles, edit = false }: { t: Tournament; squadProfil
           {playersByTier(team.players, team.captainId).map((p) => (
             <div className="cup-squad-player" key={p.id}>
               <span className={`seed-chip ${p.tier.toLowerCase()}`}>{matchSeedLabel(p.tier, p.keeper)}</span>
-              <MemberIdentity
+              <MemberIdentity preview
                 name={p.name}
                 nameBadge={p.id === team.captainId && <CaptainBadge color={team.color} index={i} />}
                 secondary={<SquadPlayerMeta profile={squadProfiles[p.id]} keeper={p.keeper} tierLabel={matchSeedLabel(p.tier, p.keeper)} />}
@@ -207,7 +207,7 @@ function Stats({ t }: { t: Tournament }) {
               .map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <MemberIdentity
+                    <MemberIdentity preview
                       name={p.name}
                       secondary={<CupTeamName team={t.teams[p.teamIndex]} index={p.teamIndex} />}
                       avatarVersion={p.avatar}

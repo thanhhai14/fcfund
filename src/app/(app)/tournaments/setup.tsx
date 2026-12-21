@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { MemberIdentity } from "@/components/member-identity";
+import { MemberAvatar } from "@/components/member-identity";
 import { SeedTierSelect } from "@/components/seed-tier-select";
 import { PositiveVndInput } from "@/components/positive-vnd-input";
 import { SubmitButton } from "@/components/mutation-form";
@@ -51,18 +51,22 @@ export function Roster({ players, selectable = false, selectedIds = [] }: { play
           className="cup-person"
           hidden={!p.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())}
         >
-          <label>
+          <div className="cup-player-choice">
             {selectable && (
               <input
                 type="checkbox"
+                id={"cup-player-" + p.id}
                 name="player"
                 value={p.id}
                 checked={p.selected}
                 onChange={(e) => change(p.id, { selected: e.target.checked })}
               />
             )}
-            <MemberIdentity memberId={p.id} name={p.name} avatarVersion={p.avatar} compact />
-          </label>
+            <span className="member-identity compact">
+              <MemberAvatar preview memberId={p.id} name={p.name} avatarVersion={p.avatar} />
+              <span><label htmlFor={selectable ? "cup-player-" + p.id : undefined}><strong>{p.name}</strong></label></span>
+            </span>
+          </div>
           <SeedTierSelect
             name={"tier_" + p.id}
             disabled={!p.selected}

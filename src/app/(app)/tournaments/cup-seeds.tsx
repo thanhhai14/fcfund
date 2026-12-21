@@ -109,7 +109,7 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
             {rows.map((p) => (
               <tr key={p.id} hidden={!visible(p)} data-seed-tier={p.tier.slice(5)}>
                 <td>
-                  <MemberIdentity memberId={p.id} name={p.name} avatarVersion={p.avatar} compact />
+                  <MemberIdentity preview memberId={p.id} name={p.name} avatarVersion={p.avatar} compact />
                 </td>
                 <td>
                   <SeedTierSelect
