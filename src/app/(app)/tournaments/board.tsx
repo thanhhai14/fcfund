@@ -177,7 +177,7 @@ function TeamSettings({ t, revision, action }: { t: Tournament; revision: number
       <summary>Thiết lập đội bóng</summary>
       <MutationForm action={save} className="cup-stack">
         <input type="hidden" name="op" value="configure-teams" />
-        <small>Logo tùy chọn · JPG, PNG hoặc WebP tối đa 10 MB/ảnh. Nếu không có logo, đội dùng hình khiên theo màu áo.</small>
+        <small>Logo tùy chọn · JPG, PNG hoặc WebP tối đa 10 MB/ảnh. Tổng ảnh gửi tối đa 3 MB/lần lưu. Nếu không có logo, đội dùng hình khiên theo màu áo.</small>
         <TeamFields key={revision} teams={t.teams} />
         <SubmitButton>Lưu thiết lập đội</SubmitButton>
       </MutationForm>

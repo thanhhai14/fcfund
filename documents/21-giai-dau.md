@@ -34,7 +34,7 @@ Khi tải trang, tên, ảnh, số áo và biệt danh lấy từ hồ sơ hiệ
 
 Khi nhập kết quả, danh sách chọn người ghi bàn (kể cả phản lưới), kiến tạo và nhận thẻ hiển thị #số áo · tên · biệt danh nếu có. Các ô chọn khác giữ nguyên.
 
-Sau khi chốt đội hình, người quản lý có thể thêm, thay hoặc xóa logo tại Thiết lập đội bóng, kể cả khi đã có kết quả. Chọn JPG, PNG hoặc WebP tối đa 10 MB/ảnh, tổng sau nén tối đa 3 MB/lần lưu. Logo giữ tỉ lệ, lưu WebP tối đa 512 px cạnh dài. Trang nội bộ và công khai dùng chung logo trước tên đội, trừ danh sách thả xuống. Khi chưa có logo hoặc không tải được, dùng hình khiên theo màu áo và tên viết tắt. Bốc thăm gốc luôn dùng hình khiên với tên và màu gốc.
+Sau khi chốt đội hình, người quản lý có thể thêm, thay hoặc xóa logo tại Thiết lập đội bóng, kể cả khi đã có kết quả. Chọn JPG, PNG hoặc WebP tối đa 10 MB/ảnh, tổng ảnh gửi tối đa 3 MB/lần lưu. Ảnh tối đa 3 MB được gửi nguyên bản, ảnh lớn hơn được thu nhỏ trên trình duyệt. Máy chủ từ chối logo hoàn toàn trong suốt trước khi ghi ảnh và cập nhật đội, giữ nguyên logo cũ nếu lỗi. Logo giữ tỉ lệ, lưu WebP tối đa 512 px cạnh dài. Trang nội bộ và công khai dùng chung logo trước tên đội, trừ danh sách thả xuống. Khi chưa có logo hoặc không tải được, dùng hình khiên theo màu áo và tên viết tắt. Bốc thăm gốc luôn dùng hình khiên với tên và màu gốc.
 
 Admin và Người tổ chức có quyền mặc định xem và tổ chức; Thủ quỹ và Thành viên chỉ xem giải đã chốt đội. Hai policy riêng: tournaments.view, tournaments.manage. Ban tổ chức chọn thành viên hoạt động cùng CLB, không mở RSVP. Điều lệ được lưu khi tạo; danh sách tham gia có thể đổi đến trước khi xác nhận đội hình.
 

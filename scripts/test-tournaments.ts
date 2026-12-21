@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
+import { optimizeTeamLogo } from "../src/lib/client-image";
+import { encodeTournamentImage } from "../src/lib/tournament-image";
 import { compareCupSeeds } from "../src/lib/seed-tier";
 import { newTournamentCode, normalizeTournamentCode } from "../src/lib/tournament-code";
 import { tournamentStats } from "../src/lib/tournament-stats";
@@ -425,4 +428,24 @@ const playedGame = schedule(transfers).games[0];
 record(transfers, playedGame.id, blank(transfers, playedGame));
 assert.throws(() => changeTeamPlayer(transfers, 0, { ...newPlayer, id: randomUUID() }), /đã có kết quả/);
 assert.throws(() => changeTeamPlayer(transfers, 2, { ...newPlayer, id: randomUUID() }, oldKeeper.id), /không thuộc đội/);
-console.log("Tournament tests passed.");
+async function testTeamLogos() {
+  const empty = await sharp({ create: { width: 1024, height: 988, channels: 4, background: "#00000000" } }).png().toBuffer();
+  const mark = await sharp({ create: { width: 128, height: 128, channels: 4, background: "#ff5500" } }).png().toBuffer();
+  const png = await sharp(empty).composite([{ input: mark }]).png().toBuffer();
+  const file = new File([new Uint8Array(png)], "logo.png", { type: "image/png" });
+  assert.equal(await optimizeTeamLogo(file), file);
+  const result = await encodeTournamentImage(png, "logo");
+  assert.deepEqual([result.info.format, result.info.width, result.info.height], ["webp", 512, 494]);
+  const alpha = await sharp(result.data).extractChannel("alpha").raw().toBuffer();
+  assert.equal(alpha[0], 0);
+  assert.equal(alpha[247 * 512 + 256], 255);
+  await assert.rejects(encodeTournamentImage(empty, "logo"), /hoàn toàn trong suốt/);
+  await assert.rejects(encodeTournamentImage(await sharp(empty).webp().toBuffer(), "logo"), /hoàn toàn trong suốt/);
+  assert.equal((await encodeTournamentImage(await sharp(mark).jpeg().toBuffer(), "logo")).info.width, 128);
+  assert.equal((await encodeTournamentImage(png, "banner")).info.width, 1024);
+}
+
+testTeamLogos().then(() => console.log("Tournament tests passed.")).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -150,8 +150,10 @@ async function encodeCanvas(canvas: HTMLCanvasElement) {
 }
 
 export async function optimizeTeamLogo(file: File) {
-  if (!PASSTHROUGH_TYPES.has(file.type) || file.size > 10 * 1024 * 1024)
+  if (!PASSTHROUGH_TYPES.has(file.type) || !file.size || file.size > 10 * 1024 * 1024)
     throw new ClientImageError("Chọn logo JPG, PNG hoặc WebP tối đa 10 MB.");
+  // Preserve the original pixels when the server can handle the file directly.
+  if (file.size <= 3 * 1024 * 1024) return file;
   const { image, objectUrl } = await loadImage(file);
   try {
     const canvas = await renderCanvas(image, 512);

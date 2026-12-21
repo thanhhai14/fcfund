@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { RuleError, type Tournament } from "./tournament";
+import { encodeTournamentImage } from "./tournament-image";
 
 type Banner = NonNullable<Tournament["banner"]>;
 
@@ -21,17 +22,10 @@ function pathFor(key: string) {
 }
 
 export async function uploadBanner(file: FormDataEntryValue | null, kind: "banner" | "logo" = "banner"): Promise<Banner> {
-  const limit = kind === "logo" ? 512 : 1920;
   if (!(file instanceof File) || !file.size || file.size > 3 * 1024 * 1024)
     throw new RuleError(`Chọn ảnh ${kind} hợp lệ trước khi lưu.`);
   const key = randomUUID();
-  const image = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 24_000_000 });
-  const meta = await image.metadata().catch(() => null);
-  if (!meta || !["jpeg", "png", "webp"].includes(meta.format) || (meta.pages ?? 1) > 1)
-    throw new RuleError("Ảnh tải lên phải là ảnh tĩnh JPG, PNG hoặc WebP.");
-  const result = await image.rotate().resize(limit, limit, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 92 }).toBuffer({ resolveWithObject: true }).catch(() => null);
-  if (!result) throw new RuleError(`Không đọc được ảnh ${kind}.`);
+  const result = await encodeTournamentImage(Buffer.from(await file.arrayBuffer()), kind);
   try {
     if (localTest()) {
       await mkdir(join(tmpdir(), "fcfund-test-banners"), { recursive: true, mode: 0o700 });
