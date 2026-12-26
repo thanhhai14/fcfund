@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "./icon";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -160,7 +161,7 @@ export function PushNotificationPrompt({ publicKey }: { publicKey: string | null
   return (
     <div className="push-permission-gate" role="dialog" aria-modal="true" aria-label="Bật thông báo">
       <section className="push-permission-card">
-        <div className="push-permission-icon" aria-hidden="true">🔔</div>
+        <div className="push-permission-icon" aria-hidden="true"><Icon name="bell" /></div>
         <div className="push-permission-copy">
           <span className="eyebrow">Thông báo PWA</span>
           <h2>{blocked ? "Bật lại thông báo" : "Bật thông báo"}</h2>

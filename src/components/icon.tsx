@@ -63,6 +63,7 @@ import {
   faStar,
   faStopwatch,
   faTableCellsLarge,
+  faTableColumns,
   faThumbsDown,
   faThumbsUp,
   faTicket,
@@ -150,6 +151,7 @@ const icons: Record<string, IconDefinition> = {
   search: faMagnifyingGlass,
   list: faList,
   grid: faTableCellsLarge,
+  columns: faTableColumns,
 };
 
 export function Icon({

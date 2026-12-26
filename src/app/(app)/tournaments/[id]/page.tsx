@@ -17,6 +17,8 @@ import { getRequestOrigin } from "@/lib/request-origin";
 import { updateTournament } from "../actions";
 import { ChangePlayer, TournamentManagement } from "../management";
 
+export const metadata = { title: "Chi tiết giải đấu" };
+
 export default async function TournamentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission(PERMISSIONS.TOURNAMENTS_VIEW);
   const { id } = await params;

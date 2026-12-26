@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { tournaments } from "@/db/schema";
+import { clubs, tournaments } from "@/db/schema";
 import { PERMISSIONS } from "@/lib/constants";
 import { can, requirePermission } from "@/lib/permissions";
 import { formats, schedule } from "@/lib/tournament";
@@ -14,9 +14,12 @@ import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { updateTournament } from "./actions";
 import { CupTeamName } from "./team-name";
 
+export const metadata = { title: "Giải đấu" };
+
 export default async function Cups() {
   const user = await requirePermission(PERMISSIONS.TOURNAMENTS_VIEW);
   const manage = await can(PERMISSIONS.TOURNAMENTS_MANAGE);
+  const [club] = await db.select({ name: clubs.name }).from(clubs).where(eq(clubs.id, user.clubId)).limit(1);
   const rows = (
     await db
       .select()
@@ -27,7 +30,7 @@ export default async function Cups() {
   return (
     <>
       <PageHeader
-        eyebrow="Trai Làng FC"
+        eyebrow={club?.name ?? "Đội bóng"}
         title="Giải đấu"
         description="Các giải nội bộ của đội bóng"
         action={

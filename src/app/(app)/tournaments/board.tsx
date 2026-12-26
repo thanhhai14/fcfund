@@ -1,4 +1,5 @@
 "use client";
+import { SettingsGroup } from "@/components/settings-group";
 import { ClientImageError, optimizeTeamLogo } from "@/lib/client-image";
 import { useEffect, useRef, useState } from "react";
 import { MemberIdentity } from "@/components/member-identity";
@@ -173,15 +174,15 @@ function TeamSettings({ t, revision, action }: { t: Tournament; revision: number
     return action(data);
   }
   return (
-    <details className="panel">
-      <summary>Thiết lập đội bóng</summary>
+    <SettingsGroup title="Thiết lập đội bóng" icon="shield"
+      description="Tên đội, màu áo, logo và đội trưởng">
       <MutationForm action={save} className="cup-stack">
         <input type="hidden" name="op" value="configure-teams" />
         <small>Logo tùy chọn · JPG, PNG hoặc WebP tối đa 10 MB/ảnh. Tổng ảnh gửi tối đa 3 MB/lần lưu. Nếu không có logo, đội dùng hình khiên theo màu áo.</small>
         <TeamFields key={revision} teams={t.teams} />
         <SubmitButton>Lưu thiết lập đội</SubmitButton>
       </MutationForm>
-    </details>
+    </SettingsGroup>
   );
 }
 
@@ -295,11 +296,11 @@ export function Board({
           </div>
         </MutationForm>
         {admin && (
-          <details className="panel">
-            <summary>Điều chỉnh Seed và bốc lại</summary>
+          <SettingsGroup title="Điều chỉnh Seed và bốc lại" icon="star"
+            description="Đánh giá lại Tier trước khi chia đội lại">
             <p>Lưu Tier và GK chỉ áp dụng cho lần bốc tiếp theo, không đổi đội hình nháp phía trên.</p>
             <CupDraw t={t} action={action} />
-          </details>
+          </SettingsGroup>
         )}
       </div>
     );
@@ -462,10 +463,10 @@ export function Board({
           {manage && <TeamSettings t={t} revision={revision} action={action} />}
           {playerEditor}
           <CupDraw t={t} />
-          <details>
-            <summary>Đội hình gốc khi bốc thăm</summary>
+          <SettingsGroup title="Đội hình gốc khi bốc thăm" icon="people-group"
+            description="Xem các đội trước khi điều chỉnh nhân sự">
             <Squads t={{ ...t, teams: t.draw }} squadProfiles={squadProfiles} />
-          </details>
+          </SettingsGroup>
         </>
       )}
       {tab === "Thống kê" && <Stats t={t} />}
@@ -504,14 +505,14 @@ export function Board({
                 </p>
               ))}
               {admin && (
-                <details>
-                  <summary>Đính chính kết quả</summary>
+                <SettingsGroup title="Đính chính kết quả" icon="edit"
+                  description="Hủy kết quả hiện tại để nhập lại">
                   <MutationForm action={action}>
                     <input type="hidden" name="game" value={active.id} />
                     <input type="hidden" name="op" value="undo" />
                     <SubmitButton variant="danger">Hủy kết quả để nhập lại</SubmitButton>
                   </MutationForm>
-                </details>
+                </SettingsGroup>
               )}
             </div>
           ) : (

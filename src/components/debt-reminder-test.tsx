@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction, showNotice } from "@/components/ui-feedback";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,7 @@ export function DebtReminderTest({ recipients }: { recipients: Recipient[] }) {
   async function sendTest() {
     const recipient = recipients.find((item) => item.id === recipientId);
     if (!recipient) return;
-    if (!window.confirm(`Gửi thông báo nhắc nợ MÔ PHỎNG cho ${recipient.name}?\nThông báo này không tạo nợ hoặc giao dịch FCFund. Trang mô phỏng có nút thử deeplink ngân hàng thật với số tiền cố định 1.000đ.`)) return;
+    if (!await confirmAction(`Gửi thông báo nhắc nợ MÔ PHỎNG cho ${recipient.name}?\nThông báo này không tạo nợ hoặc giao dịch FCFund. Trang mô phỏng có nút thử deeplink ngân hàng thật với số tiền cố định 1.000đ.`)) return;
     setPending(true);
     try {
       const response = await fetch("/api/debt-reminders/test", {
@@ -27,10 +28,10 @@ export function DebtReminderTest({ recipients }: { recipients: Recipient[] }) {
         : result.pushStatus === "PARTIAL" ? "Push đã gửi tới một số thiết bị; thiết bị khác gặp lỗi."
           : result.pushStatus === "FAILED" ? "Push chưa gửi được tới thiết bị."
             : "Push chưa bật hoặc máy chủ chưa cấu hình Push.";
-      window.alert(`Đã lưu nhắc nợ mô phỏng vào Hộp thư của ${result.recipientName ?? recipient.name}. ${pushMessage}`);
+      await showNotice(`Đã lưu nhắc nợ mô phỏng vào Hộp thư của ${result.recipientName ?? recipient.name}. ${pushMessage}`);
       router.refresh();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Không thể gửi thông báo thử.");
+      await showNotice(error instanceof Error ? error.message : "Không thể gửi thông báo thử.");
     } finally {
       setPending(false);
     }

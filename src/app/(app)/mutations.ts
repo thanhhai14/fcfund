@@ -1,5 +1,7 @@
 "use server";
 
+import { parseMoneyVnd } from "@/lib/positive-vnd";
+
 import { del, put } from "@/lib/asset-storage";
 import { hash } from "bcryptjs";
 import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
@@ -55,9 +57,6 @@ function str(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
 }
 
-function amount(formData: FormData, key = "amount") {
-  return Number(str(formData, key).replace(/\D/g, ""));
-}
 
 function metricsRecord(metrics: unknown): Record<string, unknown> {
   if (typeof metrics === "string") {
@@ -683,11 +682,11 @@ export async function unlinkUserFromMemberAction(formData: FormData): Promise<Mu
 export async function createChargeTypeAction(formData: FormData): Promise<MutationResult> {
   const actor = await requirePermission(PERMISSIONS.SETTINGS_MANAGE);
   const name = str(formData, "name");
-  const defaultAmount = amount(formData);
+  const defaultAmount = parseMoneyVnd(str(formData, "amount"), true);
   const calculation = str(formData, "calculation") === "MONTHLY" ? "MONTHLY" : "OCCURRENCE";
   const iconName = str(formData, "iconName");
   const color = str(formData, "color") || "#ef7198";
-  if (!name || defaultAmount < 0 || !ICON_ALLOWLIST.includes(iconName) || !/^#[0-9a-f]{6}$/i.test(color)) {
+  if (!name || defaultAmount === null || !ICON_ALLOWLIST.includes(iconName) || !/^#[0-9a-f]{6}$/i.test(color)) {
     return { ok: false, message: "Thông tin loại thu không hợp lệ." };
   }
 
@@ -732,11 +731,11 @@ export async function updateChargeTypeAction(formData: FormData): Promise<Mutati
   if (!before) return { ok: false, message: "Không tìm thấy loại thu." };
 
   const name = str(formData, "name");
-  const defaultAmount = amount(formData);
+  const defaultAmount = parseMoneyVnd(str(formData, "amount"), true);
   const calculation = str(formData, "calculation") === "MONTHLY" ? "MONTHLY" : "OCCURRENCE";
   const iconName = str(formData, "iconName");
   const color = str(formData, "color") || "#ef7198";
-  if (!name || defaultAmount < 0 || !ICON_ALLOWLIST.includes(iconName) || !/^#[0-9a-f]{6}$/i.test(color)) {
+  if (!name || defaultAmount === null || !ICON_ALLOWLIST.includes(iconName) || !/^#[0-9a-f]{6}$/i.test(color)) {
     return { ok: false, message: "Thông tin loại thu không hợp lệ." };
   }
 
@@ -785,6 +784,8 @@ export async function createAssignmentAction(formData: FormData): Promise<Mutati
   if (!memberId || !chargeTypeId || !validFrom) return { ok: false, message: "Thiếu thông tin áp dụng." };
 
   const customAmountRaw = str(formData, "customAmount");
+  const customAmount = parseMoneyVnd(customAmountRaw, true);
+  if (customAmountRaw && customAmount === null) return { ok: false, message: "Đơn giá riêng không hợp lệ." };
   const [type] = await db.select().from(chargeTypes)
     .where(and(eq(chargeTypes.id, chargeTypeId), eq(chargeTypes.clubId, actor.clubId))).limit(1);
   if (!type) return { ok: false, message: "Loại thu không hợp lệ." };
@@ -793,7 +794,7 @@ export async function createAssignmentAction(formData: FormData): Promise<Mutati
     const [record] = await tx.insert(memberChargeAssignments).values({
       memberId,
       chargeTypeId,
-      customAmount: customAmountRaw ? amount(formData, "customAmount") : null,
+      customAmount,
       autoOnMatch,
       validFrom,
       validUntil: str(formData, "validUntil") || null,
@@ -808,7 +809,7 @@ export async function createAssignmentAction(formData: FormData): Promise<Mutati
 
     if (formData.get("chargeCurrentMonth") === "on" && type.calculation === "MONTHLY") {
       const currentMonth = `${todayInTimezone().slice(0, 7)}-01`;
-      const price = customAmountRaw ? amount(formData, "customAmount") : type.defaultAmount;
+      const price = customAmount ?? type.defaultAmount;
       await tx.insert(memberCharges).values({
         clubId: actor.clubId, memberId, chargeTypeId, assignmentId: record.id,
         source: "AUTO_MONTHLY", chargeDate: currentMonth, periodMonth: currentMonth,
@@ -836,7 +837,7 @@ export async function updateAssignmentAction(formData: FormData): Promise<Mutati
   const validFrom = str(formData, "validFrom");
   const validUntil = str(formData, "validUntil") || null;
   const customAmountRaw = str(formData, "customAmount");
-  const customAmount = customAmountRaw === "" ? null : Number(customAmountRaw);
+  const customAmount = parseMoneyVnd(customAmountRaw, true);
   const validDate = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = new Date(`${value}T00:00:00Z`);
@@ -848,7 +849,7 @@ export async function updateAssignmentAction(formData: FormData): Promise<Mutati
   if (validUntil && validUntil < validFrom) {
     return { ok: false, message: "Ngày kết thúc không được trước ngày bắt đầu." };
   }
-  if (customAmount !== null && (!Number.isSafeInteger(customAmount) || customAmount < 0)) {
+  if (customAmountRaw && customAmount === null) {
     return { ok: false, message: "Đơn giá riêng không hợp lệ." };
   }
 
@@ -903,7 +904,9 @@ export async function createMemberChargeAction(formData: FormData): Promise<Muta
   const [type] = await db.select().from(chargeTypes)
     .where(and(eq(chargeTypes.id, chargeTypeId), eq(chargeTypes.clubId, actor.clubId))).limit(1);
   if (!memberId || !type) return { ok: false, message: "Thành viên hoặc loại thu không hợp lệ." };
-  const unitAmount = str(formData, "unitAmount") ? amount(formData, "unitAmount") : type.defaultAmount;
+  const unitAmount = str(formData, "unitAmount") ? parseMoneyVnd(str(formData, "unitAmount"), true) : type.defaultAmount;
+  if (unitAmount === null || !Number.isSafeInteger(quantity) || !Number.isSafeInteger(quantity * unitAmount))
+    return { ok: false, message: "Đơn giá hoặc số lượng không hợp lệ." };
   const chargeDate = str(formData, "chargeDate") || todayInTimezone();
 
   let createdChargeId = "";
@@ -962,7 +965,9 @@ export async function updateMemberChargeAction(formData: FormData): Promise<Muta
     .where(and(eq(memberCharges.id, id), eq(memberCharges.clubId, actor.clubId), isNull(memberCharges.deletedAt))).limit(1);
   if (!before) return { ok: false, message: "Không tìm thấy khoản thu." };
   const quantity = Math.max(1, Number(str(formData, "quantity") || before.quantity));
-  const unitAmount = str(formData, "unitAmount") ? amount(formData, "unitAmount") : before.unitAmount;
+  const unitAmount = str(formData, "unitAmount") ? parseMoneyVnd(str(formData, "unitAmount"), true) : before.unitAmount;
+  if (unitAmount === null || !Number.isSafeInteger(quantity) || !Number.isSafeInteger(quantity * unitAmount))
+    return { ok: false, message: "Đơn giá hoặc số lượng không hợp lệ." };
   await db.transaction(async (tx) => {
     const [after] = await tx.update(memberCharges).set({
       quantity, unitAmount, totalAmount: quantity * unitAmount,
@@ -984,8 +989,8 @@ export async function createFundTransactionAction(formData: FormData): Promise<M
     kind === "MEMBER_PAYMENT" ? PERMISSIONS.PAYMENTS_MANAGE : PERMISSIONS.EXPENSES_MANAGE,
   );
   const direction = kind === "EXPENSE" ? "OUT" : (str(formData, "direction") === "OUT" ? "OUT" : "IN");
-  const value = amount(formData);
-  if (value <= 0) return { ok: false, message: "Số tiền phải lớn hơn 0." };
+  const value = parseMoneyVnd(str(formData, "amount"));
+  if (value === null) return { ok: false, message: "Số tiền phải là số nguyên dương." };
   const memberId = str(formData, "memberId") || null;
   if (kind === "MEMBER_PAYMENT" && !memberId) return { ok: false, message: "Vui lòng chọn thành viên." };
 
@@ -1039,8 +1044,8 @@ export async function updateFundTransactionAction(formData: FormData): Promise<M
     const [member] = nextMemberId ? await db.select({ id: members.id }).from(members).where(and(eq(members.id, nextMemberId), eq(members.clubId, actor.clubId))).limit(1) : [];
     if (!member) return { ok: false, message: "Thành viên nhận tiền không hợp lệ." };
   }
-  const nextAmount = str(formData, "amount") ? amount(formData) : before.amount;
-  if (!Number.isSafeInteger(nextAmount) || nextAmount <= 0) return { ok: false, message: "Số tiền phải là số nguyên dương." };
+  const nextAmount = parseMoneyVnd(str(formData, "amount"));
+  if (nextAmount === null) return { ok: false, message: "Số tiền phải là số nguyên dương." };
   await db.transaction(async (tx) => {
     const [after] = await tx.update(fundTransactions).set({
       amount: nextAmount,
@@ -1058,7 +1063,7 @@ export async function updateFundTransactionAction(formData: FormData): Promise<M
   return { ok: true, message: "Đã cập nhật giao dịch." };
 }
 
-export async function softDeleteFinancialAction(formData: FormData): Promise<void> {
+export async function softDeleteFinancialAction(formData: FormData): Promise<MutationResult> {
   const id = str(formData, "id");
   const entity = str(formData, "entity");
   const actor = await requirePermission(
@@ -1067,7 +1072,8 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<voi
   if (entity === "charge") {
     const [before] = await db.select().from(memberCharges)
       .where(and(eq(memberCharges.id, id), eq(memberCharges.clubId, actor.clubId))).limit(1);
-    if (before) await db.transaction(async (tx) => {
+    if (!before || before.deletedAt) return { ok: false, message: "Khoản phải thu không còn tồn tại." };
+    await db.transaction(async (tx) => {
       await tx.update(memberCharges).set({ deletedAt: new Date(), deletedBy: actor.id }).where(eq(memberCharges.id, id));
       await track(tx, {
         clubId: actor.clubId, entityType: "member_charge", entityId: id,
@@ -1079,8 +1085,9 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<voi
       .where(and(eq(fundTransactions.id, id), eq(fundTransactions.clubId, actor.clubId))).limit(1);
     const reason = str(formData, "reason");
     const automatic = before?.source === "ACB_EMAIL" || before?.source === "ACB_IOS";
-    if (automatic && !reason) throw new Error("Nhập lý do hủy giao dịch API.");
-    if (before) await db.transaction(async (tx) => {
+    if (!before || before.deletedAt) return { ok: false, message: "Giao dịch không còn tồn tại." };
+    if (automatic && !reason) return { ok: false, message: "Nhập lý do hủy giao dịch API." };
+    await db.transaction(async (tx) => {
       await tx.update(fundTransactions).set({ deletedAt: new Date(), deletedBy: actor.id }).where(eq(fundTransactions.id, id));
       if (automatic) await tx.update(acbEmailImports).set({ status: "REVERSED", reason: `Đã hủy giao dịch: ${reason}`, updatedAt: new Date() }).where(and(eq(acbEmailImports.transactionId, id), eq(acbEmailImports.clubId, actor.clubId)));
       await track(tx, {
@@ -1090,6 +1097,7 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<voi
     });
   }
   revalidatePath("/transactions"); revalidatePath("/charges"); revalidatePath("/dashboard"); revalidatePath("/reports");
+  return { ok: true, message: entity === "charge" ? "Đã xóa khoản phải thu." : "Đã xóa giao dịch." };
 }
 
 export async function createMatchAction(formData: FormData): Promise<MutationResult> {
@@ -1571,14 +1579,14 @@ export async function updateClubAction(formData: FormData): Promise<MutationResu
   return { ok: true, message: "Đã lưu cài đặt." };
 }
 
-export async function resetPasswordAction(formData: FormData): Promise<void> {
+export async function resetPasswordAction(formData: FormData): Promise<MutationResult> {
   const actor = await requirePermission(PERMISSIONS.USERS_MANAGE);
   const userId = str(formData, "userId");
   const [target] = await db.select({ id: users.id, memberId: users.memberId }).from(users).where(and(
     eq(users.id, userId),
     eq(users.clubId, actor.clubId),
   )).limit(1);
-  if (!target) return;
+  if (!target) return { ok: false, message: "Không tìm thấy tài khoản." };
   const passwordHash = await hash(DEFAULT_PASSWORD, 12);
   await db.transaction(async (tx) => {
     await tx.update(users).set({ passwordHash, updatedAt: new Date() }).where(eq(users.id, target.id));
@@ -1589,6 +1597,7 @@ export async function resetPasswordAction(formData: FormData): Promise<void> {
   });
   revalidatePath("/settings");
   if (target.memberId) revalidatePath(`/members/${target.memberId}`);
+  return { ok: true, message: "Đã đặt lại mật khẩu." };
 }
 
 export async function changeOwnPasswordAction(formData: FormData): Promise<MutationResult> {

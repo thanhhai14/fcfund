@@ -1,3 +1,4 @@
+import { InboxSubmit } from "./inbox-submit";
 import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/db";
@@ -60,7 +61,8 @@ function NotificationCharge({ item }: { item: NotificationChargeItem }) {
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   const user = await requireUser();
   const { filter: requestedFilter } = await searchParams;
-  const filter = filters.some((item) => item.value === requestedFilter) ? requestedFilter : "all";
+  const available = filters.filter(item => item.value !== "admin" || user.role === "ADMIN");
+  const filter = available.some((item) => item.value === requestedFilter) ? requestedFilter : "all";
   const [events, unreadResult] = await Promise.all([
     db.select().from(notificationEvents).where(and(eq(notificationEvents.clubId, user.clubId), eq(notificationEvents.userId, user.id), ne(notificationEvents.type, "TEST_NOTIFICATION"), filter === "unread" ? isNull(notificationEvents.readAt) : undefined)).orderBy(desc(notificationEvents.createdAt)).limit(200),
     db.select({ count: sql<number>`count(*)` }).from(notificationEvents).where(and(eq(notificationEvents.clubId, user.clubId), eq(notificationEvents.userId, user.id), ne(notificationEvents.type, "TEST_NOTIFICATION"), isNull(notificationEvents.readAt))),
@@ -71,13 +73,13 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return <section className="notification-page">
     <header className="page-header notification-page-header">
       <div><span className="eyebrow">Thông báo</span><div className="notification-heading-line"><h1>Hộp thư</h1><span className="notification-unread-count">{unreadCount} chưa đọc</span></div><p>Thông báo gửi đến tài khoản của bạn, kể cả khi chưa bật Push.</p></div>
-      <form action={markAllNotificationsRead}><button type="submit" className="button secondary notification-mark-all" disabled={unreadCount === 0} title="Đánh dấu tất cả đã đọc" aria-label="Đánh dấu tất cả đã đọc"><Icon name="check" /><span>Đánh dấu tất cả đã đọc</span></button></form>
+      <form action={markAllNotificationsRead}><InboxSubmit className="button secondary notification-mark-all" disabled={unreadCount === 0} label="Đánh dấu tất cả đã đọc"><Icon name="check" /><span>Đánh dấu tất cả đã đọc</span></InboxSubmit></form>
     </header>
     <article className="panel notification-inbox">
-      <nav className="notification-filters" aria-label="Lọc thông báo">{filters.map((item) => <Link key={item.value} href={item.value === "all" ? "/notifications" : `/notifications?filter=${item.value}`} className={filter === item.value ? "active" : ""} aria-current={filter === item.value ? "page" : undefined}><span>{item.label}</span>{item.value === "unread" && unreadCount > 0 && <small>{unreadCount}</small>}</Link>)}</nav>
+      <nav className="notification-filters" aria-label="Lọc thông báo">{available.map((item) => <Link key={item.value} href={item.value === "all" ? "/notifications" : `/notifications?filter=${item.value}`} className={filter === item.value ? "active" : ""} aria-current={filter === item.value ? "page" : undefined}><span>{item.label}</span>{item.value === "unread" && unreadCount > 0 && <small>{unreadCount}</small>}</Link>)}</nav>
       <div className="notification-results">
         <div className="notification-results-heading"><strong>{filters.find((item) => item.value === filter)?.label}</strong><span>{shown.length} thông báo</span></div>
-        {shown.length ? <ul className="notification-list">{shown.map((event) => <li key={event.id}><form action={openNotification.bind(null, event.id)}><button type="submit" className={`notification-item${event.readAt ? "" : " unread"}`}><span className="notification-item-icon"><Icon name={groupOf(event.type) === "match" ? "futbol" : groupOf(event.type) === "admin" ? "settings" : "bell"} /></span><span className="notification-item-copy"><span className="notification-item-title"><strong>{event.title}</strong>{!event.readAt && <span className="notification-unread-dot"><span className="sr-only">Chưa đọc</span></span>}</span><span className="notification-item-body"><NotificationMessage body={event.body} presentationData={event.presentationData} /></span></span><time className="notification-item-time" dateTime={event.createdAt.toISOString()}>{formatDateTime(event.createdAt)}</time></button></form></li>)}</ul> : <div className="notification-empty"><Icon name="bell" /><strong>{filter === "unread" ? "Bạn đã đọc hết thông báo" : "Chưa có thông báo ở mục này"}</strong><p>{filter === "all" ? "Thông báo mới sẽ xuất hiện tại đây." : "Bạn có thể xem các thông báo khác trong Hộp thư."}</p>{filter !== "all" && <Link className="button secondary small" href="/notifications">Xem tất cả</Link>}</div>}
+        {shown.length ? <ul className="notification-list">{shown.map((event) => <li key={event.id}><form action={openNotification.bind(null, event.id)}><InboxSubmit className={`notification-item${event.readAt ? "" : " unread"}`}><span className="notification-item-icon"><Icon name={groupOf(event.type) === "match" ? "futbol" : groupOf(event.type) === "admin" ? "settings" : "bell"} /></span><span className="notification-item-copy"><span className="notification-item-title"><strong>{event.title}</strong>{!event.readAt && <span className="notification-unread-dot"><span className="sr-only">Chưa đọc</span></span>}</span><span className="notification-item-body"><NotificationMessage body={event.body} presentationData={event.presentationData} /></span></span><time className="notification-item-time" dateTime={event.createdAt.toISOString()}>{formatDateTime(event.createdAt)}</time></InboxSubmit></form></li>)}</ul> : <div className="notification-empty"><Icon name="bell" /><strong>{filter === "unread" ? "Bạn đã đọc hết thông báo" : "Chưa có thông báo ở mục này"}</strong><p>{filter === "all" ? "Thông báo mới sẽ xuất hiện tại đây." : "Bạn có thể xem các thông báo khác trong Hộp thư."}</p>{filter !== "all" && <Link className="button secondary small" href="/notifications">Xem tất cả</Link>}</div>}
       </div>
     </article>
   </section>;

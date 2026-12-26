@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icon";
@@ -22,13 +22,9 @@ const navItems = [
   { href: "/settings", label: "Cài đặt", icon: "settings" },
 ];
 
-const mobileNavItems = [
-  { href: "/dashboard", label: "Tổng quan", icon: "house" },
-  { href: "/matches", label: "Trận", icon: "futbol" },
-  { href: "/reports", label: "Báo cáo", icon: "chart" },
-  { href: "/charges", label: "Khoản thu", icon: "coins" },
-  { href: "/notifications", label: "Hộp thư", icon: "bell" },
-];
+const mobileLabels: Record<string, string> = {
+  "/matches": "Trận", "/charges": "Khoản thu",
+};
 
 function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -45,7 +41,8 @@ export function AppShell({
   roleLabel,
   unreadNotifications,
   pushPublicKey,
-  mobileNavRoutes,
+  allowedRoutes,
+  role,
   logoutAction,
 }: {
   children: React.ReactNode;
@@ -58,12 +55,46 @@ export function AppShell({
   roleLabel: string;
   unreadNotifications: number;
   pushPublicKey: string | null;
-  mobileNavRoutes: string[];
+  allowedRoutes: string[];
+  role: string;
   logoutAction: () => Promise<void>;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const visibleMobileNavItems = mobileNavItems.filter((item) => item.href === "/notifications" || mobileNavRoutes.includes(item.href));
+  const sidebar = useRef<HTMLElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const items = navItems.filter(item => allowedRoutes.includes(item.href));
+  const priority = role === "TREASURER" ? ["/dashboard", "/transactions", "/reports"]
+    : role === "ORGANIZER" ? ["/dashboard", "/matches", "/tournaments"]
+    : ["/dashboard", "/matches", "/reports"];
+  const visibleMobileNavItems = [...priority, "/notifications"].flatMap(href =>
+    items.filter(item => item.href === href));
+
+  useEffect(() => {
+    if (!open) return;
+    const drawer = sidebar.current;
+    const opener = more.current;
+    const desktop = window.matchMedia("(min-width: 1025px)");
+    function close() { setOpen(false); }
+    function keyboard(event: KeyboardEvent) {
+      if (event.key === "Escape") close();
+      if (event.key !== "Tab" || !drawer) return;
+      const links = drawer.querySelectorAll<HTMLElement>("a[href],button:not(:disabled)");
+      const first = links[0], last = links[links.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    }
+    drawer?.querySelector<HTMLElement>(".sidebar-nav a.active, .sidebar-nav a")?.focus();
+    document.addEventListener("keydown", keyboard);
+    desktop.addEventListener("change", close);
+    return () => {
+      document.removeEventListener("keydown", keyboard);
+      desktop.removeEventListener("change", close);
+      if (!desktop.matches) opener?.focus({ preventScroll: true });
+    };
+  }, [open]);
   const mobilePrimaryActive = visibleMobileNavItems.some((item) => isActivePath(pathname, item.href));
 
   return (
@@ -71,8 +102,10 @@ export function AppShell({
       <Suspense fallback={null}>
         <NavigationFeedback />
       </Suspense>
-      <aside className={`sidebar ${open ? "open" : ""}`}>
-        <Link href="/dashboard" className="sidebar-brand" onClick={() => setOpen(false)}>
+      <aside ref={sidebar} id="main-drawer" role={open ? "dialog" : undefined}
+        aria-modal={open || undefined} aria-label="Menu chính" className={`sidebar ${open ? "open" : ""}`}>
+        <button className="drawer-close" type="button" aria-label="Đóng menu" onClick={() => setOpen(false)}>×</button>
+        <Link href={items[0]?.href ?? "/settings"} className="sidebar-brand" onClick={() => setOpen(false)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={logoUrl || "/trai-lang-logo.jpg"}
@@ -82,7 +115,7 @@ export function AppShell({
           <span><strong>{clubName}</strong><small>Powered by {APP_NAME}</small></span>
         </Link>
         <nav className="sidebar-nav">
-          {navItems.filter(item => item.href !== "/tournaments" || mobileNavRoutes.includes(item.href)).map((item) => {
+          {items.map((item) => {
             const active = isActivePath(pathname, item.href);
             return (
               <Link
@@ -113,31 +146,28 @@ export function AppShell({
       <button
         className={`sidebar-backdrop ${open ? "show" : ""}`}
         onClick={() => setOpen(false)}
-        aria-label="Đóng menu"
+        tabIndex={-1} aria-hidden="true"
       />
-      <main className="app-main">
-        <button className="mobile-menu" onClick={() => setOpen(true)} aria-label="Mở menu">
-          <Icon name="menu" />
-        </button>
+      <main className="app-main" inert={open}>
         {children}
       </main>
 
       <PushNotificationPrompt publicKey={pushPublicKey} />
 
-      <nav className="mobile-bottom-nav" aria-label="Điều hướng chính trên điện thoại">
+      <nav inert={open} className="mobile-bottom-nav" aria-label="Điều hướng chính trên điện thoại">
         {visibleMobileNavItems.map((item) => {
           const active = isActivePath(pathname, item.href);
           return (
             <Link
               href={item.href}
               key={item.href}
-              className={active ? "active" : ""}
-              aria-current={active ? "page" : undefined}
+              className={active && !open ? "active" : ""}
+              aria-current={active && !open ? "page" : undefined}
               aria-label={item.href === "/notifications" ? `Hộp thư, ${unreadNotifications} thông báo chưa đọc` : undefined}
               onClick={() => setOpen(false)}
             >
               <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span>{mobileLabels[item.href] ?? item.label}</span>
               {item.href === "/notifications" && unreadNotifications > 0 && <b className="mobile-notification-badge">{unreadNotifications > 99 ? "99+" : unreadNotifications}</b>}
             </Link>
           );
@@ -146,6 +176,7 @@ export function AppShell({
           type="button"
           className={open || !mobilePrimaryActive ? "active" : ""}
           onClick={() => setOpen(true)}
+          ref={more} aria-controls="main-drawer"
           aria-label="Mở thêm chức năng"
           aria-expanded={open}
         >

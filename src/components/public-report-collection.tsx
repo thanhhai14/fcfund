@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import Form from "next/form";
 import { Icon } from "./icon";
 import { ReportImageExporter } from "./report-image-exporter";
-import { CollectionToolbar, ColumnVisibilityMenu, CompactMonthInput, normalizeSearch, useColumnVisibility, useResponsiveView, type CollectionColumn } from "./collection-controls";
+import { CollectionPlaceholder, CollectionToolbar, ColumnVisibilityMenu, CompactMonthInput, normalizeSearch, useColumnVisibility, useResponsiveView, type CollectionColumn } from "./collection-controls";
 import { formatMoney, initials } from "@/lib/format";
 import { balanceCellColumnId, balanceSourceMonthLabel } from "@/lib/balance-report";
 import type { OpeningBalance } from "@/lib/opening-balance";
@@ -163,11 +163,11 @@ export function PublicReportCollection({ clubName, appName, logoUrl, rows, group
     <section className="public-report-summary"><div><small>THÀNH VIÊN</small><strong>{visible.length}</strong></div><div><small>TỔNG PHÁT SINH</small><strong>{formatMoney(visible.reduce((sum, row) => sum + row.charged, 0))}</strong></div><div><small>ĐÃ ĐÓNG</small><strong>{formatMoney(visible.reduce((sum, row) => sum + row.paid, 0))}</strong></div><div><small>SỐ DƯ CUỐI KỲ</small><strong className={visible.reduce((sum, row) => sum + row.balance, 0) < 0 ? "money-out" : "money-in"}>{formatMoney(visible.reduce((sum, row) => sum + row.balance, 0))}</strong></div></section>
     <p className="public-report-note"><Icon name="info" /> Số dư cuối kỳ = số dư trước kỳ + tiền đã đóng trong kỳ − phát sinh trong kỳ. Khoản chuyển kỳ được tổng kết vào tháng kế tiếp.</p>
     <div className="report-toolbar-pad"><CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visible.length} view={view} onViewChange={setView}>
-        <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sắp xếp"><option value="BALANCE_ASC">Nợ nhiều trước</option><option value="BALANCE_DESC">Dư nhiều trước</option><option value="NAME">Tên A–Z</option><option value="CHARGED">Phát sinh cao nhất</option><option value="PAID">Đã đóng cao nhất</option></select>
+        <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="BALANCE_ASC">Nợ nhiều trước</option><option value="BALANCE_DESC">Dư nhiều trước</option><option value="NAME">Tên A–Z</option><option value="CHARGED">Phát sinh cao nhất</option><option value="PAID">Đã đóng cao nhất</option></select>
         <PublicPeriodForm key={`${period}-${fromMonth}-${toMonth}`} period={period} fromMonth={fromMonth} toMonth={toMonth} />
         {view === "list" && <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} />}
       </CollectionToolbar></div>
-    {view === "list" ? <div className="public-report-table-wrap"><PublicReportTable rows={visible} groups={groups} isColumnVisible={columns.isVisible} /></div> : <section className="public-report-members" aria-label="Báo cáo theo kỳ từng thành viên">{visible.map((row, index) => <PublicReportCard key={row.id} row={row} groups={displayGroups} rank={index + 1} showOutside={showOutside} />)}{!visible.length && <p className="public-report-empty">Không tìm thấy thành viên phù hợp.</p>}</section>}
+    {!view ? <CollectionPlaceholder /> : view === "list" ? <div className="public-report-table-wrap"><PublicReportTable rows={visible} groups={groups} isColumnVisible={columns.isVisible} /></div> : <section className="public-report-members" aria-label="Báo cáo theo kỳ từng thành viên">{visible.map((row, index) => <PublicReportCard key={row.id} row={row} groups={displayGroups} rank={index + 1} showOutside={showOutside} />)}{!visible.length && <p className="public-report-empty">Không tìm thấy thành viên phù hợp.</p>}</section>}
     {view === "list" && !visible.length && <p className="public-report-empty">Không tìm thấy thành viên phù hợp.</p>}
     <footer className="public-report-footer"><strong>{clubName}</strong><span>Báo cáo công khai · Không yêu cầu đăng nhập</span></footer>
   </main>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Children, isValidElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icon";
 import { Disclosure } from "./disclosure";
 
@@ -33,23 +33,43 @@ export function CompactMonthInput({ name, value: initialValue, onChange, label }
   </label>;
 }
 
+function subscribeView(refresh: () => void) {
+  const unsubscribe = subscribeCompact(refresh);
+  window.addEventListener("storage", refresh);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("storage", refresh);
+  };
+}
+
+export function CollectionPlaceholder() {
+  return <div className="collection-placeholder" role="status" aria-label="Đang tải danh sách" />;
+}
+
 export function useResponsiveView(storageKey: string, allowToggle = true) {
-  const [view, setViewState] = useState<CollectionView>("list");
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      const stored = allowToggle ? window.localStorage.getItem(storageKey) : null;
-      if (window.matchMedia("(max-width: 1024px)").matches) setViewState("card");
-      else if (stored === "list" || stored === "card") setViewState(stored);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [allowToggle, storageKey]);
-
-  function setView(next: CollectionView) {
-    setViewState(next);
-    if (allowToggle) window.localStorage.setItem(storageKey, next);
+  // Keep phone and desktop preferences independent. The old key was desktop-only.
+  const [choices, setChoices] = useState<Record<string, CollectionView>>({});
+  function preferenceKey() {
+    return window.matchMedia(compactQuery).matches ? storageKey + ":compact" : storageKey;
   }
-
+  function readView(): CollectionView {
+    const key = preferenceKey();
+    if (allowToggle) {
+      if (choices[key]) return choices[key];
+      try {
+        const stored = localStorage.getItem(key);
+        if (stored === "list" || stored === "card") return stored;
+      } catch { /* Private browsing can disable storage. */ }
+    }
+    return key === storageKey ? "list" : "card";
+  }
+  const view = useSyncExternalStore<CollectionView | undefined>(subscribeView, readView, () => undefined);
+  function setView(next: CollectionView) {
+    if (!allowToggle) return;
+    const key = preferenceKey();
+    setChoices(previous => ({ ...previous, [key]: next }));
+    try { localStorage.setItem(key, next); } catch { /* Keep the in-memory choice. */ }
+  }
   return [view, setView] as const;
 }
 
@@ -81,12 +101,40 @@ export function useColumnVisibility(storageKey: string, columns: CollectionColum
 }
 
 export function ColumnVisibilityMenu({ columns, hidden, onToggle }: { columns: CollectionColumn[]; hidden: string[]; onToggle: (id: string) => void }) {
-  return <Disclosure label={<><Icon name="list" /> Cột hiển thị</>} className="column-visibility-disclosure">
+  return <Disclosure label={<><Icon name="columns" /><span>Cột hiển thị</span></>} triggerTooltip="Cột hiển thị" className="column-visibility-disclosure">
     <div className="column-visibility-menu">
       <strong>Chọn cột hiển thị</strong>
       {columns.map((column) => <label key={column.id}><input type="checkbox" checked={!hidden.includes(column.id)} disabled={column.required} onChange={() => onToggle(column.id)} />{column.label}{column.required && <small>Bắt buộc</small>}</label>)}
     </div>
   </Disclosure>;
+}
+
+const compactQuery = "(max-width: 1024px)";
+function subscribeCompact(refresh: () => void) {
+  const query = window.matchMedia(compactQuery);
+  query.addEventListener("change", refresh);
+  return () => query.removeEventListener("change", refresh);
+}
+
+function ToolbarFilters({ children, count }: { children: React.ReactNode; count: number }) {
+  const compact = useSyncExternalStore(subscribeCompact, () => window.matchMedia(compactQuery).matches, () => false);
+  const items = Children.toArray(children);
+  const filters = items.filter(item => isValidElement<{ "aria-label"?: string }>(item)
+    && item.type === "select" && item.props["aria-label"] !== "Sắp xếp");
+  if (!compact || filters.length < 2) return children;
+  const active = filters.filter(item => isValidElement<{ value?: string }>(item)
+    && item.props.value && item.props.value !== "ALL").length;
+  return <>
+    <Disclosure className="toolbar-filters" label={`Bộ lọc${active ? " (" + active + ")" : ""}`}>
+      <div className="form-stack">
+        {filters.map(item => isValidElement<{ "aria-label"?: string }>(item) &&
+          <label key={item.key}>{item.props["aria-label"]}{item}</label>)}
+        <button type="button" className="button primary"
+          onClick={event => event.currentTarget.closest("dialog")?.close()}>Xem {count} kết quả</button>
+      </div>
+    </Disclosure>
+    {items.filter(item => !filters.includes(item))}
+  </>;
 }
 
 export function CollectionToolbar({
@@ -108,19 +156,32 @@ export function CollectionToolbar({
   view?: CollectionView;
   onViewChange?: (view: CollectionView) => void;
 }) {
+  const search = useRef<HTMLInputElement>(null);
+  const compact = useSyncExternalStore(subscribeCompact, () => window.matchMedia(compactQuery).matches, () => false);
+  const items = Children.toArray(children);
+  const columns = compact && onViewChange
+    ? items.find(item => isValidElement(item) && item.type === ColumnVisibilityMenu)
+    : undefined;
   return (
     <div className="collection-toolbar-shell">
       <div className="collection-toolbar">
-        <label className="collection-search">
+        <div className="collection-search" role="search">
           <Icon name="search" />
-          <input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={placeholder} />
-        </label>
-        <div className="collection-filters">{children}</div>
-        <span className="collection-count">{countLabel ?? `${count} kết quả`}</span>
+          <input ref={search} aria-label={placeholder} value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={placeholder} />
+          {query && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => {
+            onQueryChange("");
+            search.current?.focus();
+          }}>×</button>}
+        </div>
+        <div className="collection-filters"><ToolbarFilters count={count}>{items.filter(item => item !== columns)}</ToolbarFilters></div>
+        <span className="collection-count" role="status">{countLabel ?? `${count} kết quả`}</span>
         {view && onViewChange && (
-          <div className="view-toggle" aria-label="Kiểu hiển thị">
-            <button type="button" className={view === "list" ? "active" : ""} onClick={() => onViewChange("list")} title="Danh sách"><Icon name="list" /><span>List</span></button>
-            <button type="button" className={view === "card" ? "active" : ""} onClick={() => onViewChange("card")} title="Thẻ"><Icon name="grid" /><span>Card</span></button>
+          <div className="view-actions">
+            {columns}
+            <div className="view-toggle" role="group" aria-label="Kiểu hiển thị">
+              <button type="button" aria-label="Danh sách" aria-pressed={view === "list"} onClick={() => onViewChange("list")} title="Danh sách"><Icon name="list" /></button>
+              <button type="button" aria-label="Thẻ" aria-pressed={view === "card"} onClick={() => onViewChange("card")} title="Thẻ"><Icon name="grid" /></button>
+            </div>
           </div>
         )}
       </div>

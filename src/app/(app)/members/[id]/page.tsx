@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/money-input";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -15,7 +16,7 @@ import {
 import { PageHeader } from "@/components/page-header";
 import { Disclosure } from "@/components/disclosure";
 import { Chatter } from "@/components/chatter";
-import { MutationForm, PendingButton, SubmitButton } from "@/components/mutation-form";
+import { MutationForm, SubmitButton } from "@/components/mutation-form";
 import {
   createAssignmentAction,
   createMemberAccountAction,
@@ -38,6 +39,8 @@ import { preferredFootLabel } from "@/lib/member-profile";
 import { PreferredFootIcon } from "@/components/preferred-foot-icon";
 import { PlayerRoleFields } from "@/components/player-role-fields";
 import { playerPositionsLabel, playerStrengthLabel } from "@/lib/player-profile";
+
+export const metadata = { title: "Hồ sơ thành viên" };
 
 export default async function MemberDetailPage({
   params,
@@ -185,7 +188,7 @@ export default async function MemberDetailPage({
                 <MutationForm action={createAssignmentAction} className="form-stack">
                   <input type="hidden" name="memberId" value={member.id} />
                   <label>Loại thu<select name="chargeTypeId">{availableTypes.map((type) => <option value={type.id} key={type.id}>{type.name} · {formatMoney(type.defaultAmount)}</option>)}</select></label>
-                  <label>Đơn giá riêng<input name="customAmount" type="number" min="0" placeholder="Để trống dùng giá mặc định" /></label>
+                  <label>Đơn giá riêng<MoneyInput name="customAmount" allowZero required={false} placeholder="Để trống dùng giá mặc định" /></label>
                   <div className="form-row"><label>Từ ngày<input name="validFrom" type="date" defaultValue={todayInTimezone()} required /></label><label>Đến ngày<input name="validUntil" type="date" /></label></div>
                   <label className="check-field"><input type="checkbox" name="chargeCurrentMonth" /> Thu luôn tháng hiện tại</label>
                   <label className="check-field"><input type="checkbox" name="autoOnMatch" /> Tự động thu 1 lần khi ghi nhận kết quả (chỉ loại thu theo lần)</label>
@@ -195,7 +198,7 @@ export default async function MemberDetailPage({
               </Disclosure>}
             </div>
             <div className="assignment-list">
-              {assignments.map((item) => <div className={!item.active ? "inactive" : undefined} key={item.id}><span><strong>{item.name}</strong><small>{formatDate(item.validFrom)} → {item.validUntil ? formatDate(item.validUntil) : "Vĩnh viễn"} · {item.active ? "Đang áp dụng" : "Đã dừng"}{item.autoOnMatch ? " · Tự động khi ghi kết quả" : ""}</small></span><b>{formatMoney(item.customAmount ?? item.defaultAmount)}</b>{canManageCharges && <Disclosure label={<Icon name="edit" />} className="assignment-edit-disclosure type-edit-disclosure"><MutationForm action={updateAssignmentAction} className="form-stack"><input type="hidden" name="id" value={item.id} /><label>Đơn giá riêng<input name="customAmount" type="number" min="0" defaultValue={item.customAmount ?? ""} placeholder={`Mặc định ${formatMoney(item.defaultAmount)}`} /></label><div className="form-row"><label>Từ ngày<input name="validFrom" type="date" defaultValue={item.validFrom} required /></label><label>Đến ngày<input name="validUntil" type="date" defaultValue={item.validUntil ?? ""} /></label></div>{item.calculation === "OCCURRENCE" && <label className="check-field"><input name="autoOnMatch" type="checkbox" defaultChecked={item.autoOnMatch} /> Tự động thu 1 lần khi ghi nhận kết quả</label>}<label className="check-field"><input name="isActive" type="checkbox" defaultChecked={item.active} /> Đang áp dụng</label><label>Ghi chú<textarea name="note" rows={2} defaultValue={item.note ?? ""} /></label><p className="panel-note">Thay đổi chỉ áp dụng cho phát sinh tương lai, không sửa các khoản đã tạo.</p><SubmitButton>Lưu cấu hình</SubmitButton></MutationForm></Disclosure>}</div>)}
+              {assignments.map((item) => <div className={!item.active ? "inactive" : undefined} key={item.id}><span><strong>{item.name}</strong><small>{formatDate(item.validFrom)} → {item.validUntil ? formatDate(item.validUntil) : "Vĩnh viễn"} · {item.active ? "Đang áp dụng" : "Đã dừng"}{item.autoOnMatch ? " · Tự động khi ghi kết quả" : ""}</small></span><b>{formatMoney(item.customAmount ?? item.defaultAmount)}</b>{canManageCharges && <Disclosure label={<Icon name="edit" />} triggerTooltip="Sửa khoản thu áp dụng" className="assignment-edit-disclosure type-edit-disclosure"><MutationForm action={updateAssignmentAction} className="form-stack"><input type="hidden" name="id" value={item.id} /><label>Đơn giá riêng<MoneyInput name="customAmount" allowZero required={false} defaultValue={item.customAmount} placeholder={`Mặc định ${formatMoney(item.defaultAmount)}`} /></label><div className="form-row"><label>Từ ngày<input name="validFrom" type="date" defaultValue={item.validFrom} required /></label><label>Đến ngày<input name="validUntil" type="date" defaultValue={item.validUntil ?? ""} /></label></div>{item.calculation === "OCCURRENCE" && <label className="check-field"><input name="autoOnMatch" type="checkbox" defaultChecked={item.autoOnMatch} /> Tự động thu 1 lần khi ghi nhận kết quả</label>}<label className="check-field"><input name="isActive" type="checkbox" defaultChecked={item.active} /> Đang áp dụng</label><label>Ghi chú<textarea name="note" rows={2} defaultValue={item.note ?? ""} /></label><p className="panel-note">Thay đổi chỉ áp dụng cho phát sinh tương lai, không sửa các khoản đã tạo.</p><SubmitButton>Lưu cấu hình</SubmitButton></MutationForm></Disclosure>}</div>)}
               {!assignments.length && <p className="muted">Chưa gán khoản thu nào.</p>}
             </div>
           </article>}
@@ -257,7 +260,7 @@ export default async function MemberDetailPage({
                 <label className="check-field account-active-field"><input name="isActive" type="checkbox" defaultChecked={account.isActive} /><span><strong>Cho phép đăng nhập</strong><small>Tắt tùy chọn này để khóa tài khoản nhưng vẫn giữ dữ liệu.</small></span></label>
                 <SubmitButton>Lưu tài khoản</SubmitButton>
               </MutationForm>}
-              <form action={resetPasswordAction} className="reset-row"><input type="hidden" name="userId" value={account.id} /><span>Mật khẩu mặc định: <b>Trailang123</b></span><PendingButton className="button danger small" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</PendingButton></form>
+              <MutationForm confirmMessage={`Đặt lại mật khẩu của ${member.fullName}? Mật khẩu hiện tại sẽ không còn dùng được.`} action={resetPasswordAction} className="reset-row"><input type="hidden" name="userId" value={account.id} /><SubmitButton variant="danger" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</SubmitButton></MutationForm>
               <div className="account-link-box"><MutationForm action={unlinkUserFromMemberAction} className="form-stack compact"><input type="hidden" name="userId" value={account.id} /><p>Tháo liên kết không xóa tài khoản hoặc dữ liệu thành viên.</p><SubmitButton variant="secondary">Tháo liên kết tài khoản</SubmitButton></MutationForm></div>
             </>}
           </article>}

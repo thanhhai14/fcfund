@@ -1,0 +1,646 @@
+/* Team draw presentation */
+.team-draw-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100dvw;
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  color: white;
+  background:
+    linear-gradient(rgba(3, 31, 19, .36), rgba(2, 22, 14, .64)),
+    url("/images/team-draw-pitch-landscape.svg") center / cover no-repeat;
+  isolation: isolate;
+}
+
+.team-draw-stage::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  opacity: .4;
+  background: radial-gradient(circle at 50% 38%, rgba(239, 113, 152, .2), transparent 28%);
+  pointer-events: none;
+}
+
+.team-draw-header,
+.team-draw-footer {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px clamp(14px, 3vw, 38px);
+  background: rgba(2, 23, 40, .82);
+  backdrop-filter: blur(12px);
+}
+
+.team-draw-header {
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, .15);
+}
+
+.team-draw-header>div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.team-draw-header .eyebrow {
+  color: var(--pink-soft);
+}
+
+.team-draw-header strong {
+  font-size: clamp(15px, 2vw, 22px);
+}
+
+.team-draw-stage-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.team-draw-stage button {
+  min-height: 36px;
+  padding: 0 12px;
+  color: white;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.team-draw-stage button.primary {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+}
+
+.team-draw-arena {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(145px, 34%) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(10px, 2vw, 24px) clamp(12px, 3vw, 38px);
+  gap: clamp(10px, 2vh, 20px);
+}
+
+.team-draw-focus {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+}
+
+.team-draw-loading,
+.team-draw-complete,
+.team-draw-error,
+.team-draw-player {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.team-draw-machine {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: 1px;
+  height: 1px;
+  transition: opacity .35s ease;
+}
+
+.team-draw-loading {
+  position: absolute;
+  z-index: 4;
+  bottom: 0;
+}
+
+.team-draw-loading>strong,
+.team-draw-complete>strong,
+.team-draw-error>strong {
+  margin-top: 9px;
+  font-size: clamp(18px, 3vw, 32px);
+}
+
+.team-draw-loading>small,
+.team-draw-complete>small,
+.team-draw-error>small {
+  margin-top: 5px;
+  color: #b9cfdd;
+  font-size: clamp(10px, 1.4vw, 14px);
+}
+
+.team-draw-ball,
+.team-draw-complete>svg,
+.team-draw-error>svg {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  color: var(--pink-soft);
+  font-size: 40px;
+  animation: team-draw-ball 3s linear infinite;
+}
+
+.team-draw-ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+}
+
+.team-draw-complete>svg,
+.team-draw-error>svg {
+  animation: team-draw-pop .55s cubic-bezier(.18,.9,.28,1.35) both;
+}
+
+.team-draw-error>svg {
+  color: #ffc46b;
+}
+
+.team-draw-pool {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  animation: team-draw-orbit 14s linear infinite;
+  will-change: transform;
+}
+
+.team-draw-pool.ring-2 {
+  animation-duration: 10s;
+  animation-direction: reverse;
+}
+
+.team-draw-pool>span {
+  position: absolute;
+  inset: 0 auto auto 0;
+  opacity: 1;
+  transform: rotate(var(--pool-angle)) translateX(clamp(100px, 11vw, 150px)) rotate(var(--pool-angle-negative));
+  transition: opacity .4s ease, filter .4s ease;
+}
+
+.team-draw-pool.ring-2>span {
+  transform: rotate(var(--pool-angle)) translateX(clamp(62px, 7vw, 92px)) rotate(var(--pool-angle-negative));
+}
+
+.team-draw-pool>span.exited {
+  opacity: 0;
+  filter: blur(3px);
+}
+
+.team-draw-pool .member-identity-avatar {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+  outline: 2px solid rgba(255, 255, 255, .35);
+}
+
+.team-draw-pool.ring-1>span>.member-identity-avatar {
+  animation: team-draw-avatar-upright 14s linear infinite reverse;
+}
+
+.team-draw-pool.ring-2>span>.member-identity-avatar {
+  animation: team-draw-avatar-upright 10s linear infinite;
+}
+
+.team-draw-countdown {
+  position: relative;
+  z-index: 5;
+  color: white;
+  font-size: clamp(76px, 14vw, 160px);
+  line-height: 1;
+  text-shadow: 7px 7px 0 var(--brand-primary);
+  animation: team-draw-count .8s cubic-bezier(.18,.9,.28,1.2) both;
+}
+
+.team-draw-player {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  translate: -50% -50%;
+  width: min(280px, calc(100vw - 40px));
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  color: white;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  opacity: 0;
+  overflow: visible;
+  will-change: transform, opacity;
+}
+
+.team-draw-player>.member-identity-avatar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  translate: -50% -50%;
+  width: 62px;
+  height: 62px;
+  flex-basis: 62px;
+  outline: 3px solid rgba(255, 255, 255, .72);
+}
+
+.team-draw-player-meta {
+  position: absolute;
+  top: 39px;
+  left: 50%;
+  display: grid;
+  width: min(250px, calc(100vw - 40px));
+  padding: 9px 12px;
+  place-items: center;
+  translate: -50% 0;
+  background: linear-gradient(145deg, rgba(7, 73, 43, .84), rgba(3, 42, 27, .76));
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-top: 3px solid var(--destination-color);
+  backdrop-filter: blur(10px);
+}
+
+.team-draw-player-meta>strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-draw-player-meta>small {
+  margin-top: 3px;
+  color: #c8decf;
+  font-size: 10px;
+}
+
+.team-draw-player-meta>b {
+  margin-top: 7px;
+  color: var(--destination-color);
+  font-size: 12px;
+}
+
+.team-draw-destinations {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--draw-team-count), minmax(130px, 1fr));
+  min-width: 0;
+  min-height: 0;
+  gap: clamp(7px, 1.2vw, 14px);
+  align-items: stretch;
+}
+
+.team-draw-destination {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(8, 73, 45, .68), rgba(3, 43, 28, .58));
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-top: 5px solid var(--team-color);
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, .2);
+  backdrop-filter: blur(10px);
+}
+
+.team-draw-destination>header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 11px;
+  color: white;
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
+}
+
+.team-draw-destination>header strong {
+  overflow: hidden;
+  font-size: clamp(11px, 1.4vw, 15px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-draw-destination>header span {
+  color: white;
+  font-size: 10px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.team-draw-destination ol {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  align-content: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-draw-destination li {
+  display: flex;
+  min-width: 0;
+  min-height: 21px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 3px 9px;
+  color: white;
+  border-top: 1px solid rgba(255, 255, 255, .12);
+  font-size: clamp(8px, 1.05vw, 11px);
+  font-weight: 800;
+}
+
+.team-draw-destination li:first-child {
+  border-top: 0;
+}
+
+.team-draw-member-entry,
+.team-draw-member-entry>span,
+.team-draw-member-waiting {
+  min-width: 0;
+}
+
+.team-draw-member-entry {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+
+.team-draw-member-entry>.member-identity-avatar {
+  width: 27px;
+  height: 27px;
+  flex-basis: 27px;
+  font-size: 8px;
+}
+
+.team-draw-member-entry strong,
+.team-draw-member-entry small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-draw-member-entry strong {
+  font-size: inherit;
+}
+
+.team-draw-member-entry small {
+  margin-top: 2px;
+  color: #bbd1c2;
+  font-size: 8px;
+  font-weight: 650;
+}
+
+.team-draw-destination li svg {
+  width: 9px;
+  flex: 0 0 9px;
+  color: var(--team-color);
+}
+
+.team-draw-destination li.waiting {
+  color: rgba(230, 241, 234, .56);
+  background: rgba(1, 24, 15, .18);
+}
+
+.team-draw-destination li.revealed {
+  animation: team-draw-member-in .5s ease-out both;
+}
+
+.team-draw-stage.compact .team-draw-destination li {
+  min-height: 18px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  font-size: clamp(8px, .9vw, 10px);
+}
+
+.team-draw-stage.dense .team-draw-destination li {
+  min-height: 15px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-size: clamp(7px, .75vw, 9px);
+}
+
+.team-draw-footer {
+  padding-top: 11px;
+  padding-bottom: max(11px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(255, 255, 255, .15);
+}
+
+.team-draw-footer>div {
+  height: 5px;
+  min-width: 80px;
+  flex: 1;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .14);
+}
+
+.team-draw-footer>div span {
+  display: block;
+  height: 100%;
+  background: var(--brand-primary);
+  transition: width .3s ease;
+}
+
+.team-draw-footer>strong {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+@keyframes team-draw-ball {
+  from { transform: translate(-50%, -50%) rotate(0); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes team-draw-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes team-draw-avatar-upright {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes team-draw-count {
+  from { opacity: 0; transform: scale(.45); }
+  55% { opacity: 1; transform: scale(1.08); }
+  to { opacity: .9; transform: scale(1); }
+}
+
+@keyframes team-draw-pop {
+  from { opacity: 0; transform: scale(.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes team-draw-member-in {
+  from { color: white; background: var(--team-color); transform: translateY(-3px); }
+  to { color: white; background: rgba(255, 255, 255, .04); transform: translateY(0); }
+}
+
+@media (max-width: 700px) {
+  .team-draw-stage {
+    background:
+      linear-gradient(rgba(3, 31, 19, .34), rgba(2, 22, 14, .64)),
+      url("/images/team-draw-pitch-portrait.svg") center / cover no-repeat;
+  }
+
+  .team-draw-header {
+    padding: 10px 12px;
+  }
+
+  .team-draw-header .eyebrow,
+  .team-draw-stage-actions button:first-child {
+    display: none;
+  }
+
+  .team-draw-stage-actions button {
+    min-height: 32px;
+    padding: 0 9px;
+  }
+
+  .team-draw-arena {
+    grid-template-rows: minmax(126px, 28%) minmax(0, 1fr);
+    padding: 8px;
+    gap: 8px;
+  }
+
+  .team-draw-pool>span {
+    transform: rotate(var(--pool-angle)) translateX(74px) rotate(var(--pool-angle-negative));
+  }
+
+  .team-draw-pool.ring-2>span {
+    transform: rotate(var(--pool-angle)) translateX(47px) rotate(var(--pool-angle-negative));
+  }
+
+  .team-draw-pool .member-identity-avatar {
+    top: -11.5px;
+    left: -11.5px;
+    width: 23px;
+    height: 23px;
+    flex-basis: 23px;
+  }
+
+  .team-draw-ball {
+    width: 42px;
+    height: 42px;
+    font-size: 31px;
+  }
+
+  .team-draw-loading>strong,
+  .team-draw-complete>strong,
+  .team-draw-error>strong {
+    font-size: 17px;
+  }
+
+  .team-draw-player {
+    width: min(190px, calc(100vw - 32px));
+  }
+
+  .team-draw-player>.member-identity-avatar {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+  }
+
+  .team-draw-player-meta {
+    top: 31px;
+    width: min(190px, calc(100vw - 32px));
+    padding: 7px 9px;
+  }
+
+  .team-draw-player-meta>strong {
+    font-size: 14px;
+  }
+
+  .team-draw-destinations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .team-draw-destination {
+    border-top-width: 4px;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, .2);
+  }
+
+  .team-draw-destination>header {
+    padding: 5px 7px;
+  }
+
+  .team-draw-destination>header strong {
+    font-size: 10px;
+  }
+
+  .team-draw-destination>header span {
+    font-size: 8px;
+  }
+
+  .team-draw-destination li,
+  .team-draw-stage.compact .team-draw-destination li,
+  .team-draw-stage.dense .team-draw-destination li {
+    min-width: 0;
+    min-height: 14px;
+    padding: 1px 6px;
+    font-size: clamp(7px, 2.3vw, 9px);
+    line-height: 1.15;
+  }
+
+  .team-draw-member-entry {
+    display: block;
+  }
+
+  .team-draw-member-entry>.member-identity-avatar,
+  .team-draw-member-entry small {
+    display: none;
+  }
+
+  .team-draw-member-entry strong {
+    overflow: hidden;
+    font-size: inherit;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .team-draw-footer {
+    display: grid;
+    grid-template-columns: minmax(60px, 1fr) auto;
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .team-draw-footer>button {
+    grid-row: 2;
+  }
+
+  .team-draw-footer>button:first-of-type {
+    grid-column: 1;
+  }
+
+  .team-draw-footer>button:last-of-type {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .team-draw-ball,
+  .team-draw-pool,
+  .team-draw-pool .member-identity-avatar,
+  .team-draw-countdown,
+  .team-draw-destination li.revealed,
+  .team-draw-complete>svg,
+  .team-draw-error>svg {
+    animation: none;
+  }
+}

@@ -8,6 +8,8 @@ import { todayInTimezone } from "@/lib/format";
 import { PageHeader } from "@/components/page-header";
 import { CreateCup } from "../setup";
 
+export const metadata = { title: "Tạo giải đấu" };
+
 export default async function NewCup() {
   const user = await requirePermission(PERMISSIONS.TOURNAMENTS_MANAGE);
   await requirePermission(PERMISSIONS.TOURNAMENTS_VIEW);

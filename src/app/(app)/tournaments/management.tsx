@@ -1,4 +1,5 @@
 "use client";
+import { SettingsGroup } from "@/components/settings-group";
 
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { useState } from "react";
@@ -15,8 +16,8 @@ export function ChangePlayer({ action, teams, outsiders }: { action: Save; teams
   const [index, setIndex] = useState(teams.find(team => !team.blocked)?.index);
   const [outgoing, setOutgoing] = useState("");
   const selected = teams.find(team => team.index === index && !team.blocked);
-  return <details className="panel">
-    <summary>Bổ sung / thay cầu thủ ngoài danh sách giải</summary>
+  return <SettingsGroup title="Bổ sung / thay cầu thủ ngoài danh sách giải" icon="transactions"
+    description="Điều chỉnh nhân sự sau khi chốt đội">
     <p>Không đổi lịch thi đấu hoặc kết quả bốc thăm gốc. Chỉ chỉnh đội chưa ghi kết quả.</p>
     {!selected || !outsiders.length ? <p>{!selected ? "Không còn đội nào có thể chỉnh." : "Không còn thành viên hoạt động ngoài danh sách giải."}</p> : (
       <MutationForm action={action} className="cup-stack">
@@ -43,15 +44,15 @@ export function ChangePlayer({ action, teams, outsiders }: { action: Save; teams
         <SubmitButton>{outgoing ? "Lưu thay cầu thủ" : "Lưu cầu thủ bổ sung"}</SubmitButton>
       </MutationForm>
     )}
-  </details>;
+  </SettingsGroup>;
 }
 
 export function TournamentManagement({ action, players, selectedIds, hasDraw }: {
   action: Save; players: Entry[]; selectedIds: string[]; hasDraw: boolean;
 }) {
   return <div className="cup-stack cup-management">
-    <details className="panel">
-      <summary>Chọn lại thành viên tham gia</summary>
+    <SettingsGroup title="Chọn lại thành viên tham gia" icon="users"
+      description="Cập nhật danh sách cầu thủ trước khi chốt đội">
       <MutationForm action={action} className="cup-stack">
         <input type="hidden" name="op" value="roster" />
         {hasDraw && <p>Đổi danh sách sẽ bỏ đội hình nháp hiện tại. Bạn cần bốc thăm lại trước khi chốt.</p>}
@@ -60,6 +61,6 @@ export function TournamentManagement({ action, players, selectedIds, hasDraw }: 
           Lưu danh sách tham gia
         </ConfirmSubmitButton> : <SubmitButton>Lưu danh sách tham gia</SubmitButton>}
       </MutationForm>
-    </details>
+    </SettingsGroup>
   </div>;
 }

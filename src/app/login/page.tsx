@@ -74,8 +74,8 @@ export default async function LoginPage({
       <section className="login-visual">
         <div className="visual-content">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="login-club-logo" src="/trai-lang-logo.jpg" alt="Logo Trại Làng FC" />
-          <span className="visual-kicker">TRẠI LÀNG FC · SINCE 2018</span>
+          <img className="login-club-logo" src="/trai-lang-logo.jpg" alt="Logo Trai Làng FC" />
+          <span className="visual-kicker">TRAI LÀNG FC · SINCE 2018</span>
           <h1>Quỹ đội bóng,<br />rõ từng khoản.</h1>
           <p>Theo dõi đóng quỹ, công nợ và mọi khoản thu chi trên một nền tảng dành riêng cho đội của bạn.</p>
         </div>
@@ -85,8 +85,8 @@ export default async function LoginPage({
         <div className="login-card">
           <div className="login-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/trai-lang-logo.jpg" alt="Logo Trại Làng FC" />
-            <div><strong>{APP_NAME}</strong><small>Quỹ Trại Làng FC</small></div>
+            <img src="/trai-lang-logo.jpg" alt="Logo Trai Làng FC" />
+            <div><strong>{APP_NAME}</strong><small>Quỹ Trai Làng FC</small></div>
           </div>
           <div className="login-heading">
             <span>Chào mừng trở lại</span>

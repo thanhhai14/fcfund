@@ -1,9 +1,9 @@
 .cup {
-  --cup-ink: #0c304e;
-  --cup-muted: #51647a;
-  --cup-pink: #b32455;
+  --cup-ink: var(--ink);
+  --cup-muted: var(--muted);
+  --cup-pink: var(--brand-primary-strong);
   color: var(--cup-ink);
-  font-size: 14px;
+  font-size: var(--font-body);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -19,23 +19,26 @@
 .cup h3 {
   font-size: 16px;
 }
-.cup small {
+.cup small:where(:not(.settings-group-copy > small)) {
   font-size: 13px;
   color: var(--cup-muted);
   line-height: 1.5;
 }
 .cup .button,
-.cup summary {
+.cup summary:where(:not(.settings-group-summary)) {
   min-height: 44px;
   cursor: pointer;
 }
-.cup summary {
+.cup summary:where(:not(.settings-group-summary)) {
   font-weight: 750;
   padding-block: 12px;
 }
 .cup :focus-visible {
   outline: 3px solid #1677aa;
   outline-offset: 2px;
+}
+.cup .settings-group-summary:focus-visible {
+  outline-offset: -3px;
 }
 .cup-stack,
 .cup-grid,

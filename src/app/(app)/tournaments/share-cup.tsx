@@ -1,4 +1,5 @@
 "use client";
+import { showToast } from "@/components/ui-feedback";
 
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { MutationForm } from "@/components/mutation-form";
@@ -11,7 +12,7 @@ export function ShareCup({ action, url }: { action: Save; url: string }) {
       if (!copy && navigator.share) await navigator.share({ url });
       else {
         await navigator.clipboard.writeText(url);
-        window.alert("Đã sao chép liên kết.");
+        showToast("Đã sao chép liên kết.");
       }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) window.prompt("Sao chép liên kết", url);

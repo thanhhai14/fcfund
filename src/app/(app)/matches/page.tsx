@@ -192,11 +192,12 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
+        className="matches-page-header"
         eyebrow="Phát sinh theo trận"
         title="Trận đấu"
         description="Quản lý ngày, người tham gia và khoản thu lẻ"
         action={canManageMatches ? (
-          <div className="form-actions">
+          <div className="match-header-actions">
             {isAdmin && (
               <Link className="button secondary" href={showHidden ? "/matches" : "/matches?hidden=1"}>
                 <Icon name={showHidden ? "eye" : "ban"} /> {showHidden ? "Trận đang hiển thị" : "Trận đã ẩn"}
@@ -376,7 +377,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
                           message="Ẩn hoàn toàn trận này khỏi giao diện? Các khoản thu hiện có sẽ được giữ nguyên."
                           className="button secondary small"
                         >
-                          <Icon name="ban" /> Ẩn khỏi UI
+                          <Icon name="ban" /> Ẩn trận
                         </ConfirmSubmitButton>
                       </MutationForm>
                     )}

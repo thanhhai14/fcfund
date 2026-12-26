@@ -41,6 +41,8 @@ function formScore(value: number) {
   return `${Math.round(value / 100)} điểm`;
 }
 
+export const metadata = { title: "Chia đội" };
+
 export default async function MatchTeamsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const canViewTeams = await can(PERMISSIONS.MATCH_TEAMS_VIEW);

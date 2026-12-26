@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction } from "@/components/ui-feedback";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -165,7 +166,7 @@ export function OwnPushDevices({ refreshKey = 0, isAdmin = false }: { refreshKey
 
   async function deleteDevice(device: PushDevice) {
     if (device.id === currentId) return;
-    if (!window.confirm(`Xóa thiết bị "${deviceName(device)}" khỏi danh sách Push?`)) return;
+    if (!await confirmAction(`Xóa thiết bị "${deviceName(device)}" khỏi danh sách Push?`)) return;
     setBusyId(device.id);
     setMessage("");
     try {
@@ -385,8 +386,8 @@ export function PushDeviceManager() {
     void mutateDevice(device, "PATCH", { id: device.id, deviceLabel: value }, "Đã cập nhật tên thiết bị.");
   }
 
-  function removeDevice(device: PushDevice) {
-    if (!window.confirm(`Xóa subscription "${deviceName(device)}"? Thiết bị sẽ phải đăng ký Push lại để nhận thông báo.`)) return;
+  async function removeDevice(device: PushDevice) {
+    if (!await confirmAction(`Xóa subscription "${deviceName(device)}"? Thiết bị sẽ phải đăng ký Push lại để nhận thông báo.`)) return;
     void mutateDevice(device, "DELETE", { id: device.id }, "Đã xóa subscription.");
   }
 

@@ -278,7 +278,7 @@ export default async function ReportsPage({
       <section className="report-hero">
         <div className="report-hero-balance">
           <small>Số dư quỹ hiện tại</small>
-          <strong>{showClubBalance ? formatMoney(currentFundBalance) : "Ẩn theo policy"}</strong>
+          <strong>{showClubBalance ? formatMoney(currentFundBalance) : "Giới hạn quyền xem"}</strong>
           <span>{showClubBalance ? `Cập nhật đến ${formatDate(todayInTimezone())}` : "Bạn không có quyền xem số dư quỹ"}</span>
         </div>
         <div><small>Còn phải đóng cuối kỳ</small><strong>{formatMoney(debt)}</strong><span>{balancePeriod === "all" ? "Toàn bộ thời gian" : `${balanceFromLabel} – ${balanceToLabel}`} · {balances.filter((row) => row.balance < 0).length} người còn thiếu</span></div>

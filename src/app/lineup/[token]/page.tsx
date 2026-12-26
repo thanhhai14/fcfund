@@ -133,6 +133,6 @@ export default async function PublicLineupPage({ params }: { params: Promise<{ t
       })}
     </section>
 
-    <footer className="public-lineup-footer"><strong>{match.clubName}</strong><span>Đội hình chính thức được chia sẻ từ Trai Làng FC</span></footer>
+    <footer className="public-lineup-footer"><strong>{match.clubName}</strong><span>Đội hình chính thức của {match.clubName}</span></footer>
   </main>;
 }

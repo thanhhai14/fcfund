@@ -1,0 +1,42 @@
+.confirm-team-form>div {
+  margin-right: auto;
+}
+
+.confirm-team-form strong,
+.confirm-team-form small {
+  display: block;
+}
+
+.confirm-team-form small {
+  margin-top: 3px;
+  color: var(--white);
+  font-size: var(--font-secondary);
+}
+
+.new-version-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 14px;
+  color: var(--forest-800);
+  background: white;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--pink);
+}
+
+.new-version-callout strong,
+.new-version-callout span {
+  display: block;
+}
+
+.new-version-callout > .button {
+  flex: 0 0 auto;
+}
+
+.new-version-callout span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+}

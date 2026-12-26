@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CollectionToolbar, ColumnVisibilityMenu, normalizeSearch, useColumnVisibility, useResponsiveView, type CollectionColumn } from "./collection-controls";
+import { CollectionPlaceholder, CollectionToolbar, ColumnVisibilityMenu, normalizeSearch, useColumnVisibility, useResponsiveView, type CollectionColumn } from "./collection-controls";
 import { formatMoney } from "@/lib/format";
 import { MemberIdentity } from "./member-identity";
 import { InfoTooltip } from "./info-tooltip";
@@ -117,7 +117,7 @@ export function MembersCollection({ rows, showForm }: { rows: MemberCollectionRo
         {view === "list" && <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} />}
       </CollectionToolbar>
 
-      {view === "list" ? (
+      {!view ? <CollectionPlaceholder /> : view === "list" ? (
         <div className="member-list-view">
           <div className="member-list-head" style={{ gridTemplateColumns, minWidth: gridMinWidth }}>{columns.isVisible("rank") && <span className="member-rank-column">Hạng</span>}{columns.isVisible("member") && <span>Thành viên</span>}{columns.isVisible("shirt") && <span className="member-centered-column">Số áo</span>}{columns.isVisible("nickname") && <span>Biệt danh</span>}{columns.isVisible("position") && <span>Vị trí</span>}{columns.isVisible("foot") && <span>Chân thuận</span>}{columns.isVisible("bio") && <span className="member-centered-column">Giới thiệu</span>}{showForm && columns.isVisible("matches") && <span className="member-centered-column">Số trận</span>}{showForm && columns.isVisible("record") && <span className="member-centered-column">Thắng / Thua</span>}{showForm && columns.isVisible("winRate") && <span className="member-centered-column">Tỷ lệ thắng</span>}{showForm && columns.isVisible("placements") && <span className="member-centered-column">{maxPlacement ? `Thứ hạng 1→${maxPlacement}` : "Thứ hạng"}</span>}{columns.isVisible("phone") && <span>Điện thoại</span>}{columns.isVisible("status") && <span>Trạng thái</span>}{columns.isVisible("account") && <span>Tài khoản</span>}{showForm && columns.isVisible("form") && <span className="member-form-column">Phong độ</span>}{columns.isVisible("balance") && <span>Công nợ</span>}</div>
           {visible.map((member, index) => <Link href={`/members/${member.id}`} className="member-list-row" style={{ gridTemplateColumns, minWidth: gridMinWidth }} key={member.id}>

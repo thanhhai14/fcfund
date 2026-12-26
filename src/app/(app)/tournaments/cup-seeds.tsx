@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction } from "@/components/ui-feedback";
 
 import { startTransition, useActionState, useContext, useState, useTransition } from "react";
 import { DrawControls } from "@/components/team-draw-experience";
@@ -45,8 +46,8 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
     setChanges((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
   }
 
-  function refresh() {
-    if (dirty && !window.confirm("Bỏ thay đổi chưa lưu và tải lại Tier, GK đã lưu của giải?")) return;
+  async function refresh() {
+    if (dirty && !await confirmAction("Bỏ thay đổi chưa lưu và tải lại Tier, GK đã lưu của giải?")) return;
     setChanges({});
     setNotice("");
     setFilter("");

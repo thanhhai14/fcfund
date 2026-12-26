@@ -1,0 +1,332 @@
+.report-toolbar-pad {
+  padding: 12px 14px 0;
+}
+
+.report-toolbar-pad .collection-toolbar {
+  margin-bottom: 12px;
+  box-shadow: none;
+}
+
+.monthly-card-grid,
+.balance-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  padding: 14px;
+  background: #f8fafb;
+  border-top: 1px solid var(--line);
+}
+
+.monthly-member-card,
+.balance-member-card {
+  background: white;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--brand-primary);
+  box-shadow: 3px 3px 0 rgba(4, 47, 82, .06);
+}
+
+.monthly-member-card>header,
+.balance-member-card>header {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.monthly-member-card>header {
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+
+.report-rank-column,
+.report-rank-cell {
+  width: 44px;
+  min-width: 44px !important;
+  max-width: 44px;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  text-align: center !important;
+}
+
+.report-member-column {
+  min-width: 180px !important;
+  text-align: left !important;
+}
+
+.report-sticky-table .report-rank-column,
+.report-sticky-table .report-rank-cell,
+.report-sticky-table .report-member-column {
+  position: sticky;
+  background: white;
+}
+
+.report-sticky-table .report-rank-column,
+.report-sticky-table .report-rank-cell {
+  left: 0;
+  z-index: 2;
+}
+
+.report-sticky-table .report-member-column {
+  left: 0;
+  z-index: 1;
+  border-left: 0;
+  box-shadow: 1px 0 0 var(--line);
+}
+
+.report-sticky-table.has-rank-column .report-member-column {
+  left: 44px;
+}
+
+.report-sticky-table thead .report-rank-column {
+  z-index: 4;
+  background: #f8fafb;
+}
+
+.report-sticky-table thead .report-member-column {
+  z-index: 3;
+  background: #f8fafb;
+}
+
+.monthly-table tfoot .report-rank-cell,
+.monthly-table tfoot .report-member-column {
+  z-index: 2;
+  background: var(--forest-50);
+}
+
+.report-rank-cell {
+  color: var(--brand-primary);
+  font-weight: 900;
+}
+
+.report-rank-badge {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: white;
+  background: var(--forest-800);
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.report-rank-badge+.member-identity {
+  min-width: 0;
+}
+
+.monthly-member-card h3,
+.balance-member-card h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.monthly-member-card header small,
+.balance-member-card header small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.monthly-member-card header>strong,
+.balance-member-card header>strong {
+  font-size: 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.monthly-member-card>div {
+  display: grid;
+}
+
+.monthly-member-card>div>div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-top: 1px solid var(--line);
+}
+
+.monthly-member-card>div>div:first-child {
+  border-top: 0;
+}
+
+.monthly-member-card>div>div>span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+}
+
+.monthly-member-card>div>p {
+  margin: 0;
+  padding: 17px 13px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.monthly-payment-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+  background: #f8fafb;
+}
+
+.monthly-total-summary {
+  grid-template-columns: 1fr;
+}
+
+.monthly-payment-summary>span {
+  min-width: 0;
+  padding: 11px 13px;
+  border-left: 1px solid var(--line);
+}
+
+.monthly-payment-summary>span:first-child {
+  border-left: 0;
+}
+
+.monthly-payment-summary small,
+.monthly-payment-summary strong {
+  display: block;
+}
+
+.monthly-payment-summary small {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.monthly-payment-summary strong {
+  font-size: 12px;
+}
+
+.balance-member-card>div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.balance-member-card>div>span {
+  padding: 12px 13px;
+  border-left: 1px solid var(--line);
+}
+
+.balance-member-card>div>span:first-child {
+  border-left: 0;
+}
+
+.balance-member-card>div small,
+.balance-member-card>div b {
+  display: block;
+}
+
+.balance-member-card>div small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.balance-member-card>div b {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.balance-card-months {
+  display: grid;
+}
+
+.balance-card-months>div {
+  border-top: 1px solid var(--line);
+}
+
+.balance-card-months h3 {
+  margin: 0;
+  padding: 7px 11px;
+  color: var(--forest-900);
+  background: #e7ebee;
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: capitalize;
+}
+
+.balance-card-months p {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+
+.balance-card-months p>span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 11px;
+}
+
+.balance-card-months p>.balance-period-cell {
+  min-height: 34px;
+  padding: 7px 11px;
+  justify-content: flex-end;
+  border-left: 1px solid var(--line);
+  text-align: right;
+}
+
+.balance-card-months .balance-card-empty {
+  display: block;
+  padding: 14px 11px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.balance-card-summary {
+  display: grid;
+  border-top: 1px solid var(--line);
+  background: #eef0f2;
+}
+
+.balance-card-summary>span {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.balance-card-summary>span:first-child {
+  border-top: 0;
+}
+
+.balance-card-summary small,
+.balance-card-summary b {
+  display: block;
+  padding: 7px 11px;
+}
+
+.balance-card-summary small {
+  color: var(--forest-900);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.balance-card-summary b {
+  min-height: 31px;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.balance-period-card>header {
+  min-height: 58px;
+  padding: 10px 11px;
+}
+
+.balance-period-card>header>strong {
+  font-size: 13px;
+}

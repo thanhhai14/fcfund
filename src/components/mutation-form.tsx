@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
+import { confirmAction, showNotice, showToast } from "./ui-feedback";
 import { ClientImageError, optimizeAvatarFile } from "@/lib/client-image";
 
 type Result = { ok: boolean; message: string };
@@ -13,6 +14,7 @@ export function MutationForm({
   closeDisclosureOnSuccess = false,
   messageMode = "inline",
   optimizeAvatar = false,
+  confirmMessage,
 }: {
   action: (formData: FormData) => Promise<Result>;
   children: React.ReactNode;
@@ -20,8 +22,10 @@ export function MutationForm({
   closeDisclosureOnSuccess?: boolean;
   messageMode?: "inline" | "alert";
   optimizeAvatar?: boolean;
+  confirmMessage?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const confirmed = useRef(false);
   const [state, formAction, pending] = useActionState(
     async (_state: Result | null, formData: FormData) => {
       if (optimizeAvatar) {
@@ -47,17 +51,27 @@ export function MutationForm({
   );
 
   useEffect(() => {
-    if (!closeDisclosureOnSuccess || !state?.ok) return;
-    formRef.current?.closest("details")?.removeAttribute("open");
-  }, [closeDisclosureOnSuccess, state]);
-
-  useEffect(() => {
-    if (messageMode !== "alert" || !state) return;
-    window.alert(state.message);
-  }, [messageMode, state]);
+    if (!state) return;
+    if (state.ok && closeDisclosureOnSuccess) {
+      formRef.current?.closest("details")?.removeAttribute("open");
+      showToast(state.message);
+    } else if (messageMode === "alert") {
+      void showNotice(state.message);
+    }
+  }, [closeDisclosureOnSuccess, messageMode, state]);
 
   return (
-    <form ref={formRef} action={formAction} className={className}>
+    <form ref={formRef} action={formAction} className={className}
+      onSubmit={async event => {
+        if (!confirmMessage || confirmed.current) return;
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        if (pending || !await confirmAction(confirmMessage) || !form.isConnected) return;
+        confirmed.current = true;
+        try { form.requestSubmit(submitter); }
+        finally { confirmed.current = false; }
+      }}>
       {children}
       {messageMode === "inline" && (
         <div aria-live="polite">

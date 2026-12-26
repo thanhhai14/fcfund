@@ -1,4 +1,5 @@
 "use client";
+import { MoneyInput } from "@/components/money-input";
 
 import { useState } from "react";
 import { Icon } from "./icon";
@@ -40,7 +41,7 @@ export function ChargeTypeFields({
         </label>
         <label>
           Đơn giá
-          <input name="amount" type="number" min="0" defaultValue={amount} required />
+          <MoneyInput name="amount" allowZero defaultValue={amount} />
         </label>
       </div>
       <div className="icon-config-grid">

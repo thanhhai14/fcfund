@@ -46,35 +46,10 @@ import { PushNotificationSettings } from "@/components/push-notification-setting
 import { PushDeviceManager } from "@/components/push-device-manager";
 import { DebtReminderTest } from "@/components/debt-reminder-test";
 import { getVietQrBanks } from "@/lib/vietqr";
-import type { ReactNode } from "react";
+import { SettingsGroup } from "@/components/settings-group";
 import { AcbEmailSettings } from "@/components/acb-email-settings";
 
 export const metadata = { title: "Cài đặt" };
-
-function SettingsGroup({
-  title,
-  description,
-  icon,
-  children,
-  open = false,
-}: {
-  title: string;
-  description: string;
-  icon: string;
-  children: ReactNode;
-  open?: boolean;
-}) {
-  return (
-    <details className="settings-group" open={open}>
-      <summary className="settings-group-summary">
-        <span className="settings-group-icon"><Icon name={icon} /></span>
-        <span className="settings-group-copy"><strong>{title}</strong><small>{description}</small></span>
-        <span className="settings-group-chevron" aria-hidden="true" />
-      </summary>
-      <div className="settings-group-content">{children}</div>
-    </details>
-  );
-}
 
 export default async function SettingsPage() {
   const currentUser = await requireUser();
@@ -119,7 +94,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Hệ thống" title="Cài đặt" description="Đội bóng, loại thu, tài khoản và policy" />
+      <PageHeader eyebrow="Hệ thống" title="Cài đặt" description="Đội bóng, loại thu, tài khoản và phân quyền" />
       <section className="settings-layout settings-page-layout">
         {currentUser.role === "ADMIN" && <SettingsGroup title="Tích hợp ACB" description="ACB ONE trên iOS, Gmail và lịch sử ghi nhận tiền nộp" icon="transactions"><AcbEmailSettings clubId={currentUser.clubId} /></SettingsGroup>}
         {manageSettings && <SettingsGroup
@@ -179,7 +154,7 @@ export default async function SettingsPage() {
               <span className="stat-icon green" style={{ color: type.color ?? undefined }}><Icon name={type.iconName} /></span>
               <span><strong>{type.name}</strong><small>{type.calculation === "MONTHLY" ? "Tự sinh hằng tháng" : "Admin cập nhật số lần"} · {type.reportAsIcon ? "Báo cáo bằng icon" : "Báo cáo bằng tiền"}{type.isLossPenalty ? " · Phạt thua" : ""}{type.reportNextMonth ? " · Tổng kết tháng sau" : ""}</small></span>
               <b>{formatMoney(type.defaultAmount)}</b>
-              <Disclosure label={<Icon name="edit" />} className="type-edit-disclosure">
+              <Disclosure label={<Icon name="edit" />} triggerTooltip="Sửa loại thu" className="type-edit-disclosure">
                 <MutationForm action={updateChargeTypeAction} className="form-stack">
                   <input type="hidden" name="id" value={type.id} />
                   <label>Tên loại thu<input name="name" defaultValue={type.name} required /></label>
@@ -218,21 +193,21 @@ export default async function SettingsPage() {
         <div className="stack">
           {(currentUser.role === "ADMIN" || manageUsers) && <SettingsGroup
             title="Tài khoản & truy cập"
-            description="Tài khoản, policy, liên kết Zalo và thiết bị Push của thành viên"
+            description="Tài khoản, phân quyền, liên kết Zalo và thiết bị Push của thành viên"
             icon="users"
           >
           <div className="stack">
           {currentUser.role === "ADMIN" && <article className="panel zalo-settings-entry">
-            <div className="panel-heading"><div><span className="eyebrow">Chủ Tịch Fifa</span><h2>Liên kết Zalo</h2></div><span className="status-pill pending">{pendingZaloRequests.length} chờ duyệt</span></div>
-            <p className="panel-note">Duyệt Zalo ID chưa xác định được thành viên, link user hiện có hoặc tạo thành viên mới.</p>
+            <div className="panel-heading"><div><span className="eyebrow">Quản trị</span><h2>Liên kết Zalo</h2></div><span className="status-pill pending">{pendingZaloRequests.length} chờ duyệt</span></div>
+            <p className="panel-note">Duyệt Zalo ID chưa xác định được thành viên, liên kết tài khoản hiện có hoặc tạo thành viên mới.</p>
             <Link className="button secondary" href="/settings/zalo-requests">Mở yêu cầu Zalo</Link>
           </article>}
 
           {manageUsers && <details className="settings-subgroup">
-            <summary><span><strong>Tài khoản & policy</strong><small>{accounts.length} tài khoản · phân quyền và liên kết thành viên</small></span><span className="settings-group-chevron" aria-hidden="true" /></summary>
+            <summary><span><strong>Phân quyền tài khoản</strong><small>{accounts.length} tài khoản · phân quyền và liên kết thành viên</small></span><span className="settings-group-chevron" aria-hidden="true" /></summary>
 
           <article className="panel">
-            <div className="panel-heading"><div><span className="eyebrow">Phân quyền</span><h2>Tài khoản & policy</h2></div>
+            <div className="panel-heading"><h2>Danh sách tài khoản</h2>
               <Disclosure label="+ Tạo tài khoản" className="inline-disclosure user-create-disclosure">
                 <MutationForm action={createUserAccountAction} className="form-stack" closeDisclosureOnSuccess>
                   <label>Tên hiển thị<input name="displayName" required placeholder="Nguyễn Văn A" /></label>
@@ -264,11 +239,11 @@ export default async function SettingsPage() {
                       const checked = accountOverrides?.get(permission.key) ?? rolePolicyMap.get(`${account.role}|${permission.key}`) ?? false;
                       return <label className="policy-row" key={permission.key}><input type="checkbox" name="permissions" value={permission.key} defaultChecked={checked} /><span><strong>{permission.name}</strong><small>{permission.description}</small></span></label>;
                     })}
-                    <PendingButton className="button primary small" pendingLabel="Đang lưu…">Lưu policy riêng</PendingButton>
+                    <PendingButton className="button primary small" pendingLabel="Đang lưu…">Lưu phân quyền riêng</PendingButton>
                   </form>
                   <div className="account-actions">
-                    <form action={saveUserPoliciesAction}><input type="hidden" name="userId" value={account.id} /><input type="hidden" name="mode" value="default" /><PendingButton className="button secondary small" pendingLabel="Đang áp dụng…">Dùng policy vai trò</PendingButton></form>
-                    <form action={resetPasswordAction}><input type="hidden" name="userId" value={account.id} /><PendingButton className="button danger small" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</PendingButton></form>
+                    <form action={saveUserPoliciesAction}><input type="hidden" name="userId" value={account.id} /><input type="hidden" name="mode" value="default" /><PendingButton className="button secondary small" pendingLabel="Đang áp dụng…">Dùng quyền theo vai trò</PendingButton></form>
+                    <MutationForm confirmMessage={`Đặt lại mật khẩu của ${account.displayName}? Mật khẩu hiện tại sẽ không còn dùng được.`} action={resetPasswordAction}><input type="hidden" name="userId" value={account.id} /><SubmitButton variant="danger" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</SubmitButton></MutationForm>
                   </div>
                 </Disclosure>;
               })}

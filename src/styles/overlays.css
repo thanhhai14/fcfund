@@ -1,0 +1,114 @@
+/* Details keeps the trigger in flow; native dialogs and popovers escape clipping. */
+html:has(:is(.ui-modal,.ui-question)[open]) { overflow: hidden; }
+.ui-modal, .ui-question, .ui-popover, .ui-toast {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--dialog-radius);
+  box-shadow: 0 12px 42px #042f5233;
+  font: 400 var(--font-body)/1.45 system-ui, sans-serif;
+  text-align: left;
+  white-space: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.ui-question::backdrop, .ui-modal::backdrop { background: rgb(4 25 42 / 55%); }
+.ui-modal, .ui-question {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  width: min(560px, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+.ui-modal-body {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 36px);
+}
+.ui-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px 8px 16px;
+  font-size: var(--font-section);
+  background: var(--brand-surface);
+  border-top: 3px solid var(--brand-primary);
+  border-bottom: 1px solid var(--line);
+}
+.ui-modal-bar > strong { min-width: 0; }
+.ui-modal-scroll {
+  overflow: auto;
+  padding: var(--panel-padding);
+  overscroll-behavior: contain;
+  scroll-padding: 16px;
+}
+.ui-modal-scroll :is(input, select, textarea) { scroll-margin-bottom: 48px; }
+.ui-modal-scroll .form-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--panel-padding));
+  background: var(--surface);
+  padding: 10px 0;
+  z-index: 2;
+}
+.match-popover > .ui-modal, .wide-disclosure > .ui-modal { width: min(860px, 100% - 24px); }
+.row-disclosure > .ui-modal { width: min(420px, 100% - 24px); }
+.ui-dismiss, .collection-search > button {
+  flex: none;
+  background: transparent;
+  border: 0;
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  font-size: 22px;
+  cursor: pointer;
+  border-radius: var(--control-radius);
+}
+.ui-dismiss:hover, .collection-search > button:hover { color: var(--danger); background: var(--surface); }
+.ui-popover {
+  position: fixed;
+  z-index: 100;
+  inset: auto;
+  margin: 0;
+  width: min(390px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border-radius: var(--radius);
+  border-top: 3px solid var(--brand-primary);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ui-popover > .ui-dismiss { position: absolute; right: 6px; top: 5px; }
+.column-visibility-disclosure > .ui-popover { width: min(310px, 100vw - 24px); }
+.ui-question { width: min(420px, 100% - 24px); padding: 20px; }
+.ui-question h2 { margin: 0; font-size: var(--font-section); }
+.ui-question p { white-space: pre-line; margin: 12px 0 20px; }
+.ui-question > div { display: flex; gap: 12px; }
+.ui-question button { flex: 1; }
+.ui-toast {
+  position: fixed;
+  inset: auto 0 max(90px, calc(80px + env(safe-area-inset-bottom)));
+  margin: auto;
+  width: fit-content;
+  max-width: min(460px, 100% - 32px);
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--surface);
+  z-index: 1000;
+  pointer-events: none;
+}
+@media (max-width: 1024px) {
+  .ui-modal.ui-sheet {
+    margin: auto auto 0;
+    border-radius: 16px 16px 0 0;
+    width: min(100%, 600px);
+  }
+  .ui-sheet .ui-modal-scroll { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .ui-sheet .column-visibility-menu > strong { display: none; }
+  .ui-sheet .column-visibility-menu label { min-height: 40px; }
+  .ui-dismiss { width: 44px; height: 44px; }
+  .ui-modal-scroll .form-actions > .button { flex: 1; }
+}

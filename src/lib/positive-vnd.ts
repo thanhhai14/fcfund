@@ -8,6 +8,11 @@ export function formatWholeVnd(amount: number) {
   return formatter.format(amount);
 }
 
+export function parseMoneyVnd(value: unknown, allowZero = false, max = Number.MAX_SAFE_INTEGER) {
+  if (allowZero && value === "0") return 0;
+  return parsePositiveVnd(value, max);
+}
+
 export function parsePositiveVnd(value: unknown, max: number): number | null {
   if (typeof value !== "string" || !amountPattern.test(value)) return null;
   const amount = Number(value.replaceAll(".", ""));

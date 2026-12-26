@@ -1,4 +1,5 @@
-import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import Link from "next/link";
+import { and, asc, gte, desc, eq, isNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   chargeTypes,
@@ -8,6 +9,7 @@ import {
   memberCharges,
   members,
   matches,
+  matchParticipants,
   matchTeams,
   matchTeamVersions,
 } from "@/db/schema";
@@ -17,7 +19,7 @@ import { can } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatLongDate, formatMoney, monthStart, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
-import { getMatchResultChargeTypeId } from "@/lib/match-lifecycle";
+import { getMatchResultChargeTypeId, getMatchLifecycle, hasRecordedMatchResult, isMatchRsvpClosed } from "@/lib/match-lifecycle";
 import { MemberIdentity } from "@/components/member-identity";
 
 export const metadata = { title: "Tổng quan" };
@@ -42,10 +44,14 @@ export default async function DashboardPage() {
   const user = await requireUser();
   const showClubBalance = await can(PERMISSIONS.CLUB_BALANCE_VIEW);
   const showOtherBalances = await can(PERMISSIONS.OTHER_MEMBER_BALANCES_VIEW);
+  const [showTransactions, showMatches, showTypes, viewTeams, manageTeams] = await Promise.all([
+    can(PERMISSIONS.EXPENSES_VIEW), can(PERMISSIONS.MATCHES_VIEW),
+    can(PERMISSIONS.CHARGES_VIEW_ALL), can(PERMISSIONS.MATCH_TEAMS_VIEW), can(PERMISSIONS.MATCH_TEAMS_MANAGE),
+  ]);
   const today = todayInTimezone();
   const currentMonth = monthStart();
 
-  const [fundSummary] = await db
+  const [fundSummary] = showClubBalance || showTransactions ? await db
     .select({
       income: sql<string>`COALESCE(SUM(CASE WHEN ${fundTransactions.direction} = 'IN' THEN ${fundTransactions.amount} ELSE 0 END), 0)`,
       expense: sql<string>`COALESCE(SUM(CASE WHEN ${fundTransactions.direction} = 'OUT' THEN ${fundTransactions.amount} ELSE 0 END), 0)`,
@@ -53,7 +59,7 @@ export default async function DashboardPage() {
       monthExpense: sql<string>`COALESCE(SUM(CASE WHEN ${fundTransactions.direction} = 'OUT' AND ${fundTransactions.transactionDate} >= ${currentMonth} THEN ${fundTransactions.amount} ELSE 0 END), 0)`,
     })
     .from(fundTransactions)
-    .where(and(eq(fundTransactions.clubId, user.clubId), isNull(fundTransactions.deletedAt)));
+    .where(and(eq(fundTransactions.clubId, user.clubId), isNull(fundTransactions.deletedAt))) : [];
 
   const chargeSums = await db
     .select({
@@ -61,7 +67,8 @@ export default async function DashboardPage() {
       amount: sql<string>`COALESCE(SUM(${memberCharges.totalAmount}), 0)`,
     })
     .from(memberCharges)
-    .where(and(eq(memberCharges.clubId, user.clubId), isNull(memberCharges.deletedAt)))
+    .where(and(eq(memberCharges.clubId, user.clubId), isNull(memberCharges.deletedAt),
+      showOtherBalances ? undefined : user.memberId ? eq(memberCharges.memberId, user.memberId) : sql`false`))
     .groupBy(memberCharges.memberId);
 
   const paymentSums = await db
@@ -74,6 +81,7 @@ export default async function DashboardPage() {
       and(
         eq(fundTransactions.clubId, user.clubId),
         eq(fundTransactions.kind, "MEMBER_PAYMENT"),
+        showOtherBalances ? undefined : user.memberId ? eq(fundTransactions.memberId, user.memberId) : sql`false`,
         isNull(fundTransactions.deletedAt),
       ),
     )
@@ -83,7 +91,8 @@ export default async function DashboardPage() {
     .select({ id: members.id, name: members.fullName, code: members.code, avatarUpdatedAt: avatars.updatedAt })
     .from(members)
     .leftJoin(avatars, eq(members.id, avatars.memberId))
-    .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE")));
+    .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"),
+      showOtherBalances ? undefined : user.memberId ? eq(members.id, user.memberId) : sql`false`));
 
   const chargeMap = new Map(chargeSums.map((row) => [row.memberId, Number(row.amount)]));
   const paymentMap = new Map(paymentSums.map((row) => [row.memberId, Number(row.amount)]));
@@ -96,7 +105,7 @@ export default async function DashboardPage() {
   const totalDebt = balances.reduce((sum, row) => sum + Math.max(-row.balance, 0), 0);
   const ownBalance = balances.find((row) => row.id === user.memberId);
 
-  const recent = await db
+  const recent = showTransactions ? await db
     .select({
       id: fundTransactions.id,
       direction: fundTransactions.direction,
@@ -115,9 +124,9 @@ export default async function DashboardPage() {
     .leftJoin(fundCategories, eq(fundTransactions.categoryId, fundCategories.id))
     .where(and(eq(fundTransactions.clubId, user.clubId), isNull(fundTransactions.deletedAt)))
     .orderBy(desc(fundTransactions.transactionDate), desc(fundTransactions.createdAt))
-    .limit(6);
+    .limit(6) : [];
 
-  const monthlyTypes = await db
+  const monthlyTypes = showTypes ? await db
     .select({
       name: chargeTypes.name,
       amount: chargeTypes.defaultAmount,
@@ -126,9 +135,23 @@ export default async function DashboardPage() {
     })
     .from(chargeTypes)
     .where(and(eq(chargeTypes.clubId, user.clubId), eq(chargeTypes.isActive, true)))
-    .limit(4);
+    .limit(4) : [];
 
-  const [latestMatch] = await db.select({
+  const upcoming = showMatches ? await db.select({
+    id: matches.id, playedOn: matches.playedOn, note: matches.note, metrics: matchTeamVersions.metrics,
+  }).from(matches)
+    .leftJoin(matchTeamVersions, and(eq(matchTeamVersions.matchId, matches.id), eq(matchTeamVersions.status, "CONFIRMED")))
+    .where(and(eq(matches.clubId, user.clubId), isNull(matches.deletedAt), isNull(matches.hiddenAt), gte(matches.playedOn, today)))
+    .orderBy(asc(matches.playedOn), asc(matches.createdAt)) : [];
+  const next = upcoming.find(match => !hasRecordedMatchResult(match.metrics));
+  const lifecycle = next ? await getMatchLifecycle(next.id, user.clubId) : null;
+  const voteOpen = lifecycle && !isMatchRsvpClosed(lifecycle);
+  const participants = next ? await db.select({ memberId: matchParticipants.memberId })
+    .from(matchParticipants).where(eq(matchParticipants.matchId, next.id)) : [];
+  const going = user.memberId && participants.some(row => row.memberId === user.memberId);
+  const canReport = showOtherBalances || Boolean(user.memberId);
+
+  const [latestMatch] = showMatches && (viewTeams || manageTeams) ? await db.select({
     id: matches.id,
     playedOn: matches.playedOn,
     note: matches.note,
@@ -145,9 +168,10 @@ export default async function DashboardPage() {
       isNull(matches.deletedAt),
       isNull(matches.hiddenAt),
       lte(matches.playedOn, today),
+      next ? sql`${matches.id} <> ${next.id}` : undefined,
     ))
     .orderBy(desc(matches.playedOn), desc(matches.createdAt))
-    .limit(1);
+    .limit(1) : [];
 
   const latestTeams = latestMatch
     ? await db.select({
@@ -184,7 +208,7 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={formatLongDate()}
         title={`Chào ${user.displayName.trim() || "bạn"}!`}
-        description="Đây là tình hình quỹ và công nợ mới nhất của đội."
+        description={showClubBalance ? "Tình hình quỹ và hoạt động của đội." : "Thông tin cá nhân và hoạt động của đội."}
       />
 
       <section className="hero-balance">
@@ -194,39 +218,46 @@ export default async function DashboardPage() {
           <small>Cập nhật đến {formatDate(todayInTimezone())}</small>
         </div>
         <div className="hero-mark"><Icon name="futbol" /></div>
-        <div className="hero-breakdown">
-          {showClubBalance ? (
-            <>
-              <div><span>Thu tháng này</span><strong>+{formatMoney(Number(fundSummary?.monthIncome ?? 0))}</strong></div>
-              <div><span>Chi tháng này</span><strong>-{formatMoney(Number(fundSummary?.monthExpense ?? 0))}</strong></div>
-            </>
-          ) : user.memberId ? (
-            <>
-              <div><span>Đã nộp</span><strong>{formatMoney(ownBalance?.paid ?? 0)}</strong></div>
-              <div><span>Phải đóng</span><strong>{formatMoney(ownBalance?.charged ?? 0)}</strong></div>
-            </>
-          ) : (
-            <div className="unlinked-personal-data"><span>Dữ liệu cá nhân</span><strong>Chưa liên kết thành viên</strong></div>
-          )}
-        </div>
+        {showClubBalance && canReport ? (
+          <Link className="button secondary dashboard-report" href="/reports">Xem báo cáo →</Link>
+        ) : !showClubBalance && user.memberId ? (
+          <div className="hero-breakdown">
+            <div><span>Đã nộp</span><strong>{formatMoney(ownBalance?.paid ?? 0)}</strong></div>
+            <div><span>Phải đóng</span><strong>{formatMoney(ownBalance?.charged ?? 0)}</strong></div>
+          </div>
+        ) : !showClubBalance ? <div className="hero-breakdown">Chưa liên kết thành viên</div> : null}
       </section>
 
-      <section className="stat-grid">
-        <article className="stat-card">
-          <span className="stat-icon green"><Icon name="money-bill-wave" /></span>
-          <div><small>Thực thu tháng này</small><strong>{formatMoney(Number(fundSummary?.monthIncome ?? 0))}</strong><span>Tiền đã vào quỹ</span></div>
-        </article>
-        <article className="stat-card">
-          <span className="stat-icon orange"><Icon name="transactions" /></span>
-          <div><small>Thực chi tháng này</small><strong>{formatMoney(Number(fundSummary?.monthExpense ?? 0))}</strong><span>Các khoản đã chi</span></div>
-        </article>
-        <article className="stat-card">
+      {(showTransactions || showOtherBalances) && <section className="stat-grid" aria-label="Tình hình quỹ">
+        {showTransactions && <>
+          <article className="stat-card">
+            <span className="stat-icon green"><Icon name="money-bill-wave" /></span>
+            <div><small>Thu tháng này</small><strong className="money-in">+{formatMoney(Number(fundSummary?.monthIncome ?? 0))}</strong></div>
+          </article>
+          <article className="stat-card">
+            <span className="stat-icon orange"><Icon name="transactions" /></span>
+            <div><small>Chi tháng này</small><strong className="money-out">−{formatMoney(Number(fundSummary?.monthExpense ?? 0))}</strong></div>
+          </article>
+        </>}
+        {showOtherBalances && <article className="stat-card">
           <span className="stat-icon red"><Icon name="triangle-exclamation" /></span>
-          <div><small>Công nợ toàn đội</small><strong>{showOtherBalances ? formatMoney(totalDebt) : "Ẩn theo policy"}</strong><span>{balances.filter((row) => row.balance < 0).length} người còn nợ</span></div>
-        </article>
-      </section>
+          <div><small>Công nợ toàn đội</small><strong>{formatMoney(totalDebt)}</strong><span>{balances.filter(row => row.balance < 0).length} người còn nợ</span></div>
+        </article>}
+      </section>}
 
       <section className="dashboard-columns">
+        {showMatches && <div className="dashboard-games">
+          <article className="panel dashboard-next">
+            <span className="eyebrow">{next?.playedOn === today ? "Trận hôm nay" : "Trận sắp tới"}</span>
+            {next ? <>
+              <h2>{formatDate(next.playedOn)}</h2>
+              {next.note && <p>{next.note}</p>}
+              <p>{participants.length} người tham gia{going && " · Có bạn"}</p>
+              {voteOpen && user.memberId ?
+                <Link className="button primary" href={`/matches?rsvp=${next.id}`}>{going ? "Cập nhật bình chọn" : "Bình chọn tham gia"}</Link> :
+                <Link className="button secondary" href={`/matches/${next.id}`}>Xem trận đấu</Link>}
+            </> : <><p>Chưa có lịch thi đấu mới.</p><Link className="text-link" href="/matches">Xem các trận đấu →</Link></>}
+          </article>
         {latestMatch && (
           <article className="panel">
             <div className="panel-heading">
@@ -234,7 +265,7 @@ export default async function DashboardPage() {
                 <span className="eyebrow">Trận đấu gần nhất</span>
                 <h2>{latestMatch.note || `Trận ngày ${formatDate(latestMatch.playedOn)}`}</h2>
               </div>
-              <a href={`/matches/${latestMatch.id}`} className="text-link">Xem chi tiết →</a>
+              <Link href={`/matches/${latestMatch.id}`} className="text-link">Xem chi tiết →</Link>
             </div>
 
             <div className="activity-list">
@@ -289,10 +320,11 @@ export default async function DashboardPage() {
             </div>
           </article>
         )}
-        <article className="panel">
+        </div>}
+        {showTransactions && <article className="panel">
           <div className="panel-heading">
             <div><span className="eyebrow">Dòng tiền</span><h2>Giao dịch gần đây</h2></div>
-            <a href="/transactions" className="text-link">Xem tất cả →</a>
+            <Link href="/transactions" className="text-link">Xem tất cả →</Link>
           </div>
           <div className="activity-list">
             {recent.map((item) => (
@@ -308,12 +340,12 @@ export default async function DashboardPage() {
             ))}
             {!recent.length && <p className="muted">Chưa có giao dịch nào.</p>}
           </div>
-        </article>
+        </article>}
 
-        <article className="panel">
+        {(showOtherBalances || (showClubBalance && user.memberId)) && <article className="panel">
           <div className="panel-heading">
-            <div><span className="eyebrow">Công nợ</span><h2>Cần chú ý</h2></div>
-            <a href="/reports" className="text-link">Báo cáo →</a>
+            <div><span className="eyebrow">Công nợ</span><h2>{showOtherBalances ? "Thành viên còn nợ" : "Số dư của bạn"}</h2></div>
+            {(showOtherBalances || user.memberId) && <Link href="/reports" className="text-link">Báo cáo →</Link>}
           </div>
           {showOtherBalances ? (
             <div className="debt-list">
@@ -325,28 +357,26 @@ export default async function DashboardPage() {
               ))}
               {!balances.some((row) => row.balance < 0) && <p className="muted">Không có thành viên đang nợ.</p>}
             </div>
-          ) : user.memberId ? (
+          ) : (
             <div className="own-balance">
               <span className={`balance-pill ${(ownBalance?.balance ?? 0) < 0 ? "debt" : "credit"}`}>
                 {(ownBalance?.balance ?? 0) < 0 ? "Còn nợ" : "Số dư"}
               </span>
               <strong>{formatMoney(Math.abs(ownBalance?.balance ?? 0))}</strong>
-              <p>Policy của bạn chỉ cho phép xem công nợ cá nhân.</p>
+              <p>Bạn chỉ được xem công nợ cá nhân.</p>
             </div>
-          ) : (
-            <div className="own-balance"><span className="balance-pill">Chưa liên kết</span><strong>Không có dữ liệu cá nhân</strong><p>Tài khoản vẫn sử dụng được các chức năng khác theo policy hiện tại.</p></div>
           )}
-        </article>
+        </article>}
       </section>
 
-      <section className="type-strip">
+      {monthlyTypes.length > 0 && <section className="type-strip">
         {monthlyTypes.map((type) => (
           <article key={type.name}>
             <span style={{ backgroundColor: type.color ? `${type.color}18` : undefined, color: type.color ?? undefined }}><Icon name={type.iconName} /></span>
             <div><small>{type.name}</small><strong>{formatMoney(type.amount)}</strong></div>
           </article>
         ))}
-      </section>
+      </section>}
     </>
   );
 }

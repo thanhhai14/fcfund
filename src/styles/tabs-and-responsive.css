@@ -1,0 +1,266 @@
+.report-tabs-shell {
+  min-width: 0;
+}
+
+.report-tabs {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  background: white;
+  border: 1px solid var(--line);
+
+}
+
+.report-tabs button {
+  min-width: 190px;
+  flex: 1;
+  padding: 13px 16px;
+  color: var(--muted);
+  background: white;
+  border: 0;
+  border-left: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.report-tabs button:first-child {
+  border-left: 0;
+}
+
+.report-tabs button:hover {
+  color: var(--brand-primary-strong);
+  background: var(--brand-surface);
+}
+
+.report-tabs button.active {
+  color: white;
+  background: var(--brand-primary);
+  box-shadow: inset 0 -3px var(--brand-decoration);
+}
+
+.report-tabs-shell [role="tabpanel"][hidden] {
+  display: none;
+}
+
+.report-structure-panel {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1024px) {
+  .collection-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .collection-search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .collection-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .collection-filters>select,
+  .collection-filters>input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .collection-count {
+    margin-left: 0;
+  }
+
+  .financial-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .monthly-card-grid,
+  .balance-card-grid {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+
+  .report-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .report-tabs button {
+    min-width: 0;
+    padding: 11px 6px;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 1024px) {
+  .collection-toolbar .collection-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .collection-filters .toolbar-filters > summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--control-height);
+    color: var(--brand-primary-strong);
+    background: var(--brand-surface);
+    border: 1px solid currentColor;
+    border-radius: var(--control-radius);
+    font-weight: 700;
+  }
+  .collection-filters > :only-child,
+  .collection-filters > .compact-date-range-disclosure,
+  .collection-filters > .balance-period-controls { grid-column: 1 / -1; }
+  .collection-filters > .compact-date-range-disclosure { order: 1; }
+  .collection-filters > .advanced-filters-disclosure { order: 2; grid-column: 1 / -1; }
+}
+
+@media (max-width: 560px) {
+
+  .new-version-callout {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .new-version-callout > .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .member-finance-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .member-finance-grid>span {
+    border-top: 1px solid var(--line);
+    border-left: 4px solid var(--brand-decoration);
+  }
+
+  .member-finance-grid>span:first-child {
+    border-top: 0;
+    border-left-color: var(--brand-primary);
+  }
+}
+
+@media (max-width: 820px) {
+  .member-profile-passport {
+    grid-template-columns: 1fr;
+  }
+
+  .member-profile-portrait {
+    min-height: 252px;
+    padding: 20px;
+  }
+
+  .member-profile-avatar-frame {
+    width: 166px;
+    height: 204px;
+  }
+
+  .member-cv-panel {
+    padding: 22px 20px 0;
+  }
+
+  .member-profile-meta {
+    margin: 0 -20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .member-profile-passport {
+    margin-right: 3px;
+    box-shadow: 3px 3px 0 rgba(4, 47, 82, .1);
+  }
+
+  .member-profile-portrait {
+    min-height: 232px;
+    padding: 17px;
+  }
+
+  .member-profile-avatar-frame {
+    width: 154px;
+    height: 192px;
+    box-shadow: none;
+  }
+
+  .member-profile-heading {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .member-profile-heading h2 {
+    font-size: 24px;
+  }
+
+  .member-profile-phone {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .member-cv-disclosure,
+  .member-cv-disclosure>summary {
+    width: 100%;
+  }
+
+  .member-cv-disclosure>summary {
+    min-height: 42px;
+  }
+
+  .member-profile-bio {
+    margin: 20px 0;
+  }
+
+  .member-profile-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .member-profile-meta>span {
+    border-top: 1px solid var(--line);
+  }
+
+  .member-profile-meta>span:nth-child(-n+2) {
+    border-top: 0;
+  }
+
+  .member-profile-meta>span:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .member-match-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .member-match-stats>span {
+    min-height: 68px;
+    padding: 11px 13px;
+  }
+
+  .member-match-stats>span:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .member-match-stats>span:nth-child(n+3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .member-match-stats>span:last-child {
+    grid-column: 1 / -1;
+    border-right: 0;
+  }
+
+  .member-match-stats>span>i {
+    width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+  }
+
+  .member-match-stats strong {
+    font-size: 17px;
+  }
+}

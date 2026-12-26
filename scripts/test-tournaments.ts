@@ -6,7 +6,7 @@ import { encodeTournamentImage } from "../src/lib/tournament-image";
 import { compareCupSeeds } from "../src/lib/seed-tier";
 import { newTournamentCode, normalizeTournamentCode } from "../src/lib/tournament-code";
 import { tournamentStats } from "../src/lib/tournament-stats";
-import { formatWholeVnd, MAX_TOURNAMENT_FINE, parsePositiveVnd } from "../src/lib/positive-vnd";
+import { formatWholeVnd, MAX_TOURNAMENT_FINE, parseMoneyVnd, parsePositiveVnd } from "../src/lib/positive-vnd";
 import { sanitizeTournamentRegulations } from "../src/lib/sanitize-tournament-regulations";
 import { MAX_REGULATIONS_LENGTH, googleDocumentId, drivePreviewUrl } from "../src/lib/tournament-regulations";
 import {
@@ -86,6 +86,14 @@ assert.equal(
   "<p>Điều 2</p><a>Lịch</a>",
 );
 assert.equal(formatWholeVnd(50000), "50.000");
+assert.equal(parseMoneyVnd("50.000"), 50000);
+assert.equal(parseMoneyVnd("1250000"), 1250000);
+assert.equal(parseMoneyVnd("0", true), 0);
+assert.equal(parseMoneyVnd("0"), null);
+assert.equal(parseMoneyVnd("1.001", true, 1000), null);
+for (const invalid of ["", "1.5", "-100", "20,000", "1.23.000", "2e3", "9007199254740992"]) {
+  assert.equal(parseMoneyVnd(invalid, true), null);
+}
 assert.equal(parseFine("50000"), 50000);
 assert.equal(parseFine("50.000"), 50000);
 assert.equal(parseFine("1.000.000.000"), MAX_TOURNAMENT_FINE);

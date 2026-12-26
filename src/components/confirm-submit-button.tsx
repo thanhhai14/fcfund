@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
+import { confirmAction } from "./ui-feedback";
 
 export function ConfirmSubmitButton({
   children,
@@ -25,8 +26,12 @@ export function ConfirmSubmitButton({
       className={`${className} submit-button`}
       disabled={pending}
       aria-busy={pending}
-      onClick={(event) => {
-        if (!window.confirm(message)) event.preventDefault();
+      onClick={async event => {
+        event.preventDefault();
+        const button = event.currentTarget;
+        if (!button.form?.reportValidity()) return;
+        if (await confirmAction(message) && button.isConnected && !button.disabled)
+          button.form?.requestSubmit(button);
       }}
     >
       {pending && <span className="button-spinner" aria-hidden="true" />}

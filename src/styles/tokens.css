@@ -1,0 +1,75 @@
+/* FCFund UI 2.0 — documents/22-ui-design-system.md */
+:root {
+  /* Palette and scales */
+  --rose-50: #fff0f5;
+  --rose-600: #c93365;
+  --rose-700: #ad315d;
+  --rose-800: #962548;
+  --navy-900: #042f52;
+  --slate-50: #f7f8fa;
+  --slate-200: #dce3eb;
+  --slate-500: #778799;
+  --slate-700: #51647a;
+  --slate-950: #102e49;
+  --green-700: #18734b;
+  --red-700: #c52d48;
+  --amber-700: #925c0a;
+  --blue-700: #176a9c;
+  --white: #fff;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --font-label: .6875rem;
+  --font-secondary: .75rem;
+  --font-table: .8125rem;
+  --font-body: .875rem;
+  --font-card: 1rem;
+  --font-section: 1.125rem;
+  --font-page: 1.625rem;
+  --font-stat: 1.5rem;
+  --font-balance: 2.125rem;
+
+  /* Meaning */
+  --brand-primary: var(--rose-600);
+  --brand-primary-strong: var(--rose-700);
+  --brand-hover: var(--rose-800);
+  --brand-surface: var(--rose-50);
+  --brand-decoration: var(--navy-900);
+  --success: var(--green-700);
+  --danger: var(--red-700);
+  --warning: var(--amber-700);
+  --info: var(--blue-700);
+  --ink: var(--slate-950);
+  --muted: var(--slate-700);
+  --line: var(--slate-200);
+  --bg: var(--slate-50);
+  --surface: var(--white);
+  --focus: var(--brand-primary-strong);
+
+  /* Shared controls */
+  --control-height: 40px;
+  --control-radius: 4px;
+  --control-font: var(--font-body);
+  --control-border: var(--slate-500);
+  --button-shadow: 2px 2px 0 var(--brand-decoration);
+  --panel-padding: var(--space-4);
+  --radius: 6px;
+  --dialog-radius: 10px;
+}
+@media (max-width: 1024px) {
+  :root {
+    --control-height: 44px;
+    --panel-padding: var(--space-3);
+    --font-card: .9375rem;
+    --font-section: 1.0625rem;
+    --font-page: 1.375rem;
+    --font-stat: 1.25rem;
+    --font-balance: 1.75rem;
+  }
+}
+@media (max-width: 1024px), (pointer: coarse) {
+  :root { --control-font: 1rem; }
+}

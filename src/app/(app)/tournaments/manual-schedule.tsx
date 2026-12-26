@@ -1,4 +1,5 @@
 "use client";
+import { SettingsGroup } from "@/components/settings-group";
 
 import { useState } from "react";
 import { MutationForm, SubmitButton } from "@/components/mutation-form";
@@ -11,8 +12,8 @@ export function ManualSchedule({ t, action }: { t: Tournament; action: Save }) {
   const chosen = new Set(slots.filter(Boolean));
   const ready = chosen.size === t.teams.length;
   return (
-    <details className="panel">
-      <summary>Tự chọn cặp đấu</summary>
+    <SettingsGroup title="Tự chọn cặp đấu" icon="calendar-check"
+      description="Sắp xếp các đội thi đấu thủ công">
       <MutationForm action={action} className="cup-stack">
         <input type="hidden" name="op" value="manual-schedule" />
         {slots.map((team, i) => <input key={i} type="hidden" name="slot" value={team} />)}
@@ -51,6 +52,6 @@ export function ManualSchedule({ t, action }: { t: Tournament; action: Save }) {
         <small aria-live="polite">Đã chọn {chosen.size}/{t.teams.length} đội. Sau khi lưu, lịch đấu được cố định.</small>
         <SubmitButton disabled={!ready}>Lưu lịch tự chọn</SubmitButton>
       </MutationForm>
-    </details>
+    </SettingsGroup>
   );
 }

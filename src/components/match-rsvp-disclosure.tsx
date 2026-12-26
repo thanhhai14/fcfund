@@ -143,7 +143,7 @@ export function MatchRsvpDisclosure({
                 <MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarUpdatedAt} compact />
                 <span className={"match-rsvp-state " + (member.status?.toLowerCase() ?? "pending")}>
                   {member.status === "GOING"
-                    ? <><Icon name="check" /> Tham gia{member.goalkeeperAvailable ? " · 🧤" : ""}</>
+                    ? <><Icon name="check" /> Tham gia{member.goalkeeperAvailable ? " · GK" : ""}</>
                     : member.status === "NOT_GOING"
                       ? <><Icon name="ban" /> Không đi</>
                       : <>Chưa trả lời</>}

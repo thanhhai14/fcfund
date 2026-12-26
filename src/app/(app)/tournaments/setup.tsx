@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { MemberAvatar } from "@/components/member-identity";
 import { SeedTierSelect } from "@/components/seed-tier-select";
-import { PositiveVndInput } from "@/components/positive-vnd-input";
+import { MoneyInput } from "@/components/money-input";
 import { SubmitButton } from "@/components/mutation-form";
 import { BannerForm, BannerInput } from "@/components/tournament-banner";
 import { MAX_TOURNAMENT_FINE } from "@/lib/positive-vnd";
@@ -169,7 +169,7 @@ export function CreateCup({ players, today }: { players: Entry[]; today: string 
           {["yellow", "red"].map((k) => (
             <label key={k}>
               Thẻ {k === "yellow" ? "vàng" : "đỏ"} (₫)
-              <PositiveVndInput name={k} max={MAX_TOURNAMENT_FINE} />
+              <MoneyInput name={k} max={MAX_TOURNAMENT_FINE} />
             </label>
           ))}
         </div>

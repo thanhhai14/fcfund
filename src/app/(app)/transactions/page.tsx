@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/money-input";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -84,7 +85,7 @@ export default async function TransactionsPage() {
               </select></label>
               <SearchableMemberSelect name="memberId" options={memberRows.map((member) => ({ id: member.id, name: member.fullName, code: member.code, phone: member.phone, avatarVersion: member.avatarUpdatedAt }))} emptyLabel="Không gắn thành viên" />
               <label>Danh mục<select name="categoryId"><option value="">Không chọn</option>{categories.map((category) => <option value={category.id} key={category.id}>{category.direction === "IN" ? "Thu" : "Chi"} · {category.name}</option>)}</select></label>
-              <label>Số tiền<input name="amount" type="number" min="1" required /></label>
+              <label>Số tiền<MoneyInput name="amount" /></label>
               <label>Ngày giao dịch<input name="transactionDate" type="date" defaultValue={todayInTimezone()} required /></label>
               <label>Gắn với trận<select name="matchId"><option value="">Không gắn trận</option>{matchRows.map((match) => <option value={match.id} key={match.id}>{formatDate(match.playedOn)}</option>)}</select></label>
               <label className="full">Ghi chú<textarea name="note" rows={2} placeholder="Nội dung thu/chi" /></label>

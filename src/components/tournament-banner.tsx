@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
+import { SettingsGroup } from "@/components/settings-group";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Tournament } from "@/lib/tournament";
@@ -53,8 +54,8 @@ export function BannerInput({ required = false }: { required?: boolean }) {
 }
 
 export function BannerEditor({ action, exists }: { action: Save; exists: boolean }) {
-  return <details>
-    <summary>{exists ? "Thay hoặc xóa banner giải đấu" : "Tải banner giải đấu"}</summary>
+  return <SettingsGroup title="Banner giải đấu" icon="camera"
+    description={exists ? "Thay hoặc xóa ảnh đại diện giải đấu" : "Tải ảnh đại diện giải đấu"}>
     <div className="cup-stack">
       <BannerForm action={action} className="cup-stack">
         <input type="hidden" name="op" value="banner" />
@@ -66,7 +67,7 @@ export function BannerEditor({ action, exists }: { action: Save; exists: boolean
         <ConfirmSubmitButton message="Xóa banner khỏi giải và trang công khai?">Xóa banner</ConfirmSubmitButton>
       </MutationForm>}
     </div>
-  </details>;
+  </SettingsGroup>;
 }
 
 export function TournamentHero({ src, banner, title, children, decoration }: {

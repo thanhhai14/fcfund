@@ -1,3 +1,4 @@
+import { MoneyInput } from "@/components/money-input";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -77,7 +78,7 @@ export default async function ChargesPage() {
               <SearchableMemberSelect name="memberId" options={memberRows.map((member) => ({ id: member.id, name: member.fullName, code: member.code, phone: member.phone, avatarVersion: member.avatarUpdatedAt }))} required />
               <label>Loại thu<select name="chargeTypeId" required>{typeRows.map((type) => <option value={type.id} key={type.id}>{type.name} · {formatMoney(type.defaultAmount)}</option>)}</select></label>
               <label>Số lần<input name="quantity" type="number" min="1" defaultValue={1} required /></label>
-              <label>Đơn giá riêng<input name="unitAmount" type="number" min="0" placeholder="Để trống dùng mặc định" /></label>
+              <label>Đơn giá riêng<MoneyInput name="unitAmount" allowZero required={false} placeholder="Để trống dùng mặc định" /></label>
               <label>Ngày phát sinh<input name="chargeDate" type="date" defaultValue={todayInTimezone()} required /></label>
               <label>Ghi chú<input name="note" placeholder="Nội dung phát sinh" /></label>
               <div className="form-actions full"><SubmitButton>Tạo khoản phải thu</SubmitButton></div>

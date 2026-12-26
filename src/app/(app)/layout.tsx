@@ -19,18 +19,24 @@ export default async function DashboardLayout({
   const user = await requireUser();
   const [club] = await db.select().from(clubs).where(eq(clubs.id, user.clubId)).limit(1);
   const [unread] = await db.select({ count: sql<number>`count(*)` }).from(notificationEvents).where(and(eq(notificationEvents.clubId, user.clubId), eq(notificationEvents.userId, user.id), isNull(notificationEvents.readAt), ne(notificationEvents.type, "TEST_NOTIFICATION")));
-  const [canDashboard, canMatches, canChargesOwn, canChargesAll, canViewOtherBalances] = await Promise.all([
+  const [canDashboard, canMatches, canChargesOwn, canChargesAll, canViewOtherBalances, canMembers, canTransactions, canTournaments] = await Promise.all([
     can(PERMISSIONS.DASHBOARD_VIEW),
     can(PERMISSIONS.MATCHES_VIEW),
     can(PERMISSIONS.CHARGES_VIEW_OWN),
     can(PERMISSIONS.CHARGES_VIEW_ALL),
     can(PERMISSIONS.OTHER_MEMBER_BALANCES_VIEW),
+    can(PERMISSIONS.MEMBERS_VIEW),
+    can(PERMISSIONS.EXPENSES_VIEW),
+    can(PERMISSIONS.TOURNAMENTS_VIEW),
   ]);
-  const mobileNavRoutes = [
-    await can(PERMISSIONS.TOURNAMENTS_VIEW) ? "/tournaments" : null,
+  const allowedRoutes = [
+    "/notifications", "/settings",
+    canMembers ? "/members" : null,
+    canTransactions ? "/transactions" : null,
+    canTournaments ? "/tournaments" : null,
     canDashboard ? "/dashboard" : null,
     canMatches ? "/matches" : null,
-    canChargesOwn || canChargesAll ? "/charges" : null,
+    canChargesAll || (canChargesOwn && user.memberId) ? "/charges" : null,
     canViewOtherBalances || user.memberId ? "/reports" : null,
   ].filter((route): route is string => Boolean(route));
 
@@ -48,7 +54,8 @@ export default async function DashboardLayout({
         roleLabel={ROLE_LABELS[user.role]}
         unreadNotifications={Number(unread?.count ?? 0)}
         pushPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null}
-        mobileNavRoutes={mobileNavRoutes}
+        allowedRoutes={allowedRoutes}
+        role={user.role}
         logoutAction={logoutAction}
       >
         {children}
