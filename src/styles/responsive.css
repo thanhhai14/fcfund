@@ -699,33 +699,53 @@
   }
 }
 
-@media (max-width: 560px) {
+.balance-report-heading .period-short { display: none; }
+
+@media (max-width: 640px) {
+  .balance-report-heading {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+  .balance-report-heading .period-long { display: none; }
+  .balance-report-heading .period-short { display: inline; font-variant-numeric: tabular-nums; }
   .balance-report-heading .monthly-report-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) repeat(2, var(--control-height));
+    grid-template-areas:
+      "scope scope scope camera share"
+      "start arrow end   apply  apply";
     gap: 6px;
   }
-  .balance-report-heading .balance-period-controls {
-    display: contents;
-  }
+  .balance-report-heading .balance-period-controls { display: contents; }
   .balance-report-heading .balance-period-controls select {
-    grid-area: 1 / 1 / 2 / 4;
+    grid-area: scope;
     width: 100%;
   }
-  .balance-report-heading .report-export-trigger {
-    grid-area: 1 / 4;
+  .balance-report-heading .monthly-report-actions:not(:has(.list-camera)) select[name="balancePeriod"] {
+    grid-column-end: 5;
   }
-  .balance-report-heading .balance-share {
-    grid-area: 1 / 5;
-  }
+  .balance-report-heading .list-camera { grid-area: camera; }
+  .balance-report-heading .balance-share { grid-area: share; }
   .balance-report-heading .balance-period-controls .compact-month-picker {
+    grid-area: start;
     min-width: 0;
     width: 100%;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    border-radius: var(--control-radius);
   }
+  .balance-report-heading .month-range-arrow { grid-area: arrow; }
+  .balance-report-heading .month-range-arrow + .compact-month-picker { grid-area: end; }
   .balance-report-heading .balance-period-controls .report-view-button {
-    grid-area: 2 / 4 / 3 / 6;
+    grid-area: apply;
+    width: 100%;
+    padding-inline: 4px !important;
   }
   .balance-report-heading .balance-period-controls:not(:has(.compact-month-picker)) .report-view-button {
     grid-column: 1 / -1;
   }
+}
+@media (max-width: 360px) {
+  .balance-report-heading .monthly-report-actions { gap: 4px; }
+  .balance-report-heading .balance-period-controls .compact-month-picker { font-size: 12px; }
 }

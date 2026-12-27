@@ -1,3 +1,4 @@
+import { ReportImageExporter } from "@/components/report-image-exporter";
 import { and, desc, eq, getTableColumns, inArray, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -273,17 +274,17 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
           {displayedVersion.status === "DRAFT" && canManageTeams ? (
             <DraftEditor matchId={match.id} versionId={displayedVersion.id} isAdmin={isAdmin}
               key={JSON.stringify(teamMemberRows.map(row => [row.id, row.teamId, row.isLocked]))}>
-              <div className="team-columns">
+              <><ReportImageExporter source="teams" title="Đội hình trận đấu" subtitle={displayedVersion.status === "DRAFT" ? "Bản nháp · Theo đội hình đã lưu" : "Đã chốt"} /><div className="team-columns">
                 {teamRows.map((team) => {
                   const rows = teamMemberRows.filter((row) => row.teamId === team.id);
                   return <TeamCard key={team.id} team={team} rows={rows} allRows={teamMemberRows} allTeams={teamRows} editable allowLock={isAdmin} showSeed={canViewSeeds} showForm={canViewFormReport} />;
                 })}
-              </div>
+              </div></>
             </DraftEditor>
           ) : (
-            <div className="team-columns">
+            <><ReportImageExporter source="teams" title="Đội hình trận đấu" subtitle={displayedVersion.status === "DRAFT" ? "Bản nháp · Theo đội hình đã lưu" : "Đã chốt"} /><div className="team-columns">
               {teamRows.map((team) => <TeamCard key={team.id} team={team} rows={teamMemberRows.filter((row) => row.teamId === team.id)} allRows={teamMemberRows} allTeams={teamRows} showSeed={canViewSeeds} showForm={canViewFormReport} seedCorrections={seedCorrections} />)}
-            </div>
+            </div></>
           )}
 
         </section>

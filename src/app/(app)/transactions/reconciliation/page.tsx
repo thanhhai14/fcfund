@@ -43,8 +43,8 @@ export default async function ReconciliationPage() {
           return <tr key={row.id}>
           <td>{row.date ? formatDate(row.date) : "—"}{time && <small>{time}</small>}</td>
           <td><strong>{row.amount != null ? formatMoney(row.amount) : "—"}</strong></td>
-          <td><span className="reconciliation-memo">{memo.join(" · ") || "Không có nội dung"}</span><small>{row.reason}</small></td>
-          <td><AcbReconciliationActions id={row.id} memberOptions={memberOptions} amount={row.amount} date={row.date} /></td>
+          <td data-label="Nội dung chuyển khoản"><span className="reconciliation-memo">{memo.join(" · ") || "Không có nội dung"}</span><small>{row.reason}</small></td>
+          <td data-label="Đối chiếu"><AcbReconciliationActions id={row.id} memberOptions={memberOptions} amount={row.amount} date={row.date} /></td>
           </tr>;
         })}</tbody>
       </table> : <p>Không có khoản tiền nào đang chờ đối chiếu.</p>}

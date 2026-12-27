@@ -85,6 +85,14 @@
   min-width: 0;
 }
 
+@media (min-width: 1025px) {
+  .balance-report-heading { flex-wrap: wrap; }
+  .balance-report-heading > :first-child { flex: 1 1 280px; }
+  .balance-report-heading .monthly-report-actions { flex: 0 0 auto; }
+  .balance-report-heading .balance-period-controls select { min-width: 158px; }
+  .balance-report-heading .report-view-button { flex: none; }
+}
+
 .report-export-trigger {
   display: flex;
   align-items: center;

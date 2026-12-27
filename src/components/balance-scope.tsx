@@ -8,15 +8,19 @@ import { Icon } from "./icon";
 
 // Reuse existing per-month choices. Shared links override local filters only for this visit.
 export function useBalanceScope(key: string, definitions: CollectionColumn[], omitted?: string) {
-  const stored = useColumnVisibility(key, definitions);
+
   const [shared, setShared] = useState(() => omitted?.split(",").filter(Boolean));
   const types = definitions.filter(c => c.id.startsWith("cell:"));
   const columns = definitions.filter(c => !c.id.startsWith("cell:"));
-  const excluded = shared ?? stored.hidden;
+  // Keep accounting filters on the original key; mobile layout has its own key.
+  const layout = useColumnVisibility(key, columns);
+  const accounting = useColumnVisibility(key, definitions, [], true);
+  const stored = layout.compact ? layout : accounting;
+  const excluded = shared ?? accounting.hidden;
   const hidden = useMemo(() => new Set(excluded.filter(id => id.startsWith("cell:"))), [excluded]);
   const omittedIds = types.filter(c => hidden.has(c.id)).map(c => c.id);
   function toggle(id: string) {
-    if (!shared) return stored.toggle(id);
+    if (!shared) return accounting.toggle(id);
     setShared(hidden.has(id) ? shared.filter(x => x !== id) : [...shared, id]);
   }
   const menu = types.length > 0 && <Disclosure className="balance-types advanced-filters-disclosure"

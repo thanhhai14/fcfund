@@ -1,5 +1,7 @@
 "use client";
 
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import { useState } from "react";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { isActiveSeedTier, SEED_WEIGHT } from "@/lib/seed-tier";
@@ -31,20 +33,20 @@ export function MemberDefaultSeedsTable({ rows, action }: {
   return <section className="panel">
     <p className="panel-note">Gợi ý từ trận gần nhất chưa có hiệu lực cho đến khi lưu. Lưu áp dụng cho cả thay đổi đang bị ẩn bởi bộ lọc.</p>
     <MutationForm action={action} className="form-stack">
-      <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visible.length}>
+      <CollectionToolbar photo={<ReportImageExporter source="table" title="Seed mặc định" disabled={!visible.length} subtitle={(changes.length > 0 || visible.some(row => !row.tier) ? "Bản nháp · " : "") + visible.length + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visible.length}>
         <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Lọc Seed mặc định">
           <option value="ALL">Mọi Seed</option>
           <option value="MISSING">Chưa có Seed đã lưu</option>
         </select>
       </CollectionToolbar>
       <input type="hidden" name="changes" value={JSON.stringify(changes)} />
-      {visible.length ? <div className="seed-table-wrap">
+      {visible.length ? <ListViewport className="seed-table-wrap">
         <table className="seed-table member-default-seeds-table">
           <thead><tr><th scope="col">Thành viên</th><th scope="col">Seed mặc định</th><th scope="col">Nguồn / Cập nhật</th></tr></thead>
           <tbody>{visible.map((row) => {
             const tier = picked(row);
             return <tr key={row.id} data-seed-tier={tier ? 8 - SEED_WEIGHT[tier] : undefined} className={tier ? undefined : "missing-seed"}>
-              <td><MemberIdentity memberId={row.id} name={row.name} avatarVersion={row.avatarVersion} compact /></td>
+              <td><MemberIdentity memberId={row.id} name={row.name} avatarVersion={row.avatarVersion} compact secondary={<span className="seed-update">{row.updatedAt ? <>{row.updatedBy ?? "Đã lưu"}<br />{formatDateTime(row.updatedAt)}</> : row.suggestedOn ? <>Gợi ý · chưa lưu<br />Trận {formatDate(row.suggestedOn)}</> : "Chưa có Seed"}</span>} /></td>
               <td><SeedTierSelect allowEmpty emptyLabel="Chưa có Seed" value={tier ?? ""} aria-label={`Seed mặc định của ${row.name}`}
                 onChange={(event) => {
                   const value = event.target.value;
@@ -58,7 +60,7 @@ export function MemberDefaultSeedsTable({ rows, action }: {
             </tr>;
           })}</tbody>
         </table>
-      </div> : <p className="collection-empty">Không tìm thấy thành viên phù hợp.</p>}
+      </ListViewport> : <p className="collection-empty">Không tìm thấy thành viên phù hợp.</p>}
       <div className="form-actions"><SubmitButton disabled={!changes.length} pendingLabel="Đang lưu…">
         Lưu thay đổi{changes.length ? ` (${changes.length})` : ""}
       </SubmitButton></div>

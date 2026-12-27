@@ -1,8 +1,10 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { SheetZoom } from "./sheet-zoom";
+import { copyList, sheetParts } from "./sheet-source";
 import { Icon } from "./icon";
 
 const REPORT_TIMEZONE = "Asia/Ho_Chi_Minh";
@@ -76,17 +78,6 @@ async function runWithConcurrency<T>(items: T[], limit: number, worker: (item: T
 
 async function inlineImages(node: HTMLElement) {
   const images = Array.from(node.querySelectorAll("img"));
-  const originals = images.map((image) => ({
-    image,
-    src: image.getAttribute("src"),
-    srcset: image.getAttribute("srcset"),
-  }));
-  const restore = () => originals.forEach(({ image, src, srcset }) => {
-    if (src === null) image.removeAttribute("src");
-    else image.setAttribute("src", src);
-    if (srcset === null) image.removeAttribute("srcset");
-    else image.setAttribute("srcset", srcset);
-  });
   const imagesBySource = new Map<string, HTMLImageElement[]>();
 
   images.forEach((image) => {
@@ -107,151 +98,183 @@ async function inlineImages(node: HTMLElement) {
       });
     } catch {
       failedImages += sourceImages.length;
+      sourceImages.forEach(image => {
+        image.replaceWith((image.alt || "FC").replace(/^Avatar /, "").trim().split(/\s+/).slice(-2).map(word => word[0]).join("").toUpperCase());
+      });
     }
   });
 
-  if (failedImages > 0) {
-    restore();
-    throw new Error(`${failedImages} ảnh chưa tải được; đã dừng chụp để tránh báo cáo thiếu avatar.`);
-  }
-
   await waitForImages(node);
   await new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
-  return restore;
+  return failedImages;
 }
 
-export function ReportImageExporter({
-  title,
-  subtitle,
-  clubName,
-  logoUrl,
-  filename,
-  width,
-  iconOnly = false,
-  children,
-}: {
+type Props = {
   title: string;
-  subtitle: string;
-  clubName: string;
-  logoUrl: string | null;
-  filename: string;
-  width: number;
-  iconOnly?: boolean;
-  children: React.ReactNode;
-}) {
-  const exportRef = useRef<HTMLDivElement>(null);
-  const capturedAtRef = useRef<HTMLSpanElement>(null);
+  subtitle?: string;
+  clubName?: string;
+  logoUrl?: string | null;
+  filename?: string;
+  width?: number;
+  children?: React.ReactNode;
+  source?: "table" | "teams";
+  disabled?: boolean;
+};
+
+async function exportPart(sheet: HTMLElement, part: number, filename: string) {
+  const parts = sheetParts(sheet);
+  const [start, end] = parts[part];
+  const node = sheet.cloneNode(true) as HTMLElement;
+  if (parts.length > 1) {
+    node.querySelectorAll("tbody > tr").forEach((r, i) => { if (i < start || i >= end) r.remove(); });
+    if (part !== parts.length - 1) node.querySelectorAll("tfoot").forEach(f => f.remove());
+    node.querySelector(".report-export-title p")?.append(` · Phần ${part+1}/${parts.length} · Dòng ${start+1}–${end}`);
+    filename = filename.replace(/\.png$/, `-phan-${part+1}.png`);
+  }
+  const host = document.createElement("div");
+  host.className = "report-export-source";
+  host.setAttribute("aria-hidden", "true");
+  host.append(node);
+  document.body.append(host);
+  try {
+    await document.fonts.ready;
+    const failed = await inlineImages(node);
+    const { toBlob } = await import("html-to-image");
+    const width = node.scrollWidth, height = node.scrollHeight;
+    const pixelRatio = Math.min(2, 8000 / Math.max(width,height), Math.sqrt(12_000_000 / (width*height)));
+    if (pixelRatio < .5) throw new Error("Bảng quá lớn, hãy lọc bớt dữ liệu.");
+    const options = { width, height, pixelRatio, backgroundColor: "#f7f4f5", cacheBust: true,
+      includeQueryParams: true, fetchRequestInit: { credentials: "include" } } as const;
+    if (needsSafariWarmup()) {
+      await toBlob(node, options);
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    const blob = await toBlob(node, options);
+    if (!blob) throw new Error("Không tạo được ảnh.");
+    return { file: new File([blob], filename, { type: "image/png" }), failed };
+  } finally { host.remove(); }
+}
+
+function download(file: File) {
+  const link = document.createElement("a");
+  link.download = file.name;
+  link.href = URL.createObjectURL(file);
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+type View = { content: React.ReactNode; copy?: HTMLElement; club: string; logo?: string | null; time: string; context: string };
+
+function Viewer({ view, close, title, subtitle, width = 1060, filename = title + ".png" }: Props & { view: View; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const copied = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [preview, setPreview] = useState<{ url: string; blob: Blob } | null>(null);
+  const [message, setMessage] = useState("");
+  const [ready, setReady] = useState<File | null>(null);
+  const [part, setPart] = useState(0);
+  const [pages, setPages] = useState(1);
 
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview.url);
-  }, [preview]);
-
-  useEffect(() => {
-    if (!preview) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") closePreview();
-    }
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [preview]);
-
-  function closePreview() {
-    setPreview((current) => {
-      if (current) URL.revokeObjectURL(current.url);
-      return null;
+  useLayoutEffect(() => {
+    const modal = dialog.current!;
+    if (view.copy) copied.current!.replaceChildren(view.copy);
+    modal.showModal();
+    const node = sheet.current!;
+    const observer = new ResizeObserver(() => {
+      const count = sheetParts(node).length;
+      setPages(count);
+      setPart(n => Math.min(n, count-1));
     });
-  }
+    observer.observe(node);
+    return () => { observer.disconnect(); modal.close(); };
+  }, [view]);
 
-  function download() {
-    if (!preview) return;
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = preview.url;
-    link.click();
-  }
-
-  async function share() {
-    if (!preview) return;
-    const file = new File([preview.blob], filename, { type: "image/png" });
-    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-      try {
-        await navigator.share({ files: [file], title });
-        return;
-      } catch (shareError) {
-        if (shareError instanceof DOMException && shareError.name === "AbortError") return;
-      }
-    }
-    download();
-  }
-
-  async function capture() {
-    const node = exportRef.current;
-    if (!node || busy) return;
+  async function save(share: boolean) {
+    if (busy || !sheet.current) return;
     setBusy(true);
-    setError("");
-    closePreview();
-    if (capturedAtRef.current) capturedAtRef.current.textContent = capturedAtLabel();
-
-    let restoreImages: (() => void) | undefined;
+    setMessage("");
     try {
-      await document.fonts?.ready;
-      restoreImages = await inlineImages(node);
-      const { toBlob } = await import("html-to-image");
-      const imageArea = node.scrollWidth * node.scrollHeight;
-      const pixelRatio = Math.max(1, Math.min(2, Math.sqrt(14_000_000 / Math.max(imageArea, 1))));
-      const renderOptions = {
-        backgroundColor: "#f7f4f5",
-        cacheBust: true,
-        includeQueryParams: true,
-        pixelRatio,
-        width: node.scrollWidth,
-        height: node.scrollHeight,
-        fetchRequestInit: { credentials: "include" },
-      } as const;
-      if (needsSafariWarmup()) {
-        await toBlob(node, renderOptions);
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
+      let file = ready;
+      if (!file) {
+        const result = await exportPart(sheet.current, part, filename);
+        if (!sheet.current) return;
+        file = result.file;
+        setReady(file);
+        if (result.failed) {
+          setMessage(`${result.failed} ảnh không tải được, đã thay bằng chữ viết tắt. Bấm lại để tiếp tục.`);
+          return;
+        }
       }
-      const blob = await toBlob(node, renderOptions);
-      if (!blob) throw new Error("Không tạo được dữ liệu ảnh.");
-      setPreview({ blob, url: URL.createObjectURL(blob) });
-    } catch (captureError) {
-      console.error(captureError);
-      setError("Không thể tạo ảnh báo cáo. Vui lòng thử lại sau khi ảnh đại diện đã tải xong.");
-    } finally {
-      restoreImages?.();
-      setBusy(false);
-    }
+      if (share && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+        if (navigator.userActivation && !navigator.userActivation.isActive) {
+          setMessage("Ảnh đã sẵn sàng. Nhấn Chia sẻ lần nữa để gửi.");
+          return;
+        }
+        await navigator.share({ files: [file], title });
+      } else {
+        download(file);
+        if (share) setMessage("Thiết bị không hỗ trợ chia sẻ tệp. Đã chuyển sang tải PNG.");
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        setMessage("Không thể hoàn tất. Hãy thử tải PNG hoặc lọc bớt dữ liệu.");
+    } finally { setBusy(false); }
   }
 
-  return <>
-    <div className="report-export-trigger">
-      <button type="button" className={`button secondary small ${iconOnly ? "report-export-icon-button" : ""}`} onClick={() => void capture()} disabled={busy} aria-label={busy ? "Đang tạo ảnh báo cáo" : "Chụp báo cáo"} title={busy ? "Đang tạo ảnh..." : "Chụp báo cáo"}><Icon name="camera" />{!iconOnly && <span>{busy ? "Đang tạo ảnh..." : "Chụp báo cáo"}</span>}</button>
-      {error && <small role="alert">{error}</small>}
-    </div>
-    <div className="report-export-source" aria-hidden="true">
-      <div className="report-export-sheet" ref={exportRef} style={{ width }}>
+  return <dialog ref={dialog} className="sheet-viewer" aria-label={title}
+    onCancel={e => { e.preventDefault(); close(); }} onKeyDown={e => e.stopPropagation()}>
+    <header><strong>{title}</strong><button type="button" aria-label="Đóng" onClick={close}>×</button></header>
+    <SheetZoom>
+      <div className="report-export-sheet" ref={sheet} style={{ width }}>
         <header className="report-export-header">
           <div className="report-export-brand">
-            {logoUrl ? <img src={logoUrl} alt="" width="72" height="72" /> : <span>{clubName.slice(0, 2).toUpperCase()}</span>}
-            <div><small>BÁO CÁO QUỸ ĐỘI BÓNG</small><strong>{clubName}</strong></div>
+            {view.logo ? <img src={view.logo} alt={view.club} width="72" height="72" /> : <span>{view.club.slice(0, 2).toUpperCase()}</span>}
+            <div><small>FCFUND</small><strong>{view.club}</strong></div>
           </div>
-          <div className="report-export-title"><h1>{title}</h1><p>{subtitle}</p></div>
-          <div className="report-export-time"><small>NGÀY CHỤP BÁO CÁO</small><span ref={capturedAtRef}>{capturedAtLabel()}</span><b>Asia/Ho_Chi_Minh</b></div>
+          <div className="report-export-title"><h1>{title}</h1><p>{[view.context,subtitle].filter(Boolean).join(" · ")}</p></div>
+          <div className="report-export-time"><small>NGÀY CHỤP</small><span>{view.time}</span><b>Asia/Ho_Chi_Minh</b></div>
         </header>
-        {children}
-        <footer className="report-export-footer"><span>{clubName}</span><span>FCFund · Báo cáo được tạo từ dữ liệu đang hiển thị</span></footer>
+        {view.copy ? <div ref={copied} className="sheet-copy" /> : view.content}
+        <footer className="report-export-footer"><span>{view.club}</span><span>FCFund · Dữ liệu tại thời điểm mở</span></footer>
       </div>
-    </div>
-    {preview && createPortal(<div className="report-export-preview" role="presentation" onMouseDown={closePreview}>
-      <section role="dialog" aria-modal="true" aria-label="Xem trước ảnh báo cáo" onMouseDown={(event) => event.stopPropagation()}>
-        <header><div><span className="eyebrow">Ảnh báo cáo</span><h2>Xem trước khi lưu</h2></div><button type="button" aria-label="Đóng" onClick={closePreview}>×</button></header>
-        <div className="report-export-preview-image"><img src={preview.url} alt={title} /></div>
-        <footer><button type="button" className="button secondary" onClick={closePreview}>Đóng</button><button type="button" className="button secondary" onClick={download}>Tải PNG</button><button type="button" className="button" onClick={() => void share()}>Chia sẻ</button></footer>
-      </section>
-    </div>, document.body)}
+    </SheetZoom>
+    <footer>
+      {message && <small role="status">{message}</small>}
+      {pages > 1 && <select aria-label="Phần ảnh cần xuất" disabled={busy} value={part}
+        onChange={e => { setPart(Number(e.target.value)); setReady(null); setMessage(""); }}>
+        {Array.from({length: pages}, (_,i) => <option key={i} value={i}>Phần {i+1}/{pages}</option>)}
+      </select>}
+      <button type="button" className="button secondary" disabled={busy} onClick={() => save(false)}>{busy ? "Đang tạo…" : "Tải PNG"}</button>
+      <button type="button" className="button primary" disabled={busy} onClick={() => save(true)}>Chia sẻ</button>
+    </footer>
+  </dialog>;
+}
+
+export function ReportImageExporter(props: Props) {
+  const [view, setView] = useState<View | null>(null);
+  function open(button: HTMLButtonElement) {
+    const brand = document.querySelector<HTMLImageElement>(".sidebar-brand img, .public-club img");
+    const club = props.clubName ?? document.querySelector(".sidebar-brand strong, .public-club")?.textContent?.trim() ?? "FCFund";
+    const logo = props.logoUrl === undefined ? brand?.src : props.logoUrl;
+    const container = button.closest(".collection-toolbar-shell") ?? button;
+    let source: HTMLElement | null = null;
+    if (props.source) {
+      let next = container.nextElementSibling;
+      while (next?.matches('input[type="hidden"]')) next = next.nextElementSibling;
+      source = props.source === "table" ? next?.querySelector("table") ?? null :
+        next?.matches(".cup-grid,.team-columns,.match-team-view-grid") ? next as HTMLElement : null;
+      if (!source) {
+        window.alert("Không tìm thấy danh sách. Vui lòng mở lại bảng.");
+        return;
+      }
+    }
+    const context = document.querySelector(".cup-hero h1, .page-header h1")?.textContent ?? "";
+    setView({ content: props.children, copy: source ? copyList(source) : undefined,
+      club, logo, time: capturedAtLabel(), context: props.clubName || context === props.title ? "" : context });
+  }
+  return <>
+    <button className="button secondary small report-export-icon-button list-camera" type="button" disabled={props.disabled}
+      aria-label="Xem danh sách dạng ảnh" title="Xem danh sách dạng ảnh" onClick={e => open(e.currentTarget)}><Icon name="camera" /></button>
+    {view && createPortal(<Viewer {...props} view={view} close={() => setView(null)} />, document.body)}
   </>;
 }

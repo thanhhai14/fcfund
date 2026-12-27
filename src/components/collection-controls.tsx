@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, isValidElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Children, isValidElement, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icon";
 import { Disclosure } from "./disclosure";
 
@@ -73,38 +73,49 @@ export function useResponsiveView(storageKey: string, allowToggle = true) {
   return [view, setView] as const;
 }
 
-export function useColumnVisibility(storageKey: string, columns: CollectionColumn[]) {
-  const [hidden, setHidden] = useState<string[]>([]);
-  const defaultHidden = JSON.stringify(columns.filter((column) => column.defaultVisible === false && !column.required).map((column) => column.id));
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        try { setHidden(JSON.parse(stored)); } catch { setHidden([]); }
-      } else setHidden(JSON.parse(defaultHidden));
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [defaultHidden, storageKey]);
-
-  function toggle(id: string) {
-    const column = columns.find((item) => item.id === id);
-    if (!column || column.required) return;
-    setHidden((current) => {
-      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-      return next;
-    });
-  }
-
-  return { hidden, isVisible: (id: string) => !hidden.includes(id), toggle };
+export function useCompactList() {
+  return useSyncExternalStore(subscribeCompact, () => window.matchMedia(compactQuery).matches, () => false);
 }
 
-export function ColumnVisibilityMenu({ columns, hidden, onToggle }: { columns: CollectionColumn[]; hidden: string[]; onToggle: (id: string) => void }) {
+export function useColumnVisibility(storageKey: string, columns: CollectionColumn[], mobileHidden: string[] = [], shared = false) {
+  const compact = useCompactList();
+  const key = compact && !shared ? storageKey + ":compact" : storageKey;
+  const [choices, setChoices] = useState<Record<string, string[]>>({});
+  const raw = useSyncExternalStore(subscribeView, () => {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }, () => null);
+  const defaults = columns.filter(c => !c.required && (c.defaultVisible === false ||
+    (compact && mobileHidden.includes(c.id)))).map(c => c.id);
+  let selected = choices[key];
+  if (!selected && raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) selected = parsed.filter(id => typeof id === "string");
+    } catch { /* Fall back to defaults for invalid saved settings. */ }
+  }
+  const hidden = (selected ?? defaults).filter(id => !columns.some(c => c.id === id && c.required));
+
+  function save(next: string[]) {
+    setChoices(previous => ({ ...previous, [key]: next }));
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* In-memory only. */ }
+  }
+  function toggle(id: string) {
+    if (!columns.some(c => c.id === id && !c.required)) return;
+    save(hidden.includes(id) ? hidden.filter(item => item !== id) : [...hidden, id]);
+  }
+  function reset(visibleOptions = columns) {
+    const ids = new Set(visibleOptions.map(c => c.id));
+    save([...hidden.filter(id => !ids.has(id)), ...defaults.filter(id => ids.has(id))]);
+  }
+  return { hidden, isVisible: (id: string) => !hidden.includes(id), toggle, reset, compact };
+}
+
+export function ColumnVisibilityMenu({ columns, hidden, onToggle, onReset }: { columns: CollectionColumn[]; hidden: string[]; onToggle: (id: string) => void; onReset: (options: CollectionColumn[]) => void }) {
   return <Disclosure label={<><Icon name="columns" /><span>Cột hiển thị</span></>} triggerTooltip="Cột hiển thị" className="column-visibility-disclosure">
     <div className="column-visibility-menu">
       <strong>Chọn cột hiển thị</strong>
       {columns.map((column) => <label key={column.id}><input type="checkbox" checked={!hidden.includes(column.id)} disabled={column.required} onChange={() => onToggle(column.id)} />{column.label}{column.required && <small>Bắt buộc</small>}</label>)}
+      <button className="button secondary" type="button" onClick={() => onReset(columns)}>Khôi phục mặc định</button>
     </div>
   </Disclosure>;
 }
@@ -144,6 +155,7 @@ export function CollectionToolbar({
   count,
   countLabel,
   viewActions,
+  photo,
   children,
   view,
   onViewChange,
@@ -153,6 +165,7 @@ export function CollectionToolbar({
   placeholder?: string;
   count: number;
   countLabel?: string;
+  photo?: React.ReactNode;
   viewActions?: React.ReactNode;
   children?: React.ReactNode;
   view?: CollectionView;
@@ -161,7 +174,7 @@ export function CollectionToolbar({
   const search = useRef<HTMLInputElement>(null);
   const compact = useSyncExternalStore(subscribeCompact, () => window.matchMedia(compactQuery).matches, () => false);
   const items = Children.toArray(children);
-  const columns = compact && onViewChange
+  const columns = (compact && onViewChange) || photo
     ? items.find(item => isValidElement(item) && item.type === ColumnVisibilityMenu)
     : undefined;
   return (
@@ -178,13 +191,14 @@ export function CollectionToolbar({
         <div className="collection-filters"><ToolbarFilters count={count}>{items.filter(item => item !== columns)}</ToolbarFilters></div>
         <span className="collection-count" role="status">{countLabel ?? `${count} kết quả`}</span>
         {viewActions}
-        {view && onViewChange && (
+        {(photo || (view && onViewChange)) && (
           <div className="view-actions">
+            {(!view || view === "list") && photo}
             {columns}
-            <div className="view-toggle" role="group" aria-label="Kiểu hiển thị">
+            {view && onViewChange && <div className="view-toggle" role="group" aria-label="Kiểu hiển thị">
               <button type="button" aria-label="Danh sách" aria-pressed={view === "list"} onClick={() => onViewChange("list")} title="Danh sách"><Icon name="list" /></button>
               <button type="button" aria-label="Thẻ" aria-pressed={view === "card"} onClick={() => onViewChange("card")} title="Thẻ"><Icon name="grid" /></button>
-            </div>
+            </div>}
           </div>
         )}
       </div>

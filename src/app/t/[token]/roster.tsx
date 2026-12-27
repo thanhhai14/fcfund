@@ -1,5 +1,7 @@
 "use client";
 
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import { useState } from "react";
 import { MemberIdentity } from "@/components/member-identity";
 import { compareCupSeeds, SEED_LABELS, type SeedTier } from "@/lib/seed-tier";
@@ -19,7 +21,8 @@ export function PublicRoster({ players }: { players: Entry[] }) {
         <option value="reverse">Tên Z–A</option>
       </select>
     </div>
-    <div className="seed-table-wrap">
+    <ReportImageExporter source="table" title="Thành viên tham gia giải" disabled={!rows.length} />
+    <ListViewport className="seed-table-wrap">
       <table className="seed-table">
         <thead><tr><th>Thành viên</th><th>Tier giải</th><th>GK</th></tr></thead>
         <tbody>{rows.map(p => <tr key={p.position} data-seed-tier={p.tier.slice(5)}>
@@ -28,6 +31,6 @@ export function PublicRoster({ players }: { players: Entry[] }) {
           <td>{p.keeper ? "GK" : "—"}</td>
         </tr>)}</tbody>
       </table>
-    </div>
+    </ListViewport>
   </section>;
 }

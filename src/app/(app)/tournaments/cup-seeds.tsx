@@ -1,4 +1,6 @@
 "use client";
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import { confirmAction } from "@/components/ui-feedback";
 
 import { startTransition, useActionState, useContext, useState, useTransition } from "react";
@@ -81,7 +83,7 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
           {refreshing ? "Đang tải…" : "Làm mới"}
         </button>
       </div>
-      <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={count}>
+      <CollectionToolbar photo={<ReportImageExporter source="table" title="Seed giải đấu" disabled={!count} subtitle={(dirty ? "Bản nháp · " : "") + count + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={count}>
         <select aria-label="Lọc theo Tier" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">Mọi Tier</option>
           {ACTIVE_SEED_TIERS.map((tier) => (
@@ -97,7 +99,7 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
           <option value="reverse">Tên Z–A</option>
         </select>
       </CollectionToolbar>
-      <div className="seed-table-wrap">
+      <ListViewport className="seed-table-wrap">
         <table className="seed-table">
           <thead>
             <tr>
@@ -144,7 +146,7 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
             )}
           </tbody>
         </table>
-      </div>
+      </ListViewport>
       {keepers < t.rules.count && (
         <small className="cup-alert">Cần thêm {t.rules.count - keepers} GK để bốc thăm.</small>
       )}

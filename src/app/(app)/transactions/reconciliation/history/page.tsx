@@ -71,8 +71,8 @@ export default async function AcbHistoryPage({ searchParams }: {
         <tbody>{rows.map((row) => <tr key={row.id}>
           <td>{formatDateTime(row.receivedAt)}{row.date && <small>Ngày giao dịch: {formatDate(row.date)}</small>}</td>
           <td><strong>{row.amount != null ? formatMoney(row.amount) : "—"}</strong></td>
-          <td><strong>{acbImportStatusLabel(row.status, row.source)}</strong><small>{sources[row.source as keyof typeof sources] ?? row.source}</small></td>
-          <td>
+          <td data-label="Nguồn và trạng thái"><strong>{acbImportStatusLabel(row.status, row.source)}</strong><small>{sources[row.source as keyof typeof sources] ?? row.source}</small></td>
+          <td data-label="Chi tiết xử lý">
             <span className="reconciliation-memo">{row.reason}</span>
             {row.memberName && <small>Thành viên: {row.memberName}</small>}
             {row.cancelledBy && <small>Hủy bởi: {row.cancelledBy}{row.cancelledAt && ` · ${formatDateTime(row.cancelledAt)}`}</small>}

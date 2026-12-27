@@ -1,5 +1,7 @@
 "use client";
 
+import { ListPhoto } from "./list-photo";
+import { ListViewport } from "@/components/list-viewport";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CollectionPlaceholder, CollectionToolbar, ColumnVisibilityMenu, normalizeSearch, useColumnVisibility, useResponsiveView, type CollectionColumn } from "./collection-controls";
@@ -73,7 +75,7 @@ export function MembersCollection({ rows, showForm, showBalances }: { showBalanc
     ...(showForm ? [{ id: "form", label: "Phong độ" }] : []),
     ...(showBalances ? [{ id: "balance", label: "Công nợ" }] : []),
   ], [maxPlacement, showForm, rankLabel, showBalances]);
-  const columns = useColumnVisibility("fcfund:members:columns:v2", columnDefinitions);
+  const columns = useColumnVisibility("fcfund:members:columns:v2", columnDefinitions, ["position", "foot", "bio", "winRate", "placements", "balance"]);
   const columnWidths: Record<string, { track: string; minimum: number }> = {
     rank: { track: "52px", minimum: 52 }, member: { track: "minmax(200px, 2fr)", minimum: 220 },
     shirt: { track: "70px", minimum: 70 }, nickname: { track: "minmax(105px, 1fr)", minimum: 120 },
@@ -85,9 +87,16 @@ export function MembersCollection({ rows, showForm, showBalances }: { showBalanc
     account: { track: "120px", minimum: 120 }, form: { track: "95px", minimum: 95 },
     balance: { track: "120px", minimum: 120 },
   };
-  const visibleColumns = columnDefinitions.filter((column) => columns.isVisible(column.id));
+  if (columns.compact) {
+    columnWidths.member = { track: "minmax(136px, 180px)", minimum: 136 };
+    columnWidths.matches = { track: "minmax(44px, 1fr)", minimum: 44 };
+    columnWidths.record = { track: "minmax(68px, 1fr)", minimum: 68 };
+    columnWidths.form = { track: "minmax(68px, 1fr)", minimum: 68 };
+  }
+  const separate = (id: string) => columns.isVisible(id) && !(columns.compact && ["rank", "shirt", "nickname"].includes(id));
+  const visibleColumns = columnDefinitions.filter(column => separate(column.id));
   const gridTemplateColumns = visibleColumns.map((column) => columnWidths[column.id].track).join(" ");
-  const gridMinWidth = visibleColumns.reduce((sum, column) => sum + columnWidths[column.id].minimum, 0) + Math.max(0, visibleColumns.length - 1) * 14 + 30;
+  const gridMinWidth = visibleColumns.reduce((sum, column) => sum + columnWidths[column.id].minimum, 0) + Math.max(0, visibleColumns.length - 1) * (columns.compact ? 4 : 14) + (columns.compact ? 8 : 30);
 
   const visible = useMemo(() => {
     const search = normalizeSearch(query);
@@ -118,22 +127,37 @@ export function MembersCollection({ rows, showForm, showBalances }: { showBalanc
 
   return (
     <>
-      <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm tên, mã hoặc số điện thoại..." count={visible.length} view={view} onViewChange={setView}>
+      <CollectionToolbar photo={<ListPhoto rows={visible} isVisible={columns.isVisible} columns={columnDefinitions} title="Danh sách thành viên"
+        fields={{
+          rank: (_,i) => i+1, member: m => <MemberIdentity compact memberId={m.id} name={m.name} avatarVersion={m.avatarVersion} />,
+          shirt: m => m.shirtNumber, nickname: m => m.nickname, position: m => m.preferredPosition,
+          foot: m => preferredFootLabel(m.preferredFoot), bio: m => m.bio, matches: m => m.matchCount,
+          record: m => m.winCount + " / " + m.lossCount, winRate: m => m.winRate === null ? "—" : m.winRate + "%",
+          placements: m => m.placementCounts.join("/") || "—", phone: m => m.phone,
+          status: m => m.status === "ACTIVE" ? "Hoạt động" : "Đã nghỉ", account: m => m.accountLabel,
+          form: m => Math.round(m.formScore / 100),
+          balance: m => m.balance !== null && <strong className={m.balance < 0 ? "money-out" : "money-in"}>{formatMoney(m.balance)}</strong>
+        }} />} query={query} onQueryChange={setQuery} placeholder="Tìm tên, mã hoặc số điện thoại..." count={visible.length} view={view} onViewChange={setView}>
         <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Trạng thái"><option value="ALL">Mọi trạng thái</option><option value="ACTIVE">Đang hoạt động</option><option value="INACTIVE">Đã nghỉ</option></select>
         <select value={account} onChange={(event) => setAccount(event.target.value)} aria-label="Tài khoản"><option value="ALL">Mọi tài khoản</option><option value="HAS">Có tài khoản</option><option value="NONE">Chưa có tài khoản</option></select>
         {showBalances && <select value={balance} onChange={(event) => setBalance(event.target.value)} aria-label="Công nợ"><option value="ALL">Mọi công nợ</option><option value="DEBT">Đang nợ</option><option value="CREDIT">Đóng dư</option><option value="EVEN">Cân bằng</option></select>}
         <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sắp xếp"><option value="NAME_ASC">Tên A–Z</option><option value="NAME_DESC">Tên Z–A</option><option value="CODE">Mã thành viên</option>{showForm && <><option value="PLACEMENT_RANKING">Thành tích thứ hạng</option><option value="MATCHES_DESC">Thi đấu nhiều nhất</option><option value="WIN_RATE_DESC">Tỷ lệ thắng cao nhất</option><option value="FORM_DESC">Phong độ cao nhất</option><option value="FORM_ASC">Phong độ thấp nhất</option></>}{showBalances && <><option value="BALANCE_ASC">Nợ nhiều trước</option><option value="BALANCE_DESC">Dư nhiều trước</option></>}</select>
-        {view === "list" && <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} />}
+        {view === "list" && <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}
       </CollectionToolbar>
 
       {!view ? <CollectionPlaceholder /> : view === "list" ? (
-        <div className="member-list-view">
-          <div className="member-list-head" style={{ gridTemplateColumns, minWidth: gridMinWidth }}>{columns.isVisible("rank") && <span className="member-rank-column">{rankLabel}</span>}{columns.isVisible("member") && <span>Thành viên</span>}{columns.isVisible("shirt") && <span className="member-centered-column">Số áo</span>}{columns.isVisible("nickname") && <span>Biệt danh</span>}{columns.isVisible("position") && <span>Vị trí</span>}{columns.isVisible("foot") && <span>Chân thuận</span>}{columns.isVisible("bio") && <span className="member-centered-column">Giới thiệu</span>}{showForm && columns.isVisible("matches") && <span className="member-centered-column">Số trận</span>}{showForm && columns.isVisible("record") && <span className="member-centered-column">Thắng / Thua</span>}{showForm && columns.isVisible("winRate") && <span className="member-centered-column">Tỷ lệ thắng</span>}{showForm && columns.isVisible("placements") && <span className="member-centered-column">{maxPlacement ? `Thứ hạng 1→${maxPlacement}` : "Thứ hạng"}</span>}{columns.isVisible("phone") && <span>Điện thoại</span>}{columns.isVisible("status") && <span>Trạng thái</span>}{columns.isVisible("account") && <span>Tài khoản</span>}{showForm && columns.isVisible("form") && <span className="member-form-column">Phong độ</span>}{showBalances && columns.isVisible("balance") && <span>Công nợ</span>}</div>
+        <ListViewport className="member-list-view">
+          <div className="member-list-head" style={{ gridTemplateColumns, minWidth: gridMinWidth }}>{separate("rank") && <span className="member-rank-column">{rankLabel}</span>}{columns.isVisible("member") && <span>Thành viên</span>}{separate("shirt") && <span className="member-centered-column">Số áo</span>}{separate("nickname") && <span>Biệt danh</span>}{columns.isVisible("position") && <span>Vị trí</span>}{columns.isVisible("foot") && <span>Chân thuận</span>}{columns.isVisible("bio") && <span className="member-centered-column">Giới thiệu</span>}{showForm && columns.isVisible("matches") && <span className="member-centered-column">{columns.compact ? "Trận" : "Số trận"}</span>}{showForm && columns.isVisible("record") && <span className="member-centered-column">Thắng / Thua</span>}{showForm && columns.isVisible("winRate") && <span className="member-centered-column">Tỷ lệ thắng</span>}{showForm && columns.isVisible("placements") && <span className="member-centered-column">{maxPlacement ? `Thứ hạng 1→${maxPlacement}` : "Thứ hạng"}</span>}{columns.isVisible("phone") && <span>Điện thoại</span>}{columns.isVisible("status") && <span>Trạng thái</span>}{columns.isVisible("account") && <span>Tài khoản</span>}{showForm && columns.isVisible("form") && <span className="member-form-column">Phong độ</span>}{showBalances && columns.isVisible("balance") && <span>Công nợ</span>}</div>
           {visible.map((member, index) => <Link href={`/members/${member.id}`} className="member-list-row" style={{ gridTemplateColumns, minWidth: gridMinWidth }} key={member.id}>
-            {columns.isVisible("rank") && <strong className="member-rank-column">#{index + 1}</strong>}
-            <MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} />
-            {columns.isVisible("shirt") && <strong className="member-centered-column">{member.shirtNumber !== null ? `#${member.shirtNumber}` : "—"}</strong>}
-            {columns.isVisible("nickname") && <span>{member.nickname || "—"}</span>}
+            {separate("rank") && <strong className="member-rank-column">#{index + 1}</strong>}
+            <div className="list-player">
+              {columns.compact && columns.isVisible("rank") && <span className="list-rank">#{index + 1}</span>}
+              <MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} compact={columns.compact}
+                secondary={columns.compact && [columns.isVisible("shirt") && member.shirtNumber !== null && "#" + member.shirtNumber,
+                  columns.isVisible("nickname") && member.nickname].filter(Boolean).join(" · ")} />
+            </div>
+            {separate("shirt") && <strong className="member-centered-column">{member.shirtNumber !== null ? `#${member.shirtNumber}` : "—"}</strong>}
+            {separate("nickname") && <span>{member.nickname || "—"}</span>}
             {columns.isVisible("position") && <span>{member.preferredPosition || "—"}</span>}
             {columns.isVisible("foot") && <span className="preferred-foot-value">{member.preferredFoot ? <><PreferredFootIcon value={member.preferredFoot} />{preferredFootLabel(member.preferredFoot)}</> : "—"}</span>}
             {columns.isVisible("bio") && <span className="member-centered-column"><InfoTooltip content={member.bio} label={`Giới thiệu của ${member.name}`} /></span>}
@@ -144,10 +168,10 @@ export function MembersCollection({ rows, showForm, showBalances }: { showBalanc
             {columns.isVisible("phone") && <span>{member.phone}</span>}
             {columns.isVisible("status") && <span className="member-status-cell"><i className={`status-dot ${member.status.toLowerCase()}`} />{member.status === "ACTIVE" ? "Hoạt động" : "Đã nghỉ"}</span>}
             {columns.isVisible("account") && <span>{member.accountLabel}</span>}
-            {showForm && columns.isVisible("form") && <strong className="member-form-score member-form-column">{Math.round(member.formScore / 100)} điểm</strong>}
+            {showForm && columns.isVisible("form") && <strong className="member-form-score member-form-column">{Math.round(member.formScore / 100)}{!columns.compact && " điểm"}</strong>}
             {showBalances && columns.isVisible("balance") && member.balance !== null && <strong className={member.balance < 0 ? "money-out" : "money-in"}>{member.balance > 0 ? "+" : ""}{formatMoney(member.balance)}</strong>}
           </Link>)}
-        </div>
+        </ListViewport>
       ) : (
         <section className="member-grid">
           {visible.map((member, index) => <Link href={`/members/${member.id}`} className={`member-card ${member.status === "INACTIVE" ? "inactive" : ""}`} key={member.id}>

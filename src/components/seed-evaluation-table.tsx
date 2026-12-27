@@ -1,5 +1,7 @@
 "use client";
 
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import { useMemo, useState } from "react";
 import { CollectionToolbar, ColumnVisibilityMenu, normalizeSearch, useColumnVisibility, type CollectionColumn } from "./collection-controls";
 import { MemberIdentity } from "./member-identity";
@@ -32,7 +34,7 @@ export function SeedEvaluationTable({ rows }: { rows: SeedRow[] }) {
   const [keepers, setKeepers] = useState(() => new Set(rows.filter(row => row.goalkeeperAvailable).map(row => row.id)));
   const missing = rows.filter(row => !seeds[row.id]);
   const maxPlacement = Math.max(0, ...rows.map((row) => row.placementCounts.length));
-  const columns = useColumnVisibility("fcfund:seed-evaluation:columns", SEED_COLUMNS);
+  const columns = useColumnVisibility("fcfund:seed-evaluation:columns", SEED_COLUMNS, ["matches", "placements", "formScore"]);
   const ordered = useMemo(() => [...rows].sort((a, b) => {
     if (sort === "SEED") return (SEED_ORDER[seeds[a.id]] ?? 99) - (SEED_ORDER[seeds[b.id]] ?? 99) || a.name.localeCompare(b.name, "vi");
     if (sort === "MATCHES") return b.matchCount - a.matchCount || a.name.localeCompare(b.name, "vi");
@@ -52,12 +54,12 @@ export function SeedEvaluationTable({ rows }: { rows: SeedRow[] }) {
         setQuery(""); setFilter("MISSING");
       }}>Xem {missing.length} người thiếu Seed</button>}
     </div>
-    <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visibleCount}>
+    <CollectionToolbar photo={<ReportImageExporter source="table" title="Đánh giá Seed của trận" disabled={!visibleCount} subtitle={(rows.some(r => seeds[r.id] !== (r.seedTier ?? "") || keepers.has(r.id) !== r.goalkeeperAvailable) ? "Bản nháp · " : "") + visibleCount + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visibleCount}>
       <select aria-label="Lọc Seed" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="ALL">Mọi Seed</option><option value="MISSING">Chưa có Seed</option>{[1,2,3,4,5,6,7].map((tier) => <option key={tier} value={`TIER_${tier}`}>Tier {tier}</option>)}</select>
       <select aria-label="Sắp xếp" value={sort} onChange={(event) => setSort(event.target.value)}><option value="NAME">Tên A–Z</option><option value="SEED">Theo Seed</option><option value="PLACEMENT_RANKING">Thành tích thứ hạng</option><option value="MATCHES">Nhiều trận trước</option><option value="FORM_ASC">Phong độ thấp trước</option><option value="FORM_DESC">Phong độ cao trước</option></select>
-      <ColumnVisibilityMenu columns={SEED_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />
+      <ColumnVisibilityMenu columns={SEED_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />
     </CollectionToolbar>
-    <div className="seed-table-wrap"><table className="seed-table"><thead><tr><th>Thành viên</th><th>Seed trận này</th><th className="seed-goalkeeper-heading">GK?</th>{columns.isVisible("matches") && <th>Số trận</th>}{columns.isVisible("placements") && <th>{maxPlacement ? `Thứ hạng 1→${maxPlacement}` : "Thứ hạng"}</th>}{columns.isVisible("formScore") && <th>Phong độ</th>}</tr></thead><tbody>{ordered.map((row) => {
+    <ListViewport className="seed-table-wrap"><table className="seed-table match-seeds"><thead><tr><th>Thành viên</th><th>Seed trận này</th><th className="seed-goalkeeper-heading">GK?</th>{columns.isVisible("matches") && <th>Số trận</th>}{columns.isVisible("placements") && <th>{maxPlacement ? `Thứ hạng 1→${maxPlacement}` : "Thứ hạng"}</th>}{columns.isVisible("formScore") && <th>Phong độ</th>}</tr></thead><tbody>{ordered.map((row) => {
       const visible = (!search || normalizeSearch(row.name).includes(search)) && (filter === "ALL" || (filter === "MISSING" ? !seeds[row.id] : seeds[row.id] === filter));
       const selectedTier = SEED_ORDER[seeds[row.id]];
       const placementCounts = Array.from({ length: maxPlacement }, (_, index) => row.placementCounts[index] ?? 0);
@@ -67,6 +69,6 @@ export function SeedEvaluationTable({ rows }: { rows: SeedRow[] }) {
         else next.delete(row.id);
         setKeepers(next);
       }} aria-label={`${row.name} là GK`} /></td>{columns.isVisible("matches") && <td>{row.matchCount}</td>}{columns.isVisible("placements") && <td><strong className="member-placement-record" title={placementCounts.map((count, position) => `Hạng ${position + 1}: ${count} lần`).join(" · ")}>{placementCounts.length ? placementCounts.join("/") : "—"}</strong></td>}{columns.isVisible("formScore") && <td><strong className={`form-score ${row.lowForm ? "low" : ""}`}>{Math.round(row.formScore / 100)}</strong></td>}</tr>;
-    })}</tbody></table></div>
+    })}</tbody></table></ListViewport>
   </>;
 }

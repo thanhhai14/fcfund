@@ -1,4 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { tournamentView } from "@/lib/tournament-profiles";
@@ -79,14 +81,15 @@ export default async function PublicTournament({ params }: Props) {
 
   const rankings = tables.map(({ group, rows }) => <article className="cup-tile cup-stack" key={group}>
     <h2>{group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group}</h2>
-    <div className="data-table-wrap"><table className="data-table">
+    <ReportImageExporter source="table" title={group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group} disabled={!rows.length} />
+    <ListViewport className="data-table-wrap"><table className="data-table">
       <thead><tr>{["Hạng","Đội","Trận","T","H","B","BT","BB","HS","Fair Play","Điểm"].map(h => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => <tr key={r.id}><td>{i+1}</td><td>{team(r.id)}</td>
         <td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf}</td><td>{r.ga}</td>
         <td>{r.gd}</td><td>{r.fair}</td><td><strong>{r.points}</strong></td></tr>)}</tbody>
-    </table></div>
+    </table></ListViewport>
   </article>);
-  const squads = <div className="cup-grid">{t.teams.map((s, i) => {
+  const squads = <><ReportImageExporter source="teams" title="Đội hình giải đấu" /><div className="cup-grid">{t.teams.map((s, i) => {
     const next = games.find(g => !g.result && g.sides.includes(i));
     const banned = next && eligibility(t, games, next).banned;
     return <article key={i} className="cup-tile public-squad" style={cupTeamColorStyle(i, s.color)}>
@@ -94,7 +97,7 @@ export default async function PublicTournament({ params }: Props) {
       {playersByTier(stats.filter(p => p.teamIndex === i), s.captainId).map(p =>
         <div className="cup-line public-squad-row" key={p.position}>{player(p,true)}{banned?.has(p.id) && <b>Treo giò</b>}</div>)}
     </article>;
-  })}</div>;
+  })}</div></>;
   function leaders(field: "goals" | "assists", title: string) {
     const top = stats.filter(p => p[field]).sort((a,b) => b[field]-a[field]).slice(0,3);
     return <article className="cup-tile"><h3>{title}</h3>
@@ -128,11 +131,12 @@ export default async function PublicTournament({ params }: Props) {
   if (played.length) sections["Thống kê"] = <article className="cup-tile cup-stack">
     <h2>{goals} bàn thắng · {onField.length ? (goals/onField.length).toLocaleString("vi-VN",{ maximumFractionDigits: 2 }) : "–"} bàn/trận</h2>
     {onField.length !== played.length && <small>Thống kê bàn thắng không tính các trận xử thua.</small>}
-    <div className="data-table-wrap"><table className="data-table">
+    <ReportImageExporter source="table" title="Thống kê cầu thủ" disabled={!stats.length} />
+    <ListViewport className="data-table-wrap"><table className="data-table">
       <thead><tr>{["Cầu thủ","Bàn","Kiến tạo","Phản lưới","Vàng","Đỏ"].map(h => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{stats.map(p => <tr key={p.teamIndex+"-"+p.position}><td>{player(p)}</td><td>{p.goals}</td><td>{p.assists}</td>
         <td>{p.own}</td><td>{p.yellow}</td><td>{p.red}</td></tr>)}</tbody>
-    </table></div>
+    </table></ListViewport>
   </article>;
   sections["Điều lệ"] = <article className="cup-tile cup-stack"><h2>Điều lệ giải</h2>
     <p>{formats[t.rules.format]} · Sân {t.rules.size} · Tối thiểu {t.rules.minimum} người mỗi đội khi thi đấu.</p>

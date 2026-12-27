@@ -1,4 +1,6 @@
 "use client";
+import { ListPhoto } from "./list-photo";
+import { ListViewport } from "@/components/list-viewport";
 import { MoneyInput } from "@/components/money-input";
 
 import { useMemo, useState } from "react";
@@ -63,7 +65,7 @@ export function ChargesCollection({ rows, canManage, defaultDateFrom, defaultDat
   const [dateTo, setDateTo] = useState(defaultDateTo);
   const [sort, setSort] = useState("DATE_DESC");
   const [view, setView] = useResponsiveView("fcfund:charges:view");
-  const columns = useColumnVisibility("fcfund:charges:columns", CHARGE_COLUMNS);
+  const columns = useColumnVisibility("fcfund:charges:columns", CHARGE_COLUMNS, ["source"]);
   const types = useMemo(() => [...new Set(rows.map((row) => row.typeName))].sort((a, b) => a.localeCompare(b, "vi")), [rows]);
   const visible = useMemo(() => {
     const search = normalizeSearch(query);
@@ -92,14 +94,24 @@ export function ChargesCollection({ rows, canManage, defaultDateFrom, defaultDat
       <article><span className="stat-icon orange"><Icon name="coins" /></span><div><small>Tổng phát sinh theo bộ lọc</small><strong>{formatMoney(visible.reduce((sum, row) => sum + row.totalAmount, 0))}</strong></div></article>
       <article><span className="stat-icon green"><Icon name="users" /></span><div><small>Thành viên có phát sinh</small><strong>{new Set(visible.map(row => row.memberId)).size}</strong></div></article>
     </section>
-    <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên hoặc ghi chú..." count={visible.length} view={view} onViewChange={setView}>
+    <CollectionToolbar photo={<ListPhoto rows={visible} isVisible={columns.isVisible} columns={CHARGE_COLUMNS} title="Khoản phải thu" period={[dateFrom && "Từ " + formatDate(dateFrom), dateTo && "Đến " + formatDate(dateTo)].filter(Boolean).join(" · ")}
+      summary={columns.isVisible("amount") ? "Tổng cộng: " + formatMoney(visible.reduce((sum,r) => sum+r.totalAmount,0)) : undefined}
+      fields={{
+        member: r => <MemberIdentity compact memberId={r.memberId} name={r.memberName} avatarVersion={r.avatarUpdatedAt} />,
+        source: r => SOURCE_LABELS[r.source] ?? r.source, date: r => formatDate(r.date),
+        type: r => <ChargeTypeBadge row={r} />, quantity: r => r.quantity,
+        amount: r => <strong className="money-out">{formatMoney(r.totalAmount)}</strong>
+      }} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên hoặc ghi chú..." count={visible.length} view={view} onViewChange={setView}>
       <select value={type} aria-label="Loại thu" onChange={(event) => setType(event.target.value)}><option value="ALL">Mọi loại thu</option>{types.map((name) => <option key={name}>{name}</option>)}</select>
       <select value={source} aria-label="Nguồn phát sinh" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
       <CompactDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} today={defaultDateTo} onChange={(range) => { setDateFrom(range.dateFrom); setDateTo(range.dateTo); }} />
       <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="DATE_DESC">Mới nhất</option><option value="DATE_ASC">Cũ nhất</option><option value="NAME">Tên thành viên</option><option value="AMOUNT_DESC">Tiền cao nhất</option><option value="AMOUNT_ASC">Tiền thấp nhất</option><option value="QUANTITY">Số lần nhiều nhất</option></select>
-      {view === "list" && <ColumnVisibilityMenu columns={CHARGE_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />}
+      {view === "list" && <ColumnVisibilityMenu columns={CHARGE_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}
     </CollectionToolbar>
-    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><div className="data-table-wrap"><table className="data-table charges-list-table"><thead><tr><th>Thành viên</th>{columns.isVisible("source") && <th>Nguồn phát sinh</th>}{columns.isVisible("date") && <th>Ngày</th>}{columns.isVisible("type") && <th>Loại thu</th>}{columns.isVisible("quantity") && <th className="align-right">Số lượng</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /></td>{columns.isVisible("source") && <td>{SOURCE_LABELS[row.source] ?? row.source}</td>}{columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{columns.isVisible("type") && <td><ChargeTypeBadge row={row} /></td>}{columns.isVisible("quantity") && <td className="align-right">×{row.quantity}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className="money-out">{formatMoney(row.totalAmount)}</strong></td>}{canManage && <td><ChargeActions row={row} /></td>}</tr>)}</tbody></table></div></article> : <div className="financial-card-grid">{visible.map((row) => <article className="financial-card" key={row.id}><header><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} secondary={`${SOURCE_LABELS[row.source] ?? row.source} · ${formatDate(row.date)}`} />{canManage && <ChargeActions row={row} />}</header><ChargeTypeBadge row={row} /><p>{row.note || "Không có ghi chú"}</p><footer><span>{row.quantity} × {formatMoney(row.unitAmount)}</span><strong className="money-out">{formatMoney(row.totalAmount)}</strong></footer></article>)}</div>}
+    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><ListViewport className="data-table-wrap"><table className="data-table ledger-list charges-list-table"><thead><tr><th>Thành viên</th>{columns.isVisible("source") && <th>Nguồn phát sinh</th>}{!columns.compact && columns.isVisible("date") && <th>Ngày</th>}{!columns.compact && columns.isVisible("type") && <th>Loại thu</th>}{!columns.compact && columns.isVisible("quantity") && <th className="align-right">Số lượng</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th aria-label="Thao tác" />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact secondary={columns.compact && [
+  columns.isVisible("type") && row.typeName, columns.isVisible("quantity") && "×" + row.quantity,
+  columns.isVisible("date") && formatDate(row.date),
+].filter(Boolean).join(" · ")} /></td>{columns.isVisible("source") && <td>{SOURCE_LABELS[row.source] ?? row.source}</td>}{!columns.compact && columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{!columns.compact && columns.isVisible("type") && <td><ChargeTypeBadge row={row} /></td>}{!columns.compact && columns.isVisible("quantity") && <td className="align-right">×{row.quantity}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className="money-out">{formatMoney(row.totalAmount)}</strong></td>}{canManage && <td><ChargeActions row={row} /></td>}</tr>)}</tbody></table></ListViewport></article> : <div className="financial-card-grid">{visible.map((row) => <article className="financial-card" key={row.id}><header><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} secondary={`${SOURCE_LABELS[row.source] ?? row.source} · ${formatDate(row.date)}`} />{canManage && <ChargeActions row={row} />}</header><ChargeTypeBadge row={row} /><p>{row.note || "Không có ghi chú"}</p><footer><span>{row.quantity} × {formatMoney(row.unitAmount)}</span><strong className="money-out">{formatMoney(row.totalAmount)}</strong></footer></article>)}</div>}
     {!visible.length && <div className="panel collection-empty">Không có khoản phải thu phù hợp.</div>}
   </>;
 }

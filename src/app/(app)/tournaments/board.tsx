@@ -1,4 +1,6 @@
 "use client";
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import { SettingsGroup } from "@/components/settings-group";
 import { ClientImageError, optimizeTeamLogo } from "@/lib/client-image";
 import { useEffect, useRef, useState } from "react";
@@ -61,6 +63,7 @@ type SquadProfiles = Record<string, SquadProfile>;
 
 function Squads({ t, squadProfiles, edit = false }: { t: Tournament; squadProfiles: SquadProfiles; edit?: boolean }) {
   return (
+    <><ReportImageExporter source="teams" title="Đội hình giải đấu" subtitle={edit ? "Bản nháp · Theo đội hình đã lưu" : undefined} disabled={!t.teams.length} />
     <div className="cup-grid cup-squads-grid">
       {t.teams.map((team, i) => (
         <article key={i} className="team-card cup-squad" style={{ borderTopColor: team.color ?? teamColorForIndex(i + 1) }}>
@@ -94,7 +97,7 @@ function Squads({ t, squadProfiles, edit = false }: { t: Tournament; squadProfil
           </div>
         </article>
       ))}
-    </div>
+    </div></>
   );
 }
 
@@ -194,7 +197,8 @@ function Stats({ t }: { t: Tournament }) {
         <h2>Thành tích cá nhân</h2>
         <b>Phạt trong giải: {formatMoney(players.reduce((s, p) => s + p.fee, 0))}</b>
       </div>
-      <div className="data-table-wrap">
+      <ReportImageExporter source="table" title="Thống kê cầu thủ" disabled={!players.length} />
+      <ListViewport className="data-table-wrap">
         <table className="data-table">
           <thead>
             <tr>
@@ -228,7 +232,7 @@ function Stats({ t }: { t: Tournament }) {
               ))}
           </tbody>
         </table>
-      </div>
+      </ListViewport>
       <small>
         Hai vàng cùng trận được thống kê là hai vàng và một đỏ gián tiếp, chỉ phạt một đỏ. Không cộng vào công nợ.
       </small>
@@ -436,7 +440,8 @@ export function Board({
           {tables.map(({ group, rows }) => (
             <article className="cup-tile" key={group}>
               <h2>{group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group}</h2>
-              <div className="data-table-wrap">
+              <ReportImageExporter source="table" title={group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group} disabled={!rows.length} />
+              <ListViewport className="data-table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -465,7 +470,7 @@ export function Board({
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ListViewport>
             </article>
           ))}
           <small>

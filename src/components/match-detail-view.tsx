@@ -1,5 +1,7 @@
 "use client";
 
+import { ReportImageExporter } from "@/components/report-image-exporter";
+import { ListViewport } from "@/components/list-viewport";
 import { useMemo, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/format";
 import { matchSeedLabel } from "@/lib/seed-tier";
@@ -155,7 +157,7 @@ export function MatchDetailView({
         </div>
       {mode === "list" ? (
         <>
-          <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..."
+          <CollectionToolbar photo={<ReportImageExporter source="table" title="Thành viên trong trận" disabled={!visibleRows.length} subtitle={(false ? "Bản nháp · " : "") + visibleRows.length + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..."
             count={visibleRows.length} countLabel={`${visibleRows.length} thành viên`}>
             <select aria-label="Sắp xếp" value={sort} onChange={event => setSort(event.target.value as SortMode)}>
               <option value="name-asc">Tên A → Z</option>
@@ -165,9 +167,9 @@ export function MatchDetailView({
               <option value="charge-asc">Loại thu A → Z</option>
               <option value="charge-desc">Loại thu Z → A</option>
             </select>
-            <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} />
+            <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />
           </CollectionToolbar>
-          <div className="match-detail-table-wrap">
+          <ListViewport className="match-detail-table-wrap">
             <table className="match-detail-table">
               <thead><tr><th>Thành viên</th>{canViewSeed && columns.isVisible("seed") && <th>Seed</th>}{columns.isVisible("team") && <th>Đội</th>}{columns.isVisible("charges") && <th>Khoản thu</th>}{columns.isVisible("quantity") && <th>Số lần</th>}{columns.isVisible("amount") && <th>Thành tiền</th>}</tr></thead>
               <tbody>
@@ -178,7 +180,7 @@ export function MatchDetailView({
                       <td><MemberIdentity memberId={row.memberId} name={row.name} avatarVersion={row.avatarVersion} /></td>
                       {canViewSeed && columns.isVisible("seed") && <td>{row.seedTier ? <span className={`seed-chip ${row.seedTier.toLowerCase()}`}>{matchSeedLabel(row.seedTier, row.assignedAsGoalkeeper)}</span> : <span className="table-muted">Chưa xếp</span>}</td>}
                       {columns.isVisible("team") && <td>{row.teamName ? <span className="team-result-cell"><span className="team-tag" style={{ borderColor: row.teamColor ?? undefined, color: row.teamColor ?? undefined }}>{row.teamName}</span>{row.teamPlace && <small className={row.teamPlace === 1 ? "won" : "lost"}>{resultLabel(row.teamPlace)}</small>}</span> : <span className="table-muted">Chưa chia đội</span>}</td>}
-                      {columns.isVisible("charges") && <td>{row.charges.length ? <span className="detail-charge-tags">{row.charges.map((charge) => <ChargeMark charge={charge} key={charge.id} />)}</span> : <span className="table-muted">Không phát sinh</span>}</td>}
+                      {columns.isVisible("charges") && <td>{row.charges.length ? <span className="detail-charge-tags">{row.charges.map((charge) => <ChargeMark charge={charge} showQuantity={columns.compact} key={charge.id} />)}</span> : <span className="table-muted">Không phát sinh</span>}</td>}
                       {columns.isVisible("quantity") && <td className="numeric-cell">{summary.quantity ? `×${summary.quantity}` : "—"}</td>}
                       {columns.isVisible("amount") && <td className="numeric-cell"><strong>{formatMoney(summary.amount)}</strong></td>}
                     </tr>
@@ -188,33 +190,15 @@ export function MatchDetailView({
               </tbody>
               <tfoot><tr><td colSpan={visibleColumnCount}>Hiển thị {visibleRows.length} / {participants.length} thành viên · Tổng {totals.quantity} lần · {formatMoney(totals.amount)}</td></tr></tfoot>
             </table>
-          </div>
-          <div className="match-detail-card-list">
-            {visibleRows.map((row) => {
-              const summary = chargeSummary(row.charges);
-              return <article className="match-detail-member-card" key={row.id}>
-                <header>
-                  <MemberIdentity memberId={row.memberId} name={row.name} avatarVersion={row.avatarVersion} />
-                  {columns.isVisible("team") && row.teamName && <span className="team-tag" style={{ borderColor: row.teamColor ?? undefined, color: row.teamColor ?? undefined }}>{row.teamName}</span>}
-                </header>
-                <div className="match-member-card-meta">
-                  {canViewSeed && columns.isVisible("seed") && <span><small>Seed</small><strong>{row.seedTier ? matchSeedLabel(row.seedTier, row.assignedAsGoalkeeper) : "Chưa xếp"}</strong></span>}
-                  <span><small>Kết quả</small><strong className={row.teamPlace === 1 ? "won" : row.teamPlace ? "lost" : ""}>{resultLabel(row.teamPlace) ?? "Chưa có"}</strong></span>
-                  {columns.isVisible("quantity") && <span><small>Số lần</small><strong>{summary.quantity || "—"}</strong></span>}
-                  {columns.isVisible("amount") && <span><small>Thành tiền</small><strong>{formatMoney(summary.amount)}</strong></span>}
-                </div>
-                {columns.isVisible("charges") && <div className="detail-charge-tags">{row.charges.length ? row.charges.map((charge) => <ChargeMark charge={charge} showQuantity key={charge.id} />) : <span className="table-muted">Không phát sinh khoản thu</span>}</div>}
-              </article>;
-            })}
-            {!visibleRows.length && <p className="collection-empty">Không tìm thấy thành viên phù hợp.</p>}
-            <footer className="match-card-list-total"><span>{visibleRows.length} / {participants.length} thành viên</span><strong>{totals.quantity} lần · {formatMoney(totals.amount)}</strong></footer>
-          </div>
+          </ListViewport>
+
         </>
       ) : canViewTeams ? (
         <div className="match-team-browser">
           {!!teams.length && <div className="match-team-tabs" role="tablist" aria-label="Chọn đội">
             {teams.map((team) => <button type="button" role="tab" aria-selected={(activeTeamId || teams[0]?.id) === team.id} className={(activeTeamId || teams[0]?.id) === team.id ? "active" : ""} key={team.id} onClick={() => setActiveTeamId(team.id)}>{team.name}</button>)}
           </div>}
+          <ReportImageExporter source="teams" title="Đội hình trận đấu" disabled={!teams.length} />
           <div className="match-team-view-grid">
           {teams.map((team) => {
             const members = participants.filter((participant) => participant.teamId === team.id);
