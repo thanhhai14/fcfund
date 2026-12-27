@@ -12,6 +12,7 @@ import { PushNotificationPrompt } from "./push-notification-prompt";
 
 const navItems = [
   { href: "/dashboard", label: "Tổng quan", icon: "house" },
+  { href: "/my-fund", label: "Quỹ của tôi", icon: "wallet" },
   { href: "/matches", label: "Trận đấu", icon: "futbol" },
   { href: "/tournaments", label: "Giải đấu", icon: "trophy" },
   { href: "/reports", label: "Báo cáo", icon: "chart" },

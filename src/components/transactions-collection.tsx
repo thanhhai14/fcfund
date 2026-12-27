@@ -9,6 +9,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { softDeleteFinancialAction, updateFundTransactionAction } from "@/app/(app)/mutations";
 import { MemberIdentity } from "./member-identity";
 import { CompactDateRangeFilter } from "./compact-date-range-filter";
+import { SearchableMemberSelect } from "./searchable-member-select";
 import { Icon } from "./icon";
 
 export type TransactionCollectionRow = {
@@ -23,6 +24,7 @@ export type TransactionCollectionRow = {
   date: string;
   note: string | null;
   memberName: string | null;
+  memberCode: string | null;
   memberId: string | null;
   avatarUpdatedAt: Date | null;
   categoryName: string | null;
@@ -37,7 +39,7 @@ const TRANSACTION_COLUMNS: CollectionColumn[] = [
 ];
 
 function TransactionSource({ row }: { row: TransactionCollectionRow }) {
-  const label = row.source === "ACB_IOS" ? "ACB ONE · iOS" : row.source === "ACB_EMAIL" ? "API tự động · ACB" : "Nhập tay";
+  const label = row.source === "ACB_IOS" ? "ACB ONE · iOS" : row.source === "ACB_EMAIL" ? "Email ACB" : "Nhập tay";
   const attributedTo = row.source === "ACB_IOS" && row.creatorName
     ? `Đối chiếu: ${row.creatorName}`
     : row.source === "ACB_EMAIL" || row.source === "ACB_IOS" ? "Hệ thống" : row.creatorName ?? "—";
@@ -46,7 +48,7 @@ function TransactionSource({ row }: { row: TransactionCollectionRow }) {
 
 function TransactionActions({ row, memberOptions }: { row: TransactionCollectionRow; memberOptions: Array<{ id: string; name: string }> }) {
   const automatic = row.source === "ACB_EMAIL" || row.source === "ACB_IOS";
-  return <Disclosure label="•••" triggerTooltip="Thao tác giao dịch" className="row-disclosure">{automatic && <p className="panel-note">Nguồn: <TransactionSource row={row} /><br />Nhận: {row.emailReceivedAt ? new Date(row.emailReceivedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}<br />Ghi nhận: {row.importedAt ? new Date(row.importedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}</p>}<MutationForm action={updateFundTransactionAction} className="form-stack compact"><input type="hidden" name="id" value={row.id} />{automatic && <label>Thành viên<select name="memberId" defaultValue={row.memberId ?? ""}>{memberOptions.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}<label>Số tiền<MoneyInput name="amount" defaultValue={row.amount} /></label><label>Ngày<input name="transactionDate" type="date" defaultValue={row.date} /></label><label>Ghi chú<input name="note" defaultValue={row.note ?? ""} /></label><SubmitButton>Lưu thay đổi</SubmitButton></MutationForm><MutationForm action={softDeleteFinancialAction} confirmMessage={`Xóa giao dịch ${row.direction === "IN" ? "thu" : "chi"} · ${row.memberName ?? row.categoryName ?? KIND_LABELS[row.kind]} · ${formatMoney(row.amount)} ngày ${formatDate(row.date)}? Số dư quỹ sẽ được tính lại.`}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="entity" value="transaction" />{automatic && <label>Lý do hủy<input name="reason" required maxLength={500} /></label>}<PendingButton className="button danger wide small" pendingLabel="Đang xóa…">Xóa giao dịch</PendingButton></MutationForm></Disclosure>;
+  return <Disclosure label="•••" triggerTooltip="Thao tác giao dịch" className="row-disclosure">{automatic && <p className="panel-note">Nguồn: <TransactionSource row={row} /><br />Nhận: {row.emailReceivedAt ? new Date(row.emailReceivedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}<br />Ghi nhận: {row.importedAt ? new Date(row.importedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}</p>}<MutationForm action={updateFundTransactionAction} className="form-stack compact"><input type="hidden" name="id" value={row.id} />{automatic && <label>Thành viên<select name="memberId" defaultValue={row.memberId ?? ""}>{memberOptions.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}<label>Số tiền<MoneyInput name="amount" defaultValue={row.amount} /></label><label>Ngày<input name="transactionDate" type="date" defaultValue={row.date} /></label><label>{row.kind === "ADJUSTMENT" ? "Lý do điều chỉnh" : "Ghi chú"}<input name="note" required={row.kind === "ADJUSTMENT"} defaultValue={row.note ?? ""} /></label><SubmitButton>Lưu thay đổi</SubmitButton></MutationForm><MutationForm action={softDeleteFinancialAction} confirmLabel="Xóa giao dịch" confirmMessage={`Xóa giao dịch ${row.direction === "IN" ? "thu" : "chi"} · ${row.memberName ?? row.categoryName ?? KIND_LABELS[row.kind]} · ${formatMoney(row.amount)} ngày ${formatDate(row.date)}? Số dư quỹ sẽ được tính lại.`}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="entity" value="transaction" />{automatic && <label>Lý do hủy<input name="reason" required maxLength={500} /></label>}<PendingButton className="button danger wide small" pendingLabel="Đang xóa…">Xóa giao dịch</PendingButton></MutationForm></Disclosure>;
 }
 
 function TransactionCard({ row, canManage, memberOptions }: {
@@ -88,7 +90,8 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
   const [kind, setKind] = useState("ALL");
   const [source, setSource] = useState("ALL");
   const [category, setCategory] = useState("ALL");
-  const [member, setMember] = useState("ALL");
+  const [member, setMember] = useState("");
+  const [resetKey, setResetKey] = useState(0);
   const [dateFrom, setDateFrom] = useState(defaultDateFrom);
   const [dateTo, setDateTo] = useState(defaultDateTo);
   const [sort, setSort] = useState("DATE_DESC");
@@ -96,8 +99,16 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
   const columns = useColumnVisibility("fcfund:transactions:columns", TRANSACTION_COLUMNS);
   const categories = useMemo(() => [...new Set(rows.flatMap((row) => row.categoryName ? [row.categoryName] : []))].sort((a, b) => a.localeCompare(b, "vi")), [rows]);
   const kinds = useMemo(() => [...new Set(rows.map((row) => row.kind))], [rows]);
-  const memberNames = useMemo(() => [...new Set(rows.flatMap((row) => row.memberName ? [row.memberName] : []))].sort((a, b) => a.localeCompare(b, "vi")), [rows]);
-  const advancedFilterCount = Number(category !== "ALL") + Number(member !== "ALL") + Number(source !== "ALL");
+  const filterMembers = useMemo(() => {
+    const byId = new Map<string, { id: string; name: string; code: string | null; avatarVersion: Date | null }>();
+    for (const row of rows) {
+      if (row.memberId && row.memberName) byId.set(row.memberId, {
+        id: row.memberId, name: row.memberName, code: row.memberCode, avatarVersion: row.avatarUpdatedAt,
+      });
+    }
+    return [...byId.values()].sort((a,b) => a.name.localeCompare(b.name, "vi"));
+  }, [rows]);
+  const filterCount = [direction, kind, category, source].filter(v => v !== "ALL").length + Number(!!member);
   const visible = useMemo(() => {
     const search = normalizeSearch(query);
     const result = rows.filter((row) => {
@@ -106,7 +117,7 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
       if (kind !== "ALL" && row.kind !== kind) return false;
       if (source !== "ALL" && row.source !== source) return false;
       if (category !== "ALL" && row.categoryName !== category) return false;
-      if (member !== "ALL" && row.memberName !== member) return false;
+      if (member && row.memberId !== member) return false;
       if (dateFrom && row.date < dateFrom) return false;
       if (dateTo && row.date > dateTo) return false;
       return true;
@@ -132,17 +143,22 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
       <article><span className="stat-icon green"><Icon name="wallet" /></span><div><small>Chênh lệch theo bộ lọc</small><strong className={totals.income - totals.expense < 0 ? "money-out" : "money-in"}>{formatMoney(totals.income - totals.expense)}</strong></div></article>
     </section>
     <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm nội dung, thành viên, danh mục..." count={visible.length} view={view} onViewChange={setView}>
-      <select value={direction} aria-label="Thu / Chi" onChange={(event) => setDirection(event.target.value)}><option value="ALL">Tất cả Thu/Chi</option><option value="IN">Khoản thu</option><option value="OUT">Khoản chi</option></select>
-      <select value={kind} aria-label="Loại giao dịch" onChange={(event) => setKind(event.target.value)}><option value="ALL">Mọi loại giao dịch</option>{kinds.map((value) => <option value={value} key={value}>{KIND_LABELS[value] ?? value}</option>)}</select>
       <CompactDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} today={defaultDateTo} onChange={(range) => { setDateFrom(range.dateFrom); setDateTo(range.dateTo); }} />
-      <Disclosure label={<><Icon name="list" /> <span>Bộ lọc thêm</span>{advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}</>} className="advanced-filters-disclosure">
-        <div className="advanced-filters-heading"><span className="eyebrow">Bộ lọc thêm</span><strong>Thu hẹp giao dịch</strong></div>
-        <div className="advanced-filters-fields">
+      <Disclosure label={<><Icon name="list" /> Bộ lọc{filterCount > 0 && <b>{filterCount}</b>}</>} className="toolbar-filters transaction-filters">
+        <div className="form-stack">
+          <label>Thu / Chi<select value={direction} aria-label="Thu / Chi" onChange={(event) => setDirection(event.target.value)}><option value="ALL">Tất cả Thu/Chi</option><option value="IN">Khoản thu</option><option value="OUT">Khoản chi</option></select></label>
+          <label>Loại giao dịch<select value={kind} aria-label="Loại giao dịch" onChange={(event) => setKind(event.target.value)}><option value="ALL">Mọi loại giao dịch</option>{kinds.map((value) => <option value={value} key={value}>{KIND_LABELS[value] ?? value}</option>)}</select></label>
           <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option><option value="MANUAL">Nhập tay</option><option value="ACB_EMAIL">API tự động · ACB</option><option value="ACB_IOS">ACB ONE · iOS</option></select></label>
           <label>Danh mục<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="ALL">Mọi danh mục</option>{categories.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label>Thành viên<select value={member} onChange={(event) => setMember(event.target.value)}><option value="ALL">Mọi thành viên</option>{memberNames.map((value) => <option key={value}>{value}</option>)}</select></label>
+          <SearchableMemberSelect key={resetKey} name="filterMember" options={filterMembers}
+            emptyLabel="Mọi thành viên" placeholder="Tìm tên hoặc mã…" defaultValue={member} onSelectionChange={setMember} />
+          <div className="form-actions">
+            <button type="button" className="button secondary" onClick={() => {
+              setCategory("ALL"); setKind("ALL"); setDirection("ALL"); setMember(""); setSource("ALL"); setResetKey(n => n + 1);
+            }}>Đặt lại</button>
+            <button type="button" className="button primary" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>Xem {visible.length} kết quả</button>
+          </div>
         </div>
-        <button type="button" className="button secondary wide" onClick={() => { setCategory("ALL"); setMember("ALL"); setSource("ALL"); }}>Xóa bộ lọc thêm</button>
       </Disclosure>
       <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="DATE_DESC">Mới nhất</option><option value="DATE_ASC">Cũ nhất</option><option value="AMOUNT_DESC">Tiền cao nhất</option><option value="AMOUNT_ASC">Tiền thấp nhất</option><option value="MEMBER">Tên thành viên</option></select>
       {view === "list" && <ColumnVisibilityMenu columns={TRANSACTION_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />}

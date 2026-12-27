@@ -64,7 +64,7 @@
 .debt-reminder-sticky { position: sticky !important; right: 0; min-width: 65px; width: 65px; text-align: center; background: #fff !important; z-index: 3; box-shadow: -2px 0 0 var(--line); }
 thead .debt-reminder-sticky { z-index: 5; background: #f7f9fb !important; }
 .debt-reminder-control { display: inline-flex; align-items: center; position: relative; }
-.debt-reminder-bell { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--brand-primary); background: #fff3f7; color: var(--brand-primary); cursor: pointer; }
+.debt-reminder-bell { display: inline-grid; place-items: center; width: var(--control-height); height: var(--control-height); border: 1px solid var(--brand-primary); background: #fff3f7; color: var(--brand-primary); cursor: pointer; }
 .debt-reminder-bell:disabled { opacity: .35; cursor: not-allowed; }
 .balance-period-card>header { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
 .debt-reminder-detail { max-width: 760px; padding: 22px; }
@@ -201,7 +201,7 @@ thead .debt-reminder-sticky { z-index: 5; background: #f7f9fb !important; }
   .notification-inbox { display: block; }
   .notification-filters { flex-direction: row; gap: 4px; padding: 10px 12px; overflow-x: auto; overflow-y: hidden; border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; overscroll-behavior-inline: contain; }
   .notification-filters::-webkit-scrollbar { display: none; }
-  .notification-filters a { flex: 0 0 auto; min-height: 36px; padding: 7px 11px; border: 1px solid transparent; border-bottom: 3px solid transparent; }
+  .notification-filters a { flex: 0 0 auto; min-height: var(--control-height); padding: 7px 11px; border: 1px solid transparent; border-bottom: 3px solid transparent; }
   .notification-filters a.active { border: 1px solid var(--line); border-bottom: 3px solid var(--brand-primary); }
   .notification-results-heading { display: none; }
   .notification-item { grid-template-columns: 34px minmax(0, 1fr); gap: 4px 10px; min-height: 82px; padding: 12px 14px; align-items: start; }

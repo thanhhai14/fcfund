@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Icon } from "./icon";
 import { MemberAvatar } from "./member-identity";
+import { minimumParticipantsForTeams, MINIMUM_SHARED_GOALKEEPERS } from "@/lib/team-roster-rules";
 import { TeamCountField } from "./team-count-field";
 import { playerPositionsLabel, playerStrengthLabel, type PlayerPosition, type PlayerStrength } from "@/lib/player-profile";
 import { ACTIVE_SEED_TIERS, matchSeedLabel, type StoredSeedTier } from "@/lib/seed-tier";
@@ -67,6 +68,10 @@ export function TeamDrawExperience({
   allowRegenerate?: boolean;
 }) {
   const router = useRouter();
+  const [teamCount, setTeamCount] = useState(defaultTeamCount);
+  const goalkeeperCandidates = participants.filter(player => player.goalkeeperAvailable).length;
+  const canDraw = Number.isInteger(teamCount) && teamCount >= 2 && goalkeeperCandidates >= MINIMUM_SHARED_GOALKEEPERS
+    && participants.length >= minimumParticipantsForTeams(teamCount, goalkeeperCandidates);
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<"loading" | "countdown" | "drawing" | "complete" | "error">("loading");
   const [countdown, setCountdown] = useState(3);
@@ -356,12 +361,12 @@ export function TeamDrawExperience({
     <form action={formAction} className="team-config-form" onSubmit={beginGeneration}>
       <input type="hidden" name="matchId" value={matchId} />
       <div className="team-config-fields">
-        <TeamCountField memberCount={participants.length} goalkeeperCandidates={participants.filter((participant) => participant.goalkeeperAvailable).length} defaultValue={defaultTeamCount} />
+        <TeamCountField memberCount={participants.length} goalkeeperCandidates={goalkeeperCandidates} teamCount={teamCount} setTeamCount={setTeamCount} />
         <label>Số trận gần nhất<input name="lookbackMatches" type="number" min="1" max="30" defaultValue={defaultLookbackMatches} required /></label>
       </div>
       <div className="team-config-actions">
         {latestDraw && <button className="button secondary" type="button" onClick={() => void play(latestDraw)}>{replayLabel}</button>}
-        <button className="button primary" type="submit" disabled={disabled || pending}>{pending ? "Đang cân bằng…" : hasTeams ? "Chia lại đội" : "Tạo đội cân bằng"}</button>
+        <button className="button primary" type="submit" disabled={disabled || pending || !canDraw}>{pending ? "Đang cân bằng…" : hasTeams ? "Chia lại đội" : "Tạo đội cân bằng"}</button>
       </div>
       {state && !state.ok && <p className="form-message error">{state.message}</p>}
     </form>

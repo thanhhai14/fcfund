@@ -1,8 +1,8 @@
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { sql, and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/db";
-import { activityLogs, avatars, chargeTypes, matches, matchParticipants, matchRsvps, matchTeamVersions, memberChargeAssignments, memberCharges, members } from "@/db/schema";
+import { activityLogs, avatars, chargeTypes, matches, matchParticipants, matchRsvps, matchTeamVersions, memberChargeAssignments, memberCharges, members, tournaments } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
 import { Disclosure } from "@/components/disclosure";
 import { Icon } from "@/components/icon";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/match-lifecycle";
 import { formatDate, formatMoney, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
+import { MatchCollection } from "@/components/match-collection";
 import { MatchFields } from "@/components/match-fields";
 import { MemberIdentity } from "@/components/member-identity";
 import { MatchRsvpDisclosure } from "@/components/match-rsvp-disclosure";
@@ -27,7 +28,7 @@ import { hideMatchAction, remindMatchRsvpAction, restoreHiddenMatchAction, setMy
 
 export const metadata = { title: "Trận đấu" };
 
-export default async function MatchesPage({ searchParams }: { searchParams: Promise<{ rsvp?: string; hidden?: string }> }) {
+export default async function MatchesPage({ searchParams }: { searchParams: Promise<{ rsvp?: string; manage?: string; hidden?: string }> }) {
   const params = await searchParams;
   const user = await requireUser();
   if (!(await can(PERMISSIONS.MATCHES_VIEW))) redirect("/dashboard");
@@ -37,6 +38,13 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   const canManageTeams = await can(PERMISSIONS.MATCH_TEAMS_MANAGE);
   const canViewTeams = await can(PERMISSIONS.MATCH_TEAMS_VIEW);
   const canAccessTeams = canViewTeams || canManageTeams;
+
+  const showCups = !showHidden && await can(PERMISSIONS.TOURNAMENTS_VIEW);
+  const manageCups = showCups && await can(PERMISSIONS.TOURNAMENTS_MANAGE);
+  const cups = showCups ? await db.select({
+    id: tournaments.id, title: tournaments.title, date: tournaments.startsOn,
+  }).from(tournaments).where(and(eq(tournaments.clubId, user.clubId),
+    manageCups ? undefined : sql`${tournaments.state}->>'confirmed' = 'true'`)) : [];
 
   const matchRows = await db.select().from(matches)
     .where(and(
@@ -212,7 +220,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
                     playedOn={todayInTimezone()}
                     autoChargeKeys={autoChargeKeysForDate(todayInTimezone())}
                   />
-                  <div className="form-actions"><SubmitButton>Tạo trận và phát sinh</SubmitButton></div>
+                  <div className="form-actions"><SubmitButton>Tạo trận và khoản phải thu</SubmitButton></div>
                 </MutationForm>
               </Disclosure>
             )}
@@ -220,7 +228,10 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
         ) : undefined}
       />
 
-      <section className="match-grid">
+      {(matchRows.length > 0 || !showHidden) && <MatchCollection cups={cups} hiddenOnly={showHidden} today={todayInTimezone()} items={matchRows.map(match => ({
+        date: match.playedOn, note: match.note, status: lifecycleByMatch.get(match.id)!.lifecycle,
+        count: participantMap.get(match.id)?.length ?? 0,
+      }))}>
         {matchRows.map((match) => {
           const lifecycle = lifecycleByMatch.get(match.id)!;
           const participantPreviews = participantMap.get(match.id) ?? [];
@@ -236,13 +247,13 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
                 <div className="match-info">
                   <span className="category-pill"><Icon name="ban" /> Đã ẩn</span>
                   <h2>{match.note || `Trận ngày ${formatDate(match.playedOn)}`}</h2>
-                  <p>{participantPreviews.length} người tham gia · Ẩn khỏi danh sách, Dashboard và đội hình công khai.</p>
+                  <p>{participantPreviews.length} người tham gia · Ẩn khỏi danh sách, Tổng quan và đội hình công khai.</p>
                 </div>
                 <div className="match-card-side">
                   <div className="match-actions">
                     <MutationForm action={restoreHiddenMatchAction}>
                       <input type="hidden" name="matchId" value={match.id} />
-                      <ConfirmSubmitButton message="Khôi phục trận này về giao diện? Khoản thu sẽ không thay đổi.">
+                      <ConfirmSubmitButton className="button secondary" confirmLabel="Khôi phục" message={`Khôi phục trận ngày ${formatDate(match.playedOn)} vào danh sách? Khoản thu sẽ không thay đổi.`}>
                         <Icon name="eye" /> Khôi phục
                       </ConfirmSubmitButton>
                     </MutationForm>
@@ -265,7 +276,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
             : lifecycle.lifecycle === "TEAM_DRAFT"
               ? (canManageTeams ? "Tiếp tục chia đội" : "Xem đội")
               : lifecycle.lifecycle === "TEAM_CONFIRMED"
-                ? (canManageTeams ? "Xem / chỉnh đội" : "Xem đội")
+                ? (canManageTeams ? "Quản lý đội hình" : "Xem đội")
                 : lifecycle.lifecycle === "RESULT_RECORDED"
                   ? "Xem đội hình"
                   : "Đã hủy";
@@ -293,18 +304,73 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
                 <span>Tháng {new Date(`${match.playedOn}T00:00:00`).getMonth() + 1}</span>
               </div>
               <div className="match-info">
-                <span className="category-pill"><Icon name="futbol" /> {isCancelled ? "Đã hủy" : "Trận giao hữu"}</span>
+                <span className="category-pill"><Icon name="futbol" /> {isCancelled ? "Đã hủy" : lifecycle.lifecycle === "OPEN" ? "Chưa chia đội" : lifecycle.lifecycle === "TEAM_DRAFT" ? "Đội hình nháp" : lifecycle.lifecycle === "TEAM_CONFIRMED" ? "Đã chốt đội" : "Đã có kết quả"}</span>
                 <h2>{match.note || `Trận ngày ${formatDate(match.playedOn)}`}</h2>
-                <p>{participantPreviews.length} người tham gia · {rsvpMembers.filter((member) => member.status === "NOT_GOING").length} không đi · {rsvpMembers.filter((member) => member.status === null).length} chưa trả lời</p>
+                <p>{participantPreviews.length} người tham gia · {rsvpMembers.filter(member => member.goalkeeperAvailable).length} có thể làm GK · {rsvpMembers.filter((member) => member.status === "NOT_GOING").length} không đi · {rsvpMembers.filter((member) => member.status === null).length} chưa trả lời</p>
                 {!!participantPreviews.length && <div className="match-participant-preview">
                   {participantPreviews.slice(0, 4).map((participant, index) => <MemberIdentity memberId={participant.memberId} name={participant.name} avatarVersion={participant.avatarUpdatedAt} compact key={participant.memberId ?? `${participant.name}-${index}`} />)}
                   {participantPreviews.length > 4 && <span className="match-participant-more">+{participantPreviews.length - 4}</span>}
                 </div>}
               </div>
               <div className="match-card-side">
-                <div className="match-charge">
-                  <small>Khoản thu phát sinh</small>
-                  <strong>{formatMoney(chargeMap.get(match.id) ?? 0)}</strong>
+                <div className="match-card-tools">
+                  <div className="match-charge">
+                    <small>Khoản phát sinh</small>
+                    <strong>{formatMoney(chargeMap.get(match.id) ?? 0)}</strong>
+                  </div>
+                  {canManageMatches && (!isCancelled || isAdmin) && (
+                    <Disclosure className="match-options" defaultOpen={params.manage === match.id} label="•••" triggerTooltip={`Thao tác trận ${formatDate(match.playedOn)}`}>
+                      {!isCancelled && (
+                        <Disclosure label={<><Icon name="edit" /> Chỉnh sửa trận</>} className="match-edit-disclosure match-popover">
+                          <MutationForm action={updateMatchAction} className="form-stack" closeDisclosureOnSuccess>
+                            <input type="hidden" name="id" value={match.id} />
+                            <MatchFields
+                              memberRows={memberRows}
+                              occurrenceTypes={occurrenceTypes}
+                              playedOn={match.playedOn}
+                              note={match.note ?? ""}
+                              initialParticipantIds={[...(participantIdMap.get(match.id) ?? new Set<string>())]}
+                              initialChargeQuantities={Object.fromEntries(chargeQuantityMap.get(match.id) ?? new Map<string, number>())}
+                              autoChargeKeys={autoChargeKeysForDate(match.playedOn)}
+                              lockParticipants={structuralEditLocked}
+                              lockPlayedOn={structuralEditLocked}
+                              lockedChargeTypeIds={resultChargeTypeId ? [resultChargeTypeId] : []}
+                            />
+                            <div className="form-actions">
+                              {lifecycle.lifecycle === "TEAM_DRAFT" && lifecycle.hasDraftDraw && user.role === "ADMIN" ? (
+                                <ConfirmSubmitButton
+                                  message="Đội hình nháp đã được bốc thăm. Nếu bạn thay đổi ngày hoặc người tham gia, toàn bộ bản nháp và kết quả bốc thăm hiện tại sẽ bị xóa. Tiếp tục lưu?"
+                                  className="button primary"
+                                >
+                                  Lưu và xóa bản nháp
+                                </ConfirmSubmitButton>
+                              ) : (
+                                <SubmitButton>Lưu trận và cập nhật khoản thu</SubmitButton>
+                              )}
+                            </div>
+                          </MutationForm>
+                        </Disclosure>
+                      )}
+                      {isAdmin && (
+                        <MutationForm action={hideMatchAction}>
+                          <input type="hidden" name="matchId" value={match.id} />
+                          <ConfirmSubmitButton className="button secondary" confirmLabel="Ẩn trận"
+                            message={`Ẩn trận ngày ${formatDate(match.playedOn)} khỏi danh sách, Tổng quan và đội hình công khai? Các khoản thu vẫn được giữ. Bạn có thể khôi phục trong Trận đã ẩn.`}>
+                            <Icon name="ban" /> Ẩn trận
+                          </ConfirmSubmitButton>
+                        </MutationForm>
+                      )}
+                      {!isCancelled && (canCancelMatch(lifecycle) ? (
+                        <form action={deleteMatchAction}>
+                          <input type="hidden" name="id" value={match.id} />
+                          <ConfirmSubmitButton className="button danger" confirmLabel="Hủy trận"
+                            message={`Hủy trận ngày ${formatDate(match.playedOn)} và toàn bộ khoản phải thu, phạt phát sinh từ trận này?`}>
+                            <Icon name="trash" /> Hủy trận
+                          </ConfirmSubmitButton>
+                        </form>
+                      ) : <small>Chỉ có thể hủy trận sau khi hủy kết quả.</small>)}
+                    </Disclosure>
+                  )}
                 </div>
                 <div className="match-actions">
                     <MatchRsvpDisclosure
@@ -320,75 +386,20 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
                       action={setMyMatchRsvpAction}
                       reminderAction={remindMatchRsvpAction}
                     />
-                    {canAccessTeams && (isCancelled
-                      ? <button type="button" className="match-team-link" disabled title="Trận đã hủy"><Icon name="people-group" /> {teamLabel}</button>
-                      : <Link href={`/matches/${match.id}/teams`} className="match-team-link"><Icon name="people-group" /> {teamLabel}</Link>)}
-                    <Link href={`/matches/${match.id}`} className="match-view-link"><Icon name="eye" /> Xem</Link>
-                    {canManageMatches && <>
-                    {isCancelled ? (
-                      <button type="button" className="button secondary small" disabled title="Trận đã hủy"><Icon name="edit" /> Sửa</button>
-                    ) : (
-                      <Disclosure label={<><Icon name="edit" /> Sửa</>} className="match-edit-disclosure match-popover">
-                        <MutationForm action={updateMatchAction} className="form-stack" closeDisclosureOnSuccess>
-                          <input type="hidden" name="id" value={match.id} />
-                          <MatchFields
-                            memberRows={memberRows}
-                            occurrenceTypes={occurrenceTypes}
-                            playedOn={match.playedOn}
-                            note={match.note ?? ""}
-                            initialParticipantIds={[...(participantIdMap.get(match.id) ?? new Set<string>())]}
-                            initialChargeQuantities={Object.fromEntries(chargeQuantityMap.get(match.id) ?? new Map<string, number>())}
-                            autoChargeKeys={autoChargeKeysForDate(match.playedOn)}
-                            lockParticipants={structuralEditLocked}
-                            lockPlayedOn={structuralEditLocked}
-                            lockedChargeTypeIds={resultChargeTypeId ? [resultChargeTypeId] : []}
-                          />
-                          <div className="form-actions">
-                            {lifecycle.lifecycle === "TEAM_DRAFT" && lifecycle.hasDraftDraw && user.role === "ADMIN" ? (
-                              <ConfirmSubmitButton
-                                message="Đội hình nháp đã được bốc thăm. Nếu bạn thay đổi ngày hoặc người tham gia, toàn bộ bản nháp và kết quả bốc thăm hiện tại sẽ bị xóa. Tiếp tục lưu?"
-                                className="button primary"
-                              >
-                                Lưu và xóa bản nháp
-                              </ConfirmSubmitButton>
-                            ) : (
-                              <SubmitButton>Lưu trận và cập nhật khoản thu</SubmitButton>
-                            )}
-                          </div>
-                        </MutationForm>
-                      </Disclosure>
+                    {canAccessTeams && !isCancelled && (
+                      <Link href={`/matches/${match.id}/teams`} className="match-team-link"><Icon name="people-group" /> {teamLabel}</Link>
                     )}
-                    {isCancelled ? (
-                      <button type="button" className="button danger small" disabled><Icon name="trash" /> Đã hủy</button>
-                    ) : canCancelMatch(lifecycle) ? (
-                      <form action={deleteMatchAction}>
-                        <input type="hidden" name="id" value={match.id} />
-                        <ConfirmSubmitButton message="Hủy trận này và toàn bộ khoản thu/phạt phát sinh từ trận?">
-                          <Icon name="trash" /> Hủy trận
-                        </ConfirmSubmitButton>
-                      </form>
-                    ) : (
-                      <button type="button" className="button danger small" disabled title="Hãy hủy kết quả trước khi hủy trận"><Icon name="trash" /> Hủy trận</button>
-                    )}
-                    {isAdmin && (
-                      <MutationForm action={hideMatchAction}>
-                        <input type="hidden" name="matchId" value={match.id} />
-                        <ConfirmSubmitButton
-                          message="Ẩn hoàn toàn trận này khỏi giao diện? Các khoản thu hiện có sẽ được giữ nguyên."
-                          className="button secondary small"
-                        >
-                          <Icon name="ban" /> Ẩn trận
-                        </ConfirmSubmitButton>
-                      </MutationForm>
-                    )}
-                    </>}
+                    <Link href={`/matches/${match.id}`} className="match-view-link">
+                      <Icon name="eye" /> {lifecycle.lifecycle === "RESULT_RECORDED" ? "Xem kết quả"
+                        : lifecycle.lifecycle === "TEAM_CONFIRMED" && canManageTeams ? "Nhập kết quả" : "Chi tiết"}
+                    </Link>
                   </div>
               </div>
             </article>
           );
         })}
-        {!matchRows.length && <div className="panel empty-state"><span><Icon name={showHidden ? "ban" : "futbol"} /></span><h3>{showHidden ? "Không có trận đã ẩn" : "Chưa có trận nào"}</h3><p>{showHidden ? "Các trận Admin ẩn khỏi giao diện sẽ xuất hiện tại đây để có thể khôi phục." : "Tạo trận đầu tiên để ghi người tham gia và khoản thu lẻ."}</p></div>}
-      </section>
+      </MatchCollection>}
+      {!matchRows.length && showHidden && <div className="panel empty-state"><span><Icon name="ban" /></span><h3>Không có trận đã ẩn</h3><p>Các trận Admin ẩn khỏi giao diện sẽ xuất hiện tại đây để có thể khôi phục.</p></div>}
     </>
   );
 }

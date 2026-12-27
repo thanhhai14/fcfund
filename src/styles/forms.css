@@ -65,7 +65,11 @@
 
 
 .row-disclosure>summary {
-  width: 30px;
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  min-height: var(--control-height);
+  border-radius: var(--control-radius);
   text-align: center;
   font-weight: 800;
   color: var(--muted);

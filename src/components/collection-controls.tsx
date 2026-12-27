@@ -143,6 +143,7 @@ export function CollectionToolbar({
   placeholder = "Tìm kiếm...",
   count,
   countLabel,
+  viewActions,
   children,
   view,
   onViewChange,
@@ -152,6 +153,7 @@ export function CollectionToolbar({
   placeholder?: string;
   count: number;
   countLabel?: string;
+  viewActions?: React.ReactNode;
   children?: React.ReactNode;
   view?: CollectionView;
   onViewChange?: (view: CollectionView) => void;
@@ -175,6 +177,7 @@ export function CollectionToolbar({
         </div>
         <div className="collection-filters"><ToolbarFilters count={count}>{items.filter(item => item !== columns)}</ToolbarFilters></div>
         <span className="collection-count" role="status">{countLabel ?? `${count} kết quả`}</span>
+        {viewActions}
         {view && onViewChange && (
           <div className="view-actions">
             {columns}

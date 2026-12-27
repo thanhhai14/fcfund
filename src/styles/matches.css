@@ -226,6 +226,48 @@
   font-weight: 900;
 }
 
+.match-card-tools, .match-roster-guide {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.match-roster-guide {
+  padding: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+.match-options > summary {
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.match-options > summary:hover, .match-options[open] > summary {
+  color: var(--brand-primary-strong);
+  background: var(--brand-surface);
+}
+
+.match-options > .ui-modal { width: min(360px, 100% - 24px); }
+.match-options > .ui-modal > .ui-modal-body > .ui-modal-scroll {
+  display: grid;
+  gap: var(--space-3);
+  --match-action-height: var(--control-height);
+}
+.match-options .match-edit-disclosure > summary,
+.match-options > .ui-modal > .ui-modal-body > .ui-modal-scroll > form > .submit-button {
+  width: 100%;
+}
+
 .match-charge {
   text-align: right;
 }
@@ -242,6 +284,7 @@
 }
 
 .match-card-side {
+  container: match-side / inline-size;
   display: grid;
   gap: 11px;
   justify-items: end;
@@ -249,29 +292,24 @@
 
 .match-actions {
   --match-action-height: var(--control-height);
+  width: 100%;
   display: grid;
   align-items: center;
   gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.match-actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container match-side (min-width: 445px) {
+  .match-actions:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .match-actions > :last-child:nth-child(3) { grid-column: auto; }
 }
 
-@media (min-width: 1025px) {
-  .match-actions {
-    width: 100%;
-    /* The 570px side panel fits at most three columns. */
-    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
-  }
-
-  .match-actions:has(> :nth-child(4):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .match-actions > :is(a, button),
-  .match-actions > details > summary,
-  .match-actions > form > button {
-    width: 100%;
-    white-space: normal;
-    text-align: center;
-  }
+.match-actions > :is(a, button),
+.match-actions > details > summary,
+.match-actions > form > button {
+  width: 100%;
+  text-align: center;
+  white-space: normal;
 }
 
 .match-edit-disclosure>summary,
@@ -314,11 +352,6 @@
 .match-edit-disclosure>summary {
   color: var(--blue);
   background: color-mix(in srgb, var(--blue) 8%, white);
-}
-
-.match-actions>form>.button {
-  color: var(--red);
-  background: color-mix(in srgb, var(--red) 8%, white);
 }
 
 .match-actions>form,

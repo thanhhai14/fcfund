@@ -6,12 +6,14 @@ import { confirmAction } from "./ui-feedback";
 export function ConfirmSubmitButton({
   children,
   message,
+  confirmLabel,
   className = "button danger small",
   pendingLabel = "Đang xử lý…",
   ariaLabel,
 }: {
   children: React.ReactNode;
   message: string;
+  confirmLabel?: string;
   className?: string;
   pendingLabel?: React.ReactNode;
   ariaLabel?: string;
@@ -30,7 +32,7 @@ export function ConfirmSubmitButton({
         event.preventDefault();
         const button = event.currentTarget;
         if (!button.form?.reportValidity()) return;
-        if (await confirmAction(message) && button.isConnected && !button.disabled)
+        if (await confirmAction(message, confirmLabel) && button.isConnected && !button.disabled)
           button.form?.requestSubmit(button);
       }}
     >

@@ -93,16 +93,27 @@
 }
 
 .report-export-icon-button {
-  width: 36px;
-  height: 36px;
+  width: var(--control-height);
+  height: var(--control-height);
   padding: 0 !important;
   color: var(--brand-primary) !important;
   border-color: var(--brand-primary) !important;
 }
 
+.balance-share > summary {
+  display: grid;
+  place-items: center;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid var(--forest-900);
+  border-radius: var(--control-radius);
+  min-height: var(--control-height);
+}
+.balance-share > summary::-webkit-details-marker { display: none; }
+.balance-share > summary,
 .report-share-icon-button {
-  width: 36px;
-  height: 36px;
+  width: var(--control-height);
+  height: var(--control-height);
   padding: 0 !important;
   color: var(--forest-900) !important;
   background: var(--forest-50) !important;
@@ -124,9 +135,9 @@
 }
 
 .month-controls>a {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: var(--control-height);
+  height: var(--control-height);
+  flex: 0 0 var(--control-height);
   display: grid;
   place-items: center;
   background: var(--forest-900);
@@ -157,7 +168,7 @@
 
 .balance-period-controls select {
   width: 138px;
-  height: 36px;
+  height: var(--control-height);
   flex: 0 1 138px;
   padding: 7px 28px 7px 10px;
   white-space: nowrap;
@@ -166,7 +177,7 @@
 .compact-month-picker {
   position: relative;
   width: 92px;
-  height: 36px;
+  height: var(--control-height);
   flex: 0 0 92px;
   display: flex;
   align-items: center;
@@ -206,7 +217,7 @@
 }
 
 .report-view-button {
-  height: 36px;
+  height: var(--control-height);
   padding: 7px 13px !important;
   color: white !important;
   background: var(--brand-primary) !important;

@@ -23,8 +23,9 @@ export function CompactDateRangeFilter({
   dateFrom,
   dateTo,
   today,
+  heading = "Lọc theo ngày phát sinh",
   onChange,
-}: DateRange & { today: string; onChange: (range: DateRange) => void }) {
+}: DateRange & { today: string; heading?: string; onChange: (range: DateRange) => void }) {
   const [draftFrom, setDraftFrom] = useState(dateFrom);
   const [draftTo, setDraftTo] = useState(dateTo);
   const invalid = Boolean(draftFrom && draftTo && draftFrom > draftTo);
@@ -47,7 +48,7 @@ export function CompactDateRangeFilter({
     <Disclosure label={<><Icon name="calendar" /><span>{label}</span></>} className="compact-date-range-disclosure">
       <div className="date-range-heading">
         <span className="eyebrow">Khoảng thời gian</span>
-        <strong>Lọc theo ngày phát sinh</strong>
+        <strong>{heading}</strong>
       </div>
       <div className="date-range-presets">
         <button type="button" onClick={(event) => apply({ dateFrom: today, dateTo: today }, event.currentTarget)}>Hôm nay</button>

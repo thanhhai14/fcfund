@@ -21,6 +21,7 @@ export function SearchableMemberSelect({
   emptyLabel,
   defaultValue = "",
   required = false,
+  onSelectionChange,
 }: {
   name: string;
   options: MemberSelectOption[];
@@ -29,6 +30,7 @@ export function SearchableMemberSelect({
   emptyLabel?: string;
   defaultValue?: string;
   required?: boolean;
+  onSelectionChange?: (id: string) => void;
 }) {
   const initial = options.find((option) => option.id === defaultValue);
   const [selectedId, setSelectedId] = useState(initial?.id ?? "");
@@ -64,6 +66,7 @@ export function SearchableMemberSelect({
 
   function choose(option: MemberSelectOption) {
     setSelectedId(option.id);
+    onSelectionChange?.(option.id);
     setQuery(option.id ? option.name : "");
     inputRef.current?.focus({ preventScroll: true });
     setActive(-1);
@@ -83,7 +86,7 @@ export function SearchableMemberSelect({
           aria-activedescendant={open && visible[active] ? id + "-" + active : undefined}
           ref={inputRef} value={query} placeholder={placeholder} autoComplete="off"
           required={required}
-          onChange={event => { setQuery(event.target.value); setSelectedId(""); setActive(-1); setOpen(true); }}
+          onChange={event => { setQuery(event.target.value); setSelectedId(""); onSelectionChange?.(""); setActive(-1); setOpen(true); }}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return;

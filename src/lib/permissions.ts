@@ -49,3 +49,12 @@ export async function requirePermission(permission: PermissionKey) {
 export async function canManageDefaultSeeds(role: string) {
   return (role === "ADMIN" || role === "ORGANIZER") && await can(PERMISSIONS.MATCH_SEED_MANAGE);
 }
+
+export async function canViewMyFund(memberId: string | null) {
+  if (!memberId) return false;
+  const [ownCharges, allCharges, ownPayments, allPayments] = await Promise.all([
+    can(PERMISSIONS.CHARGES_VIEW_OWN), can(PERMISSIONS.CHARGES_VIEW_ALL),
+    can(PERMISSIONS.PAYMENTS_VIEW_OWN), can(PERMISSIONS.PAYMENTS_VIEW_ALL),
+  ]);
+  return (ownCharges || allCharges) && (ownPayments || allPayments);
+}

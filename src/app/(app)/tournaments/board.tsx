@@ -263,8 +263,24 @@ export function Board({
   const tabs = ["Lịch đấu", ...(tables.length ? ["BXH"] : []), "Đội hình", "Thống kê", "Điều lệ"];
   const r = t.rules;
   const regulations = <TournamentRegulations t={t} manage={manage} action={action} revision={revision} />;
+  const nextGame = manage && !complete ? games.find(game => !game.result && game.sides.every(side => side >= 0)
+    && !eligibility(t, games, game).blocked) : undefined;
+  const steps = ["Thành viên", "Seed và bốc thăm", "Chốt đội hình", "Xếp lịch", "Ghi kết quả", "Hoàn thành"];
+  const step = !t.roster.length ? 0 : !t.teams.length ? 1 : !t.confirmed ? 2 : !t.order.length ? 3 : complete ? 5 : 4;
+  const progress = manage && <section className="cup-progress" aria-label="Các bước tổ chức giải">
+    <ol>{steps.map((name, i) => <li key={name} aria-current={i === step ? "step" : undefined}
+      className={i < step ? "done" : ""}><span>{i < step ? "✓" : i + 1}</span>{name}</li>)}</ol>
+    {nextGame && <div className="cup-line">
+      <span>Có thể nhập kết quả · {nextGame.round}: <CupTeamName team={t.teams[nextGame.sides[0]]} index={nextGame.sides[0]} /> – <CupTeamName team={t.teams[nextGame.sides[1]]} index={nextGame.sides[1]} /></span>
+      <button type="button" className="button secondary" onClick={() => {
+        setActive(nextGame);
+        dialog.current?.showModal();
+      }}>Nhập kết quả</button>
+    </div>}
+  </section>;
   const renderSetup = (content: React.ReactNode) => (
     <div className="cup-stack">
+      {progress}
       <nav className="cup-tabs" aria-label="Chuẩn bị giải">
         <button type="button" aria-pressed={tab !== "Điều lệ"} onClick={() => setTab("Lịch đấu")}>Chuẩn bị giải</button>
         <button type="button" aria-pressed={tab === "Điều lệ"} onClick={() => setTab("Điều lệ")}>Điều lệ</button>
@@ -380,10 +396,11 @@ export function Board({
           {Object.keys(t.results).length} / {games.length} trận
         </b>
       </div>
+      {progress}
       <nav className="cup-tabs">
         {tabs.map((label) => (
           <button key={label} aria-pressed={label === tab} onClick={() => setTab(label)}>
-            {label}
+            {label === "BXH" ? "Bảng xếp hạng" : label === "Lịch đấu" ? "Lịch thi đấu" : label}
           </button>
         ))}
       </nav>
@@ -507,7 +524,8 @@ export function Board({
               {admin && (
                 <SettingsGroup title="Đính chính kết quả" icon="edit"
                   description="Hủy kết quả hiện tại để nhập lại">
-                  <MutationForm action={action}>
+                  <MutationForm action={action} confirmLabel="Hủy kết quả"
+                    confirmMessage={`Hủy kết quả ${active.round}?\n${t.teams[active.sides[0]].name} ${result.score.join(" – ")} ${t.teams[active.sides[1]].name}\nBàn thắng, kiến tạo và thẻ của trận này sẽ bị xóa. Tiền phạt, án treo giò và xếp hạng hoặc nhánh đấu sẽ được tính lại.`}>
                     <input type="hidden" name="game" value={active.id} />
                     <input type="hidden" name="op" value="undo" />
                     <SubmitButton variant="danger">Hủy kết quả để nhập lại</SubmitButton>

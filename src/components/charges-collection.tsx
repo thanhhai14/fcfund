@@ -29,7 +29,7 @@ export type ChargeCollectionRow = {
 
 const SOURCE_LABELS: Record<string, string> = { AUTO_MONTHLY: "Theo tháng", MANUAL: "Nhập tay", MATCH: "Trận đấu", ADJUSTMENT: "Điều chỉnh" };
 const CHARGE_COLUMNS: CollectionColumn[] = [
-  { id: "member", label: "Thành viên", required: true }, { id: "source", label: "Nguồn" },
+  { id: "member", label: "Thành viên", required: true }, { id: "source", label: "Nguồn phát sinh" },
   { id: "date", label: "Ngày" }, { id: "type", label: "Loại thu" },
   { id: "quantity", label: "Số lượng" }, { id: "amount", label: "Số tiền" },
 ];
@@ -51,7 +51,7 @@ function ChargeActions({ row }: { row: ChargeCollectionRow }) {
       <label>Ghi chú<input name="note" defaultValue={row.note ?? ""} /></label>
       <SubmitButton>Lưu thay đổi</SubmitButton>
     </MutationForm>
-    <MutationForm action={softDeleteFinancialAction} confirmMessage={`Xóa khoản ${row.typeName} của ${row.memberName} · ${formatMoney(row.totalAmount)} ngày ${formatDate(row.date)}? Công nợ sẽ được tính lại.`}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="entity" value="charge" /><PendingButton className="button danger wide small" pendingLabel="Đang xóa…">Xóa khoản này</PendingButton></MutationForm>
+    <MutationForm action={softDeleteFinancialAction} confirmLabel="Xóa khoản phải thu" confirmMessage={`Xóa khoản ${row.typeName} của ${row.memberName} · ${formatMoney(row.totalAmount)} ngày ${formatDate(row.date)}? Công nợ sẽ được tính lại.`}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="entity" value="charge" /><PendingButton className="button danger wide small" pendingLabel="Đang xóa…">Xóa khoản này</PendingButton></MutationForm>
   </Disclosure>;
 }
 
@@ -87,14 +87,19 @@ export function ChargesCollection({ rows, canManage, defaultDateFrom, defaultDat
   }, [dateFrom, dateTo, query, rows, sort, source, type]);
 
   return <>
+    <section className="mini-stat-grid" aria-label="Khoản phải thu theo bộ lọc" aria-live="polite">
+      <article><span className="stat-icon green"><Icon name="receipt" /></span><div><small>Khoản theo bộ lọc</small><strong>{visible.length}</strong></div></article>
+      <article><span className="stat-icon orange"><Icon name="coins" /></span><div><small>Tổng phát sinh theo bộ lọc</small><strong>{formatMoney(visible.reduce((sum, row) => sum + row.totalAmount, 0))}</strong></div></article>
+      <article><span className="stat-icon green"><Icon name="users" /></span><div><small>Thành viên có phát sinh</small><strong>{new Set(visible.map(row => row.memberId)).size}</strong></div></article>
+    </section>
     <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm thành viên hoặc ghi chú..." count={visible.length} view={view} onViewChange={setView}>
       <select value={type} aria-label="Loại thu" onChange={(event) => setType(event.target.value)}><option value="ALL">Mọi loại thu</option>{types.map((name) => <option key={name}>{name}</option>)}</select>
-      <select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
+      <select value={source} aria-label="Nguồn phát sinh" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option>{Object.entries(SOURCE_LABELS).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>
       <CompactDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} today={defaultDateTo} onChange={(range) => { setDateFrom(range.dateFrom); setDateTo(range.dateTo); }} />
       <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="DATE_DESC">Mới nhất</option><option value="DATE_ASC">Cũ nhất</option><option value="NAME">Tên thành viên</option><option value="AMOUNT_DESC">Tiền cao nhất</option><option value="AMOUNT_ASC">Tiền thấp nhất</option><option value="QUANTITY">Số lần nhiều nhất</option></select>
       {view === "list" && <ColumnVisibilityMenu columns={CHARGE_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} />}
     </CollectionToolbar>
-    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><div className="data-table-wrap"><table className="data-table charges-list-table"><thead><tr><th>Thành viên</th>{columns.isVisible("source") && <th>Nguồn</th>}{columns.isVisible("date") && <th>Ngày</th>}{columns.isVisible("type") && <th>Loại thu</th>}{columns.isVisible("quantity") && <th className="align-right">Số lượng</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /></td>{columns.isVisible("source") && <td>{SOURCE_LABELS[row.source] ?? row.source}</td>}{columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{columns.isVisible("type") && <td><ChargeTypeBadge row={row} /></td>}{columns.isVisible("quantity") && <td className="align-right">×{row.quantity}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className="money-out">{formatMoney(row.totalAmount)}</strong></td>}{canManage && <td><ChargeActions row={row} /></td>}</tr>)}</tbody></table></div></article> : <div className="financial-card-grid">{visible.map((row) => <article className="financial-card" key={row.id}><header><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} secondary={`${SOURCE_LABELS[row.source] ?? row.source} · ${formatDate(row.date)}`} />{canManage && <ChargeActions row={row} />}</header><ChargeTypeBadge row={row} /><p>{row.note || "Không có ghi chú"}</p><footer><span>{row.quantity} × {formatMoney(row.unitAmount)}</span><strong className="money-out">{formatMoney(row.totalAmount)}</strong></footer></article>)}</div>}
+    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><div className="data-table-wrap"><table className="data-table charges-list-table"><thead><tr><th>Thành viên</th>{columns.isVisible("source") && <th>Nguồn phát sinh</th>}{columns.isVisible("date") && <th>Ngày</th>}{columns.isVisible("type") && <th>Loại thu</th>}{columns.isVisible("quantity") && <th className="align-right">Số lượng</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /></td>{columns.isVisible("source") && <td>{SOURCE_LABELS[row.source] ?? row.source}</td>}{columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{columns.isVisible("type") && <td><ChargeTypeBadge row={row} /></td>}{columns.isVisible("quantity") && <td className="align-right">×{row.quantity}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className="money-out">{formatMoney(row.totalAmount)}</strong></td>}{canManage && <td><ChargeActions row={row} /></td>}</tr>)}</tbody></table></div></article> : <div className="financial-card-grid">{visible.map((row) => <article className="financial-card" key={row.id}><header><MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} secondary={`${SOURCE_LABELS[row.source] ?? row.source} · ${formatDate(row.date)}`} />{canManage && <ChargeActions row={row} />}</header><ChargeTypeBadge row={row} /><p>{row.note || "Không có ghi chú"}</p><footer><span>{row.quantity} × {formatMoney(row.unitAmount)}</span><strong className="money-out">{formatMoney(row.totalAmount)}</strong></footer></article>)}</div>}
     {!visible.length && <div className="panel collection-empty">Không có khoản phải thu phù hợp.</div>}
   </>;
 }

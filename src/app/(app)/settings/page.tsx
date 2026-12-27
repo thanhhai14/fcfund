@@ -243,7 +243,7 @@ export default async function SettingsPage() {
                   </form>
                   <div className="account-actions">
                     <form action={saveUserPoliciesAction}><input type="hidden" name="userId" value={account.id} /><input type="hidden" name="mode" value="default" /><PendingButton className="button secondary small" pendingLabel="Đang áp dụng…">Dùng quyền theo vai trò</PendingButton></form>
-                    <MutationForm confirmMessage={`Đặt lại mật khẩu của ${account.displayName}? Mật khẩu hiện tại sẽ không còn dùng được.`} action={resetPasswordAction}><input type="hidden" name="userId" value={account.id} /><SubmitButton variant="danger" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</SubmitButton></MutationForm>
+                    <MutationForm confirmLabel="Đặt lại mật khẩu" confirmMessage={`Đặt lại mật khẩu của ${account.displayName}? Mật khẩu hiện tại sẽ không còn dùng được.`} action={resetPasswordAction}><input type="hidden" name="userId" value={account.id} /><SubmitButton variant="danger" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</SubmitButton></MutationForm>
                   </div>
                 </Disclosure>;
               })}

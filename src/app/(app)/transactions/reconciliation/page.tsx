@@ -24,7 +24,7 @@ export default async function ReconciliationPage() {
       memo: acbEmailImports.content, reason: acbEmailImports.reason,
     }).from(acbEmailImports).where(pendingAcbIosPayment(user.clubId))
       .orderBy(desc(acbEmailImports.transactionDate), desc(acbEmailImports.receivedAt), desc(acbEmailImports.id)),
-    db.select({ id: members.id, name: members.fullName }).from(members)
+    db.select({ id: members.id, name: members.fullName, code: members.code }).from(members)
       .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"))).orderBy(members.fullName),
   ]);
   return <>
@@ -44,7 +44,7 @@ export default async function ReconciliationPage() {
           <td>{row.date ? formatDate(row.date) : "—"}{time && <small>{time}</small>}</td>
           <td><strong>{row.amount != null ? formatMoney(row.amount) : "—"}</strong></td>
           <td><span className="reconciliation-memo">{memo.join(" · ") || "Không có nội dung"}</span><small>{row.reason}</small></td>
-          <td><AcbReconciliationActions id={row.id} memberOptions={memberOptions} /></td>
+          <td><AcbReconciliationActions id={row.id} memberOptions={memberOptions} amount={row.amount} date={row.date} /></td>
           </tr>;
         })}</tbody>
       </table> : <p>Không có khoản tiền nào đang chờ đối chiếu.</p>}

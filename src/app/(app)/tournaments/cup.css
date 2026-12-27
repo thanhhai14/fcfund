@@ -801,3 +801,50 @@
   }
   .cup-squad .cup-seed-metrics span { padding-inline: 5px; }
 }
+
+.cup-progress {
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.cup-progress ol {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  list-style: none;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+}
+.cup-progress li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--font-secondary);
+  font-weight: 700;
+}
+.cup-progress li span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.cup-progress .done { color: var(--success); }
+.cup-progress [aria-current] { color: var(--brand-primary-strong); }
+.cup-progress [aria-current] span { color: white; background: var(--brand-primary-strong); }
+.cup-progress .cup-line {
+  padding-top: var(--space-3);
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1250px) {
+  .cup-progress ol { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 560px) {
+  .cup-progress ol { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cup-progress .button { width: 100%; }
+}

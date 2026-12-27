@@ -15,6 +15,7 @@ export function MutationForm({
   messageMode = "inline",
   optimizeAvatar = false,
   confirmMessage,
+  confirmLabel,
 }: {
   action: (formData: FormData) => Promise<Result>;
   children: React.ReactNode;
@@ -22,7 +23,8 @@ export function MutationForm({
   closeDisclosureOnSuccess?: boolean;
   messageMode?: "inline" | "alert";
   optimizeAvatar?: boolean;
-  confirmMessage?: string;
+  confirmMessage?: string | ((data: FormData) => string);
+  confirmLabel?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const confirmed = useRef(false);
@@ -67,7 +69,8 @@ export function MutationForm({
         event.preventDefault();
         const form = event.currentTarget;
         const submitter = (event.nativeEvent as SubmitEvent).submitter;
-        if (pending || !await confirmAction(confirmMessage) || !form.isConnected) return;
+        const message = typeof confirmMessage === "function" ? confirmMessage(new FormData(form)) : confirmMessage;
+        if (pending || !await confirmAction(message, confirmLabel) || !form.isConnected) return;
         confirmed.current = true;
         try { form.requestSubmit(submitter); }
         finally { confirmed.current = false; }

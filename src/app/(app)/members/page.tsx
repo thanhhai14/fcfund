@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { avatars, fundTransactions, memberCharges, memberProfiles, members, users } from "@/db/schema";
+import "./awards.css";
 import { PageHeader } from "@/components/page-header";
 import { Disclosure } from "@/components/disclosure";
 import { Icon } from "@/components/icon";
@@ -51,15 +52,21 @@ export default async function MembersPage() {
     .where(eq(members.clubId, currentUser.clubId))
     .orderBy(members.status, members.fullName);
 
-  const charges = await db
+  const showBalances = await can(PERMISSIONS.OTHER_MEMBER_BALANCES_VIEW);
+  const ownOnly = !showBalances && currentUser.memberId
+    && (await can(PERMISSIONS.CHARGES_VIEW_ALL) || await can(PERMISSIONS.CHARGES_VIEW_OWN))
+    && (await can(PERMISSIONS.PAYMENTS_VIEW_ALL) || await can(PERMISSIONS.PAYMENTS_VIEW_OWN))
+    ? currentUser.memberId : null;
+  const charges = showBalances || ownOnly ? await db
     .select({
       memberId: memberCharges.memberId,
       amount: sql<string>`COALESCE(SUM(${memberCharges.totalAmount}), 0)`,
     })
     .from(memberCharges)
-    .where(and(eq(memberCharges.clubId, currentUser.clubId), isNull(memberCharges.deletedAt)))
-    .groupBy(memberCharges.memberId);
-  const payments = await db
+    .where(and(eq(memberCharges.clubId, currentUser.clubId), isNull(memberCharges.deletedAt),
+      ownOnly ? eq(memberCharges.memberId, ownOnly) : undefined))
+    .groupBy(memberCharges.memberId) : [];
+  const payments = showBalances || ownOnly ? await db
     .select({
       memberId: fundTransactions.memberId,
       amount: sql<string>`COALESCE(SUM(${fundTransactions.amount}), 0)`,
@@ -69,8 +76,9 @@ export default async function MembersPage() {
       eq(fundTransactions.clubId, currentUser.clubId),
       eq(fundTransactions.kind, "MEMBER_PAYMENT"),
       isNull(fundTransactions.deletedAt),
+      ownOnly ? eq(fundTransactions.memberId, ownOnly) : undefined,
     ))
-    .groupBy(fundTransactions.memberId);
+    .groupBy(fundTransactions.memberId) : [];
   const chargeMap = new Map(charges.map((row) => [row.memberId, Number(row.amount)]));
   const paymentMap = new Map(payments.map((row) => [row.memberId, Number(row.amount)]));
   const [formStats, careerStats] = canViewForm
@@ -110,13 +118,14 @@ export default async function MembersPage() {
         ) : undefined}
       />
 
-      <div className="summary-line">
+      <div className="summary-line member-summary">
         <span><strong>{activeCount}</strong> đang hoạt động</span>
         <span><strong>{activeRows.filter((row) => row.hasAccount).length}</strong> tài khoản</span>
-        <span><strong>{activeRows.filter((row) => (paymentMap.get(row.id) ?? 0) - (chargeMap.get(row.id) ?? 0) < 0).length}</strong> còn nợ</span>
+        {showBalances && <span><strong>{activeRows.filter((row) => (paymentMap.get(row.id) ?? 0) - (chargeMap.get(row.id) ?? 0) < 0).length}</strong> còn nợ</span>}
+        {canViewForm && <Link className="award-entry" href="/members/awards"><Icon name="trophy" /> Vinh danh tháng</Link>}
       </div>
 
-      <MembersCollection showForm={canViewForm} rows={rows.map((member) => ({
+      <MembersCollection showBalances={showBalances} showForm={canViewForm} rows={rows.map((member) => ({
         id: member.id,
         code: member.code,
         name: member.name,
@@ -124,7 +133,7 @@ export default async function MembersPage() {
         status: member.status,
         hasAccount: member.hasAccount,
         accountLabel: member.hasAccount ? ROLE_LABELS[member.role!] : "Chưa tạo",
-        balance: (paymentMap.get(member.id) ?? 0) - (chargeMap.get(member.id) ?? 0),
+        balance: showBalances || member.id === ownOnly ? (paymentMap.get(member.id) ?? 0) - (chargeMap.get(member.id) ?? 0) : null,
         formScore: formStats.get(member.id)?.formScore ?? 5000,
         avatarVersion: member.avatarUpdatedAt?.getTime() ?? null,
         bio: member.bio,

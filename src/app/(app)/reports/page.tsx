@@ -281,9 +281,9 @@ export default async function ReportsPage({
           <strong>{showClubBalance ? formatMoney(currentFundBalance) : "Giới hạn quyền xem"}</strong>
           <span>{showClubBalance ? `Cập nhật đến ${formatDate(todayInTimezone())}` : "Bạn không có quyền xem số dư quỹ"}</span>
         </div>
-        <div><small>Còn phải đóng cuối kỳ</small><strong>{formatMoney(debt)}</strong><span>{balancePeriod === "all" ? "Toàn bộ thời gian" : `${balanceFromLabel} – ${balanceToLabel}`} · {balances.filter((row) => row.balance < 0).length} người còn thiếu</span></div>
-        <div><small>Tổng đóng dư cuối kỳ</small><strong>{formatMoney(credit)}</strong><span>{balances.filter((row) => row.balance > 0).length} người đóng dư</span></div>
-        <div><small>Tỷ lệ hoàn thành</small><strong>{balances.length ? Math.round((balances.filter((row) => row.balance >= 0).length / balances.length) * 100) : 0}%</strong><span>thành viên không còn nợ</span></div>
+        <div><small>Còn phải đóng cuối kỳ · chưa lọc</small><strong>{formatMoney(debt)}</strong><span>{balancePeriod === "all" ? "Toàn bộ thời gian" : `${balanceFromLabel} – ${balanceToLabel}`} · {balances.filter((row) => row.balance < 0).length} người còn thiếu</span></div>
+        <div><small>Tổng đóng dư cuối kỳ · chưa lọc</small><strong>{formatMoney(credit)}</strong><span>{balances.filter((row) => row.balance > 0).length} người đóng dư</span></div>
+        <div><small>Tỷ lệ hoàn thành · chưa lọc</small><strong>{balances.length ? Math.round((balances.filter((row) => row.balance >= 0).length / balances.length) * 100) : 0}%</strong><span>thành viên không còn nợ</span></div>
       </section>
       <ReportTabs
         initialTab={initialTab}

@@ -40,11 +40,14 @@ import { PreferredFootIcon } from "@/components/preferred-foot-icon";
 import { PlayerRoleFields } from "@/components/player-role-fields";
 import { playerPositionsLabel, playerStrengthLabel } from "@/lib/player-profile";
 
+import { Performance, ProfileTabs } from "./performance";
+
 export const metadata = { title: "Hồ sơ thành viên" };
 
 export default async function MemberDetailPage({
-  params,
+  params, searchParams,
 }: {
+  searchParams: Promise<{ tab?: string }>;
   params: Promise<{ id: string }>;
 }) {
   const currentUser = await requireUser();
@@ -65,6 +68,14 @@ export default async function MemberDetailPage({
   const mayViewPayments = canViewAllPayments || (isOwnProfile && canViewOwnPayments);
   const mayViewBalance = canViewOtherBalances || (isOwnProfile && mayViewCharges && mayViewPayments);
   const mayViewPhone = canManage || isOwnProfile;
+  if (canViewMatchForm && (await searchParams).tab === "stats") {
+    return <>
+      <PageHeader eyebrow="Thống kê cầu thủ" title={member.fullName}
+        action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>} />
+      <ProfileTabs id={id} stats />
+      <Performance memberId={id} clubId={currentUser.clubId} mayViewCharges={mayViewCharges} />
+    </>;
+  }
   const [account] = canManageUsers ? await db.select().from(users).where(eq(users.memberId, id)).limit(1) : [];
   const [[profile], [avatar]] = await Promise.all([
     db.select().from(memberProfiles).where(eq(memberProfiles.memberId, id)).limit(1),
@@ -130,6 +141,7 @@ export default async function MemberDetailPage({
         description="Thông tin cá nhân và hoạt động quỹ của thành viên"
         action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>}
       />
+      {canViewMatchForm && <ProfileTabs id={id} />}
       <section className="member-profile-passport">
         <div className="member-profile-portrait" data-watermark={profile?.shirtNumber !== null && profile?.shirtNumber !== undefined ? String(profile.shirtNumber) : member.code}>
           <div className="member-profile-avatar-frame">
@@ -260,7 +272,7 @@ export default async function MemberDetailPage({
                 <label className="check-field account-active-field"><input name="isActive" type="checkbox" defaultChecked={account.isActive} /><span><strong>Cho phép đăng nhập</strong><small>Tắt tùy chọn này để khóa tài khoản nhưng vẫn giữ dữ liệu.</small></span></label>
                 <SubmitButton>Lưu tài khoản</SubmitButton>
               </MutationForm>}
-              <MutationForm confirmMessage={`Đặt lại mật khẩu của ${member.fullName}? Mật khẩu hiện tại sẽ không còn dùng được.`} action={resetPasswordAction} className="reset-row"><input type="hidden" name="userId" value={account.id} /><SubmitButton variant="danger" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</SubmitButton></MutationForm>
+              <MutationForm confirmLabel="Đặt lại mật khẩu" confirmMessage={`Đặt lại mật khẩu của ${member.fullName}? Mật khẩu hiện tại sẽ không còn dùng được.`} action={resetPasswordAction} className="reset-row"><input type="hidden" name="userId" value={account.id} /><SubmitButton variant="danger" pendingLabel="Đang đặt lại…">Đặt lại mật khẩu</SubmitButton></MutationForm>
               <div className="account-link-box"><MutationForm action={unlinkUserFromMemberAction} className="form-stack compact"><input type="hidden" name="userId" value={account.id} /><p>Tháo liên kết không xóa tài khoản hoặc dữ liệu thành viên.</p><SubmitButton variant="secondary">Tháo liên kết tài khoản</SubmitButton></MutationForm></div>
             </>}
           </article>}

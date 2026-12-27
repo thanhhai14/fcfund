@@ -269,6 +269,7 @@
   }
 
   .match-charge {
+    flex: 1;
     display: flex;
     align-items: baseline;
     justify-content: space-between;
@@ -276,20 +277,11 @@
     text-align: left;
   }
 
-  .match-actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
-    gap: var(--space-2);
-  }
-  .match-actions :is(summary, .button, .match-team-link, .match-view-link) {
-    width: 100%;
-    white-space: normal;
+  .match-actions > :is(a, button),
+  .match-actions > details > summary,
+  .match-actions > form > button {
     line-height: 1.2;
     padding: 4px;
-    text-align: center;
-  }
-  .match-actions > :nth-child(odd):last-child {
-    grid-column: 1 / -1;
   }
 
   .match-detail-actions {
@@ -388,7 +380,7 @@
   .balance-period-controls {
     flex: 1;
     flex-wrap: nowrap;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .balance-period-controls select {
@@ -704,5 +696,36 @@
 
   .account-link-box .button {
     width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .balance-report-heading .monthly-report-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  .balance-report-heading .balance-period-controls {
+    display: contents;
+  }
+  .balance-report-heading .balance-period-controls select {
+    grid-area: 1 / 1 / 2 / 4;
+    width: 100%;
+  }
+  .balance-report-heading .report-export-trigger {
+    grid-area: 1 / 4;
+  }
+  .balance-report-heading .balance-share {
+    grid-area: 1 / 5;
+  }
+  .balance-report-heading .balance-period-controls .compact-month-picker {
+    min-width: 0;
+    width: 100%;
+  }
+  .balance-report-heading .balance-period-controls .report-view-button {
+    grid-area: 2 / 4 / 3 / 6;
+  }
+  .balance-report-heading .balance-period-controls:not(:has(.compact-month-picker)) .report-view-button {
+    grid-column: 1 / -1;
   }
 }

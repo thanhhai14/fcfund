@@ -30,13 +30,14 @@ export function MatchMemberReplacement({
   options: MemberSelectOption[];
 }) {
   return (
-    <Disclosure label={<Icon name="transactions" />} triggerTooltip="Thay cầu thủ" className="match-replacement-disclosure">
+    <Disclosure label={<Icon name="transactions" />} triggerTooltip={`Thay cầu thủ: ${current.name}`} className="match-replacement-disclosure">
       <div className="replacement-heading">
-        <span className="eyebrow">Điều chỉnh sau trận</span>
+        <span className="eyebrow">Điều chỉnh đội hình đã chốt</span>
         <h3>Thay người trong {teamName}</h3>
-        <p>Đội và thứ hạng được giữ nguyên. Khoản thu cùng kết quả cá nhân sẽ chuyển sang người thay thế.</p>
+        <p>Người mới vào đúng đội của người được thay. Không bốc thăm lại.</p>
       </div>
-      <MutationForm action={replaceConfirmedMatchMemberAction} className="replacement-form" closeDisclosureOnSuccess>
+      <MutationForm action={replaceConfirmedMatchMemberAction} confirmLabel="Thay cầu thủ"
+        confirmMessage={data => `Thay ${current.name} bằng ${options.find(m => m.id === data.get("replacementMemberId"))?.name} trong ${teamName}? Các khoản phải thu liên quan sẽ được điều chỉnh.`} className="replacement-form" closeDisclosureOnSuccess>
         <input type="hidden" name="matchId" value={matchId} />
         <input type="hidden" name="versionId" value={versionId} />
         <input type="hidden" name="teamMemberId" value={teamMemberId} />
@@ -47,7 +48,7 @@ export function MatchMemberReplacement({
         <SearchableMemberSelect
           name="replacementMemberId"
           label="Thành viên thay thế"
-          placeholder="Tìm thành viên trong club..."
+          placeholder="Tìm thành viên trong CLB..."
           options={options}
           required
         />
@@ -55,8 +56,8 @@ export function MatchMemberReplacement({
         <div className="replacement-impact">
           <strong>Xem trước ảnh hưởng</strong>
           <span><Icon name="people-group" /> Giữ nguyên {teamName}{teamPlace ? ` · Hạng ${teamPlace}` : ""}</span>
-          <span><Icon name="medal" /> Chuyển {chargeQuantity} lần khoản thu · {formatMoney(chargeAmount)}</span>
-          <span><Icon name="chart" /> Chuyển kết quả và cập nhật điểm phong độ</span>
+          <span><Icon name="medal" /> Người được thay hiện có {chargeQuantity} lần phát sinh · {formatMoney(chargeAmount)}</span>
+          <span><Icon name="chart" /> Chuyển khoản thủ công không trùng loại. Khoản tự động tính theo cấu hình của người mới khi ghi kết quả hoặc sau khi đã hủy kết quả.</span>
         </div>
         {!options.length && <p className="form-message error">Không còn thành viên hoạt động nào phù hợp để thay thế.</p>}
         <SubmitButton disabled={!options.length}>Xác nhận thay người</SubmitButton>

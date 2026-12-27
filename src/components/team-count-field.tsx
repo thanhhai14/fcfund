@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { Icon } from "./icon";
 import { minimumParticipantsForTeams, plannedGoalkeeperCount, plannedTeamSizes } from "@/lib/team-roster-rules";
 
-export function TeamCountField({ memberCount, goalkeeperCandidates, defaultValue }: { memberCount: number; goalkeeperCandidates: number; defaultValue: number }) {
-  const [teamCount, setTeamCount] = useState(defaultValue);
+export function TeamCountField({ memberCount, goalkeeperCandidates, teamCount, setTeamCount }: {
+  memberCount: number; goalkeeperCandidates: number; teamCount: number; setTeamCount: (count: number) => void;
+}) {
   const goalkeeperCount = plannedGoalkeeperCount(teamCount, goalkeeperCandidates);
   const minimumMembers = minimumParticipantsForTeams(teamCount, goalkeeperCandidates);
   const isValid = goalkeeperCandidates >= 2 && memberCount >= minimumMembers;
@@ -13,7 +13,7 @@ export function TeamCountField({ memberCount, goalkeeperCandidates, defaultValue
   const borrowedTeams = Math.max(0, teamCount - goalkeeperCount);
 
   return <div className="team-count-field">
-    <label>Số đội<input name="teamCount" type="number" min="2" max={Math.max(2, memberCount)} value={teamCount} onChange={(event) => setTeamCount(Number(event.target.value))} required /></label>
+    <label>Số đội<input name="teamCount" type="number" min="2" max={Math.max(2, memberCount)} value={teamCount || ""} onChange={(event) => setTeamCount(Number(event.target.value))} required /></label>
     {!isValid && Number.isInteger(teamCount) && teamCount >= 2 && <p className="team-distribution warning">
       <Icon name="triangle-exclamation" />
       {goalkeeperCandidates < 2 ? "Cần ít nhất 2 GK" : `Cần ít nhất ${minimumMembers} người cho ${goalkeeperCount} GK`}

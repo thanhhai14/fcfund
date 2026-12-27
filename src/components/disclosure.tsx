@@ -103,7 +103,9 @@ export function Disclosure({
       {visited && (popover && open ? <Popover anchor={trigger} close={close} labelId={id}>
         {dismiss}{children}
       </Popover> : <dialog className={filter ? "ui-modal ui-sheet" : "ui-modal"} ref={dialog} aria-labelledby={id}
-        onClose={close} onClick={event => {
+        onClose={event => {
+          if (event.target === event.currentTarget) close();
+        }} onClick={event => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}>
         <div className="ui-modal-body">

@@ -988,7 +988,23 @@ export async function createFundTransactionAction(formData: FormData): Promise<M
   const actor = await requirePermission(
     kind === "MEMBER_PAYMENT" ? PERMISSIONS.PAYMENTS_MANAGE : PERMISSIONS.EXPENSES_MANAGE,
   );
-  const direction = kind === "EXPENSE" ? "OUT" : (str(formData, "direction") === "OUT" ? "OUT" : "IN");
+  if (!["MEMBER_PAYMENT", "OTHER_INCOME", "EXPENSE", "ADJUSTMENT"].includes(kind)) {
+    return { ok: false, message: "Loại giao dịch không hợp lệ." };
+  }
+  const adjustment = kind === "ADJUSTMENT";
+  const requested = str(formData, "direction");
+  if (adjustment && (!["IN", "OUT"].includes(requested) || !str(formData, "note"))) {
+    return { ok: false, message: "Chọn tăng hoặc giảm quỹ và nhập lý do điều chỉnh." };
+  }
+  const direction = kind === "EXPENSE" || (adjustment && requested === "OUT") ? "OUT" : "IN";
+  const categoryId = str(formData, "categoryId") || null;
+  if (categoryId) {
+    const [category] = await db.select({ id: fundCategories.id }).from(fundCategories).where(and(
+      eq(fundCategories.id, categoryId), eq(fundCategories.clubId, actor.clubId),
+      eq(fundCategories.isActive, true), eq(fundCategories.direction, direction)
+    )).limit(1);
+    if (!category) return { ok: false, message: "Danh mục không phù hợp với chiều giao dịch." };
+  }
   const value = parseMoneyVnd(str(formData, "amount"));
   if (value === null) return { ok: false, message: "Số tiền phải là số nguyên dương." };
   const memberId = str(formData, "memberId") || null;
@@ -998,7 +1014,7 @@ export async function createFundTransactionAction(formData: FormData): Promise<M
   await db.transaction(async (tx) => {
     const [record] = await tx.insert(fundTransactions).values({
       clubId: actor.clubId, direction, kind,
-      categoryId: str(formData, "categoryId") || null,
+      categoryId,
       memberId, matchId: str(formData, "matchId") || null,
       amount: value, transactionDate: str(formData, "transactionDate") || todayInTimezone(),
       note: str(formData, "note") || null, createdBy: actor.id,
@@ -1043,6 +1059,9 @@ export async function updateFundTransactionAction(formData: FormData): Promise<M
   if (automatic) {
     const [member] = nextMemberId ? await db.select({ id: members.id }).from(members).where(and(eq(members.id, nextMemberId), eq(members.clubId, actor.clubId))).limit(1) : [];
     if (!member) return { ok: false, message: "Thành viên nhận tiền không hợp lệ." };
+  }
+  if (before.kind === "ADJUSTMENT" && !str(formData, "note")) {
+    return { ok: false, message: "Vui lòng nhập lý do điều chỉnh quỹ." };
   }
   const nextAmount = parseMoneyVnd(str(formData, "amount"));
   if (nextAmount === null) return { ok: false, message: "Số tiền phải là số nguyên dương." };

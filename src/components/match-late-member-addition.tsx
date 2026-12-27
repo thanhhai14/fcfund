@@ -34,7 +34,7 @@ export function MatchLateMemberAddition({
         <input type="hidden" name="matchId" value={matchId} />
         <input type="hidden" name="versionId" value={versionId} />
         <input type="hidden" name="teamId" value={team.id} />
-        <SearchableMemberSelect name="memberId" label="Thành viên đến trễ" placeholder="Tìm thành viên trong club..." options={options} required />
+        <SearchableMemberSelect name="memberId" label="Thành viên đến trễ" placeholder="Tìm thành viên trong CLB..." options={options} required />
         <label>Seed trong trận<select name="seedTier" defaultValue="" required>
           <option value="" disabled>Chọn Seed</option>
           <option value="TIER_1">Tier 1</option><option value="TIER_2">Tier 2</option>

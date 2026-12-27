@@ -33,3 +33,12 @@ export function compareBalanceTypes(reportMonth: string, left: { name: string; c
   if (leftIsCurrentMonthly !== rightIsCurrentMonthly) return leftIsCurrentMonthly ? 1 : -1;
   return left.sourceMonth.localeCompare(right.sourceMonth) || left.name.localeCompare(right.name, "vi");
 }
+
+export function filterBalanceRow<T extends {
+  cells: { month: string; sourceMonth: string; typeId: string; total: number }[];
+  openingBalance?: { amount: number } | null; paid: number;
+}>(row: T, hidden: ReadonlySet<string>) {
+  const cells = row.cells.filter(c => !hidden.has(balanceCellColumnId(c.month, c.typeId, c.sourceMonth)));
+  const charged = cells.reduce((total, cell) => total + cell.total, 0);
+  return { ...row, cells, charged, balance: (row.openingBalance?.amount ?? 0) + row.paid - charged };
+}

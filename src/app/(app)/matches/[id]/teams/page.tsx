@@ -28,12 +28,11 @@ import { getMatchFormStats } from "@/lib/match-form-stats";
 import { can } from "@/lib/permissions";
 import { playerPositionsLabel, playerStrengthLabel } from "@/lib/player-profile";
 import { isActiveSeedTier, matchSeedLabel, SEED_LABELS, SEED_WEIGHT, type SeedTier } from "@/lib/seed-tier";
+import { DraftEditor } from "./draft-editor";
 import {
-  confirmMatchTeamsAction,
   createMatchTeamVersionAction,
   generateMatchTeamsAction,
   saveAndLockMatchSeedsAction,
-  saveManualTeamsAction,
   unlockMatchSeedsAction,
 } from "./actions";
 
@@ -125,8 +124,7 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
       }
     }
   }
-  const missingSeeds = participants.filter((participant) => !isActiveSeedTier(participant.seedTier));
-  const goalkeeperCount = participants.filter((participant) => participant.goalkeeperAvailable || (!participant.seedEvaluatedAt && participant.desiredPositions?.includes("GOALKEEPER"))).length;
+  const goalkeeperCount = participants.filter(p => p.seedEvaluatedAt ? p.goalkeeperAvailable : p.desiredPositions?.includes("GOALKEEPER")).length;
   const missingRoleProfiles = participants.filter((participant) => !(participant.desiredPositions?.length) || !participant.playerStrength).length;
   const maxTeamCount = participants.length;
   const isDraftLocked = Boolean(draft?.tierLockedAt);
@@ -139,23 +137,27 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
         eyebrow={`Trận đấu · ${formatDate(match.playedOn)}`}
         title="Chia đội"
         description={`${participants.length} người tham gia · Seed được đánh giá riêng cho trận này`}
-        action={<Link href="/matches" className="button secondary">← Trở lại trận đấu</Link>}
+        action={<Link href="/matches" className="button secondary">← Danh sách trận</Link>}
       />
 
       <section className="team-builder-summary">
-        <article><small>Người tham gia</small><strong>{participants.length}</strong><span>{participants.length >= 10 ? "Đủ điều kiện tạo đội" : `Cần thêm ${10 - participants.length} người`}</span></article>
+        <article><small>Người tham gia</small><strong>{participants.length}</strong><span>{participants.length >= 10 ? "Đủ tối thiểu 10 người" : `Cần thêm ${10 - participants.length} người`}</span></article>
         <article><small>GK</small><strong>{goalkeeperCount}</strong><span>{goalkeeperCount >= 2 ? "Đội thiếu sẽ mượn từ đội nghỉ" : "Cần ít nhất 2 người"}</span></article>
         <article><small>Hồ sơ chiến thuật</small><strong>{participants.length - missingRoleProfiles}/{participants.length}</strong><span>{missingRoleProfiles ? `${missingRoleProfiles} người chưa điền đủ hồ sơ` : "Đã đủ vị trí và thế mạnh"}</span></article>
         <article><small>Phiên bản hiển thị</small><strong>{displayedVersion ? `v${displayedVersion.version}` : "—"}</strong><span>{displayedVersion?.status === "DRAFT" ? "Bản nháp" : displayedVersion?.status === "CONFIRMED" ? "Đã xác nhận" : "Chưa tạo đội"}</span></article>
       </section>
 
+      {(canManageSeeds || canManageTeams) && <ol className="match-progress" aria-label="Tiến độ chia đội">
+        {["Đánh giá Seed", "Bốc thăm", "Chốt đội hình"].map((label, index) => {
+          const current = !draft && confirmed ? 3 : !isDraftLocked ? 0 : !draftHasDraw ? 1 : 2;
+          return <li key={label} aria-current={index === current ? "step" : undefined}
+            className={index < current ? "done" : ""}>{index < current ? "✓" : index + 1} {label}</li>;
+        })}
+      </ol>}
       {canManageSeeds && (!confirmed || Boolean(draft)) && (!draft || !isDraftLocked) && (
         <section className="panel seed-panel">
           <div className="panel-heading">
             <div><span className="eyebrow">Bước 1</span><h2>Đánh giá Seed của trận</h2></div>
-            <span className={`validation-badge ${missingSeeds.length ? "warning" : "valid"}`}>
-              {missingSeeds.length ? `Thiếu ${missingSeeds.length} Seed` : "Đã đủ Seed"}
-            </span>
           </div>
           <p className="panel-note">Seed mặc định được nạp khi thêm thành viên vào trận. Chỉnh sửa ở đây chỉ áp dụng cho trận này; hãy đánh giá và lưu để khóa Seed.</p>
           <MutationForm action={saveAndLockMatchSeedsAction} className="form-stack">
@@ -189,9 +191,10 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
             <span className="validation-badge valid">Đội hình đã xác nhận</span>
           </div>
           <p className="panel-note">Seed và đội hình phiên bản {confirmed.version} đang được giữ nguyên. Chỉ tạo phiên bản mới khi bạn thực sự cần đánh giá lại và chia lại đội.</p>
-          <MutationForm action={createMatchTeamVersionAction}>
+          <MutationForm action={createMatchTeamVersionAction} confirmLabel="Tạo đội hình mới"
+            confirmMessage={`Tạo bản nháp mới cho trận ngày ${formatDate(match.playedOn)} để đánh giá Seed và chia lại đội?`}>
             <input type="hidden" name="matchId" value={match.id} />
-            <SubmitButton><Icon name="plus" /> Tạo phiên bản mới</SubmitButton>
+            <SubmitButton><Icon name="plus" /> Tạo đội hình mới</SubmitButton>
           </MutationForm>
         </section>
       )}
@@ -199,11 +202,11 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
       {canManageTeams && confirmed && !draft && lifecycle.lifecycle === "RESULT_RECORDED" && (
         <section className="panel seed-panel">
           <div className="panel-heading">
-            <div><span className="eyebrow">Đội hình đã khóa bởi kết quả</span><h2>Tạo phiên bản mới</h2></div>
+            <div><span className="eyebrow">Đội hình đã khóa bởi kết quả</span><h2>Tạo đội hình mới</h2></div>
             <span className="validation-badge valid">Đã có kết quả</span>
           </div>
-          <p className="panel-note">Hãy hủy kết quả ở trang Chi tiết trận trước khi thay người hoặc tạo phiên bản đội hình mới.</p>
-          <button type="button" className="button" disabled title="Hủy kết quả trước khi tạo phiên bản mới"><Icon name="plus" /> Tạo phiên bản mới</button>
+          <p className="panel-note">Chỉ Admin có thể hủy kết quả trước khi thay người hoặc chia lại đội. <Link className="text-link" href={`/matches/${match.id}`}>Xem chi tiết trận →</Link></p>
+          <button type="button" className="button" disabled title="Hủy kết quả trước khi tạo phiên bản mới"><Icon name="plus" /> Tạo đội hình mới</button>
         </section>
       )}
 
@@ -213,14 +216,15 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
             <div><span className="eyebrow">Đang chờ Seed</span><h2>Phiên bản {draft.version} chưa khóa Seed</h2></div>
             <span className="validation-badge warning">Cần quyền Seed</span>
           </div>
-          <p className="panel-note">Bạn có quyền quản lý đội hình nhưng không có quyền đánh giá Seed. Hãy nhờ người có quyền MATCH_SEED_MANAGE hoàn tất bước Seed trước khi tạo đội.</p>
+          <p className="panel-note">Bạn có quyền quản lý đội hình nhưng không có quyền đánh giá Seed. Hãy nhờ người có quyền đánh giá Seed hoàn tất bước này trước khi chia đội.</p>
         </section>
       )}
 
       {canManageSeeds && draft && isDraftLocked && (
         <section className="seed-lock-bar">
           <span><Icon name="shield" /><strong>Seed đã khóa</strong><small>{draftHasDraw && !isAdmin ? " Đội hình đã bốc thăm; hãy xác nhận rồi tạo phiên bản mới nếu cần đánh giá lại." : " Mở khóa sẽ xóa đội hình nháp hiện tại."}</small></span>
-          {(!draftHasDraw || isAdmin) && <MutationForm action={unlockMatchSeedsAction}>
+          {(!draftHasDraw || isAdmin) && <MutationForm action={unlockMatchSeedsAction} confirmLabel="Mở khóa Seed"
+            confirmMessage={draftHasDraw ? "Mở khóa Seed sẽ xóa đội hình nháp hiện tại. Bạn sẽ cần chia đội lại." : undefined}>
             <input type="hidden" name="matchId" value={match.id} />
             <SubmitButton variant="secondary">Mở khóa để đánh giá lại</SubmitButton>
           </MutationForm>}
@@ -263,36 +267,25 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
         <section className="team-result-section">
           <div className="team-result-heading">
             <div><span className="eyebrow">{displayedVersion.status === "DRAFT" ? "Bước 3 · Bản nháp" : "Đội hình chính thức"}</span><h2>Đội hình phiên bản {displayedVersion.version}</h2></div>
-            {displayedVersion.randomKey && <small title={displayedVersion.randomKey}>Random key: {displayedVersion.randomKey.slice(0, 8)}</small>}
+            {displayedVersion.randomKey && <small title={displayedVersion.randomKey}>Mã lượt bốc thăm: {displayedVersion.randomKey.slice(0, 8)}</small>}
           </div>
 
           {displayedVersion.status === "DRAFT" && canManageTeams ? (
-            <MutationForm action={saveManualTeamsAction} className="form-stack">
-              <input type="hidden" name="matchId" value={match.id} />
+            <DraftEditor matchId={match.id} versionId={displayedVersion.id} isAdmin={isAdmin}
+              key={JSON.stringify(teamMemberRows.map(row => [row.id, row.teamId, row.isLocked]))}>
               <div className="team-columns">
                 {teamRows.map((team) => {
                   const rows = teamMemberRows.filter((row) => row.teamId === team.id);
                   return <TeamCard key={team.id} team={team} rows={rows} allRows={teamMemberRows} allTeams={teamRows} editable allowLock={isAdmin} showSeed={canViewSeeds} showForm={canViewFormReport} />;
                 })}
               </div>
-              <div className="team-draft-actions">
-                <span>{isAdmin ? "Di chuyển bằng ô chọn đội; khóa người để giữ nguyên khi chia lại." : "Di chuyển cầu thủ bằng ô chọn đội, lưu điều chỉnh rồi xác nhận đội hình."}</span>
-                <SubmitButton variant="secondary">Lưu điều chỉnh</SubmitButton>
-              </div>
-            </MutationForm>
+            </DraftEditor>
           ) : (
             <div className="team-columns">
               {teamRows.map((team) => <TeamCard key={team.id} team={team} rows={teamMemberRows.filter((row) => row.teamId === team.id)} allRows={teamMemberRows} allTeams={teamRows} showSeed={canViewSeeds} showForm={canViewFormReport} seedCorrections={seedCorrections} />)}
             </div>
           )}
 
-          {displayedVersion.status === "DRAFT" && canManageTeams && (
-            <MutationForm action={confirmMatchTeamsAction} className="confirm-team-form">
-              <input type="hidden" name="matchId" value={match.id} />
-              <div><strong>Xác nhận bản cuối</strong><small>Sau khi xác nhận, thay đổi tiếp theo sẽ tạo phiên bản mới.</small></div>
-              <SubmitButton>Xác nhận đội hình</SubmitButton>
-            </MutationForm>
-          )}
         </section>
       )}
 
@@ -393,7 +386,7 @@ function TeamCard({
             {showSeed ? <span className={`seed-chip ${displayedSeed.toLowerCase()}`} title={corrected ? `Seed đã đính chính · Lúc bốc thăm: ${SEED_LABELS[row.seedTierSnapshot]}` : undefined}>{matchSeedLabel(displayedSeed, row.assignedAsGoalkeeper)}</span> : <span className="seed-chip hidden-seed">Seed ẩn</span>}
             <MemberIdentity memberId={row.memberId} name={row.displayNameSnapshot} avatarVersion={row.avatarUpdatedAt} secondary={showForm ? `${playerPositionsLabel(row.desiredPositionsSnapshot)} · ${playerStrengthLabel(row.playerStrengthSnapshot)} · ${formScore(row.formScoreSnapshot)} phong độ` : null} compact />
             {editable && <span className="team-member-controls">
-              <select name={`team_${row.id}`} defaultValue={row.teamId} aria-label={`Đội của ${row.displayNameSnapshot}`}>
+              <select name={`team_${row.id}`} data-original={row.teamId} defaultValue={row.teamId} aria-label={`Đội của ${row.displayNameSnapshot}`}>
                 {allTeams.map((option) => <option value={option.id} key={option.id}>{option.name}</option>)}
               </select>
               {allowLock && <label title="Giữ người này ở đội khi chia lại"><input type="checkbox" name={`locked_${row.id}`} defaultChecked={row.isLocked} /> Khóa</label>}

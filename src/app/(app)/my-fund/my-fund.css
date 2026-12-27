@@ -1,0 +1,58 @@
+.personal-fund {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+.personal-fund > section { min-width: 0; overflow-wrap: anywhere; }
+.personal-fund h2 { margin: 0 0 var(--space-3); font-size: var(--font-section); }
+.personal-fund .hero-balance {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: center;
+  padding: var(--panel-padding);
+}
+.personal-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-top: 1px solid var(--line);
+  padding-block: var(--space-3);
+}
+.personal-line b { margin-left: auto; }
+.personal-line small { display: block; margin-top: 4px; color: var(--muted); font-size: var(--font-secondary); }
+.personal-period .balance-period-controls { margin-bottom: var(--space-3); flex-wrap: wrap; }
+.personal-period .compact-month-picker { height: var(--control-height); }
+.personal-period .button { flex: 1; }
+.personal-payment { display: grid; gap: 8px; position: relative; z-index: 1; }
+.personal-payment fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.personal-payment label { color: white; flex: 1 1 145px; min-width: 0; }
+.personal-payment input { display: block; margin-top: 6px; }
+.personal-payment button { flex: 1 1 auto; }
+.personal-payment small { line-height: 1.5; color: white; }
+.personal-transfer {
+  padding: var(--space-3);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+.personal-transfer p { margin: 0; }
+.personal-transfer small { color: var(--muted); }
+.personal-transfer code { font-weight: 700; color: var(--brand-primary-strong); }

@@ -26,7 +26,7 @@ export type MemberCareerStats = {
   placementCounts: number[];
 };
 
-type FormEvent = {
+export type FormEvent = {
   matchId: string;
   playedOn: string;
   createdAt: Date;
@@ -150,6 +150,14 @@ export async function getMatchFormStats(input: {
   for (const memberId of input.memberIds) result.set(memberId, emptyFormStat());
   if (!input.memberIds.length) return result;
 
+  const eventsByMember = await getMatchFormEvents(input);
+  for (const memberId of input.memberIds) {
+    result.set(memberId, calculateFormStat(eventsByMember.get(memberId) ?? [], input.lookbackMatches));
+  }
+  return result;
+}
+
+export async function getMatchFormEvents(input: { clubId: string; memberIds: string[]; playedOn: string }) {
   const recordedRows = await db.select({
     memberId: memberMatchStats.memberId,
     matchId: memberMatchStats.matchId,
@@ -254,8 +262,5 @@ export async function getMatchFormStats(input: {
     }
   }
 
-  for (const memberId of input.memberIds) {
-    result.set(memberId, calculateFormStat(eventsByMember.get(memberId) ?? [], input.lookbackMatches));
-  }
-  return result;
+  return eventsByMember;
 }

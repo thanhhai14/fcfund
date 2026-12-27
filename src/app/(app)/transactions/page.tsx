@@ -1,4 +1,4 @@
-import { MoneyInput } from "@/components/money-input";
+import { NewTransactionForm } from "@/components/new-transaction-form";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -7,15 +7,10 @@ import { acbEmailImports, avatars, fundCategories, fundTransactions, matches, me
 import { PageHeader } from "@/components/page-header";
 import { Disclosure } from "@/components/disclosure";
 import { Icon } from "@/components/icon";
-import { MutationForm, SubmitButton } from "@/components/mutation-form";
-import {
-  createFundTransactionAction,
-} from "../mutations";
 import { can } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, shiftDate, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
-import { SearchableMemberSelect } from "@/components/searchable-member-select";
 import { TransactionsCollection } from "@/components/transactions-collection";
 import { pendingAcbIosPayment } from "@/lib/acb-ios-payment";
 
@@ -45,6 +40,7 @@ export default async function TransactionsPage() {
       note: fundTransactions.note,
       memberId: fundTransactions.memberId,
       memberName: members.fullName,
+      memberCode: members.code,
       avatarUpdatedAt: avatars.updatedAt,
       categoryName: fundCategories.name,
       matchDate: matches.playedOn,
@@ -58,11 +54,14 @@ export default async function TransactionsPage() {
     .leftJoin(matches, eq(fundTransactions.matchId, matches.id))
     .where(and(eq(fundTransactions.clubId, user.clubId), isNull(fundTransactions.deletedAt)))
     .orderBy(desc(fundTransactions.transactionDate), desc(fundTransactions.createdAt));
-  const memberRows = canManage ? await db.select({ id: members.id, fullName: members.fullName, code: members.code, phone: members.phone, avatarUpdatedAt: avatars.updatedAt }).from(members).leftJoin(avatars, eq(members.id, avatars.memberId))
+  const canCreate = canManage || canReconcile;
+  const balance = canManage && await can(PERMISSIONS.CLUB_BALANCE_VIEW)
+    ? rows.reduce((total, row) => total + (row.direction === "IN" ? row.amount : -row.amount), 0) : null;
+  const memberRows = canCreate ? await db.select({ id: members.id, fullName: members.fullName, code: members.code, phone: members.phone, avatarUpdatedAt: avatars.updatedAt }).from(members).leftJoin(avatars, eq(members.id, avatars.memberId))
     .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"))).orderBy(members.fullName) : [];
-  const categories = canManage ? await db.select().from(fundCategories)
+  const categories = canCreate ? await db.select().from(fundCategories)
     .where(and(eq(fundCategories.clubId, user.clubId), eq(fundCategories.isActive, true))).orderBy(fundCategories.direction, fundCategories.name) : [];
-  const matchRows = canManage ? await db.select().from(matches)
+  const matchRows = canCreate ? await db.select().from(matches)
     .where(and(eq(matches.clubId, user.clubId), isNull(matches.deletedAt), isNull(matches.hiddenAt))).orderBy(desc(matches.playedOn)).limit(30) : [];
   return (
     <>
@@ -74,23 +73,12 @@ export default async function TransactionsPage() {
         action={(canManage || canReconcile) ? (
           <div className="transaction-header-actions">
           {canReconcile && <Link href="/transactions/reconciliation" className="button secondary">Chờ đối chiếu ({pending?.total ?? 0})</Link>}
-          {canManage && (
+          {canCreate && (
           <Disclosure label={<><Icon name="plus" /><span>Thêm giao dịch</span></>} className="action-disclosure wide-popover">
-            <MutationForm action={createFundTransactionAction} className="form-grid">
-              <label>Loại giao dịch<select name="kind" required>
-                <option value="MEMBER_PAYMENT">Thành viên nộp tiền</option>
-                <option value="OTHER_INCOME">Thu khác</option>
-                <option value="EXPENSE">Khoản chi</option>
-                <option value="ADJUSTMENT">Điều chỉnh quỹ</option>
-              </select></label>
-              <SearchableMemberSelect name="memberId" options={memberRows.map((member) => ({ id: member.id, name: member.fullName, code: member.code, phone: member.phone, avatarVersion: member.avatarUpdatedAt }))} emptyLabel="Không gắn thành viên" />
-              <label>Danh mục<select name="categoryId"><option value="">Không chọn</option>{categories.map((category) => <option value={category.id} key={category.id}>{category.direction === "IN" ? "Thu" : "Chi"} · {category.name}</option>)}</select></label>
-              <label>Số tiền<MoneyInput name="amount" /></label>
-              <label>Ngày giao dịch<input name="transactionDate" type="date" defaultValue={todayInTimezone()} required /></label>
-              <label>Gắn với trận<select name="matchId"><option value="">Không gắn trận</option>{matchRows.map((match) => <option value={match.id} key={match.id}>{formatDate(match.playedOn)}</option>)}</select></label>
-              <label className="full">Ghi chú<textarea name="note" rows={2} placeholder="Nội dung thu/chi" /></label>
-              <div className="form-actions full"><SubmitButton>Lưu giao dịch</SubmitButton></div>
-            </MutationForm>
+            <NewTransactionForm canPay={canReconcile} canManage={canManage} balance={balance} today={today}
+              members={memberRows.map(m => ({ id: m.id, name: m.fullName, code: m.code, phone: m.phone, avatarVersion: m.avatarUpdatedAt }))}
+              categories={categories.map(({ id, direction, name }) => ({ id, direction, name }))}
+              matches={matchRows.map(m => ({ id: m.id, label: formatDate(m.playedOn) }))} />
           </Disclosure>
           )}
           </div>

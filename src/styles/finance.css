@@ -122,7 +122,7 @@
 
 .reconciliation-actions > .button {
   min-width: 0;
-  min-height: 42px;
+  min-height: var(--control-height);
   height: auto;
   padding-inline: 8px;
   white-space: normal;
@@ -303,3 +303,20 @@
 .mini-stat-grid strong {
   font-size: 15px;
 }
+
+.transaction-filters > summary {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding-inline: 12px;
+  font-size: var(--font-secondary);
+  color: var(--brand-primary-strong);
+  background: var(--brand-surface);
+  border: 1px solid currentColor;
+  border-radius: var(--control-radius);
+}
+.transaction-filters .combobox-menu { position: static; max-height: 180px; overflow: auto; }
+.transaction-filters .form-actions { flex-wrap: wrap; }
+.transaction-filters .ui-popover { padding-top: 32px; }

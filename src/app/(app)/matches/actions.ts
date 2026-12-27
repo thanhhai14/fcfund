@@ -232,6 +232,7 @@ export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsv
   }
 
   revalidatePath("/matches");
+  revalidatePath("/dashboard");
   revalidatePath("/charges");
   revalidatePath("/reports");
   revalidatePath(`/matches/${matchId}`);

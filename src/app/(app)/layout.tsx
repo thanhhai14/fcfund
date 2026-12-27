@@ -6,7 +6,7 @@ import { InAppBrowserGate } from "@/components/in-app-browser-gate";
 import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { PERMISSIONS, ROLE_LABELS } from "@/lib/constants";
 import { requireUser } from "@/lib/auth";
-import { can } from "@/lib/permissions";
+import { can, canViewMyFund } from "@/lib/permissions";
 import { logoutAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function DashboardLayout({
   const user = await requireUser();
   const [club] = await db.select().from(clubs).where(eq(clubs.id, user.clubId)).limit(1);
   const [unread] = await db.select({ count: sql<number>`count(*)` }).from(notificationEvents).where(and(eq(notificationEvents.clubId, user.clubId), eq(notificationEvents.userId, user.id), isNull(notificationEvents.readAt), ne(notificationEvents.type, "TEST_NOTIFICATION")));
-  const [canDashboard, canMatches, canChargesOwn, canChargesAll, canViewOtherBalances, canMembers, canTransactions, canTournaments] = await Promise.all([
+  const [canDashboard, canMatches, canChargesOwn, canChargesAll, canViewOtherBalances, canMembers, canTransactions, canTournaments, myFund] = await Promise.all([
     can(PERMISSIONS.DASHBOARD_VIEW),
     can(PERMISSIONS.MATCHES_VIEW),
     can(PERMISSIONS.CHARGES_VIEW_OWN),
@@ -28,9 +28,11 @@ export default async function DashboardLayout({
     can(PERMISSIONS.MEMBERS_VIEW),
     can(PERMISSIONS.EXPENSES_VIEW),
     can(PERMISSIONS.TOURNAMENTS_VIEW),
+    canViewMyFund(user.memberId),
   ]);
   const allowedRoutes = [
     "/notifications", "/settings",
+    myFund ? "/my-fund" : null,
     canMembers ? "/members" : null,
     canTransactions ? "/transactions" : null,
     canTournaments ? "/tournaments" : null,

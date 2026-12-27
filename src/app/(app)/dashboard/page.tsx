@@ -10,16 +10,19 @@ import {
   members,
   matches,
   matchParticipants,
+  matchRsvps,
   matchTeams,
   matchTeamVersions,
 } from "@/db/schema";
 import { Icon } from "@/components/icon";
 import { PageHeader } from "@/components/page-header";
-import { can } from "@/lib/permissions";
+import { can, canViewMyFund } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatLongDate, formatMoney, monthStart, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { getMatchResultChargeTypeId, getMatchLifecycle, hasRecordedMatchResult, isMatchRsvpClosed } from "@/lib/match-lifecycle";
+import { DashboardVote } from "@/components/dashboard-vote";
+import { setMyMatchRsvpAction } from "../matches/actions";
 import { MemberIdentity } from "@/components/member-identity";
 
 export const metadata = { title: "Tổng quan" };
@@ -44,7 +47,8 @@ export default async function DashboardPage() {
   const user = await requireUser();
   const showClubBalance = await can(PERMISSIONS.CLUB_BALANCE_VIEW);
   const showOtherBalances = await can(PERMISSIONS.OTHER_MEMBER_BALANCES_VIEW);
-  const [showTransactions, showMatches, showTypes, viewTeams, manageTeams] = await Promise.all([
+  const [myFund, showTransactions, showMatches, showTypes, viewTeams, manageTeams] = await Promise.all([
+    canViewMyFund(user.memberId),
     can(PERMISSIONS.EXPENSES_VIEW), can(PERMISSIONS.MATCHES_VIEW),
     can(PERMISSIONS.CHARGES_VIEW_ALL), can(PERMISSIONS.MATCH_TEAMS_VIEW), can(PERMISSIONS.MATCH_TEAMS_MANAGE),
   ]);
@@ -146,9 +150,12 @@ export default async function DashboardPage() {
   const next = upcoming.find(match => !hasRecordedMatchResult(match.metrics));
   const lifecycle = next ? await getMatchLifecycle(next.id, user.clubId) : null;
   const voteOpen = lifecycle && !isMatchRsvpClosed(lifecycle);
-  const participants = next ? await db.select({ memberId: matchParticipants.memberId })
+  const participants = next ? await db.select({ memberId: matchParticipants.memberId, keeper: matchParticipants.goalkeeperAvailable })
     .from(matchParticipants).where(eq(matchParticipants.matchId, next.id)) : [];
-  const going = user.memberId && participants.some(row => row.memberId === user.memberId);
+  const registration = participants.find(row => user.memberId && row.memberId === user.memberId);
+  const [vote] = next && user.memberId && ownBalance ? await db.select({ status: matchRsvps.status })
+    .from(matchRsvps).where(and(eq(matchRsvps.memberId, user.memberId), eq(matchRsvps.matchId, next.id))).limit(1) : [];
+  const declined = !registration && vote?.status === "NOT_GOING";
   const canReport = showOtherBalances || Boolean(user.memberId);
 
   const [latestMatch] = showMatches && (viewTeams || manageTeams) ? await db.select({
@@ -207,6 +214,7 @@ export default async function DashboardPage() {
     <>
       <PageHeader
         eyebrow={formatLongDate()}
+        action={myFund ? <Link className="button secondary" href="/my-fund"><Icon name="wallet" /> Quỹ của tôi</Link> : undefined}
         title={`Chào ${user.displayName.trim() || "bạn"}!`}
         description={showClubBalance ? "Tình hình quỹ và hoạt động của đội." : "Thông tin cá nhân và hoạt động của đội."}
       />
@@ -219,7 +227,7 @@ export default async function DashboardPage() {
         </div>
         <div className="hero-mark"><Icon name="futbol" /></div>
         {showClubBalance && canReport ? (
-          <Link className="button secondary dashboard-report" href="/reports">Xem báo cáo →</Link>
+          <Link className="button secondary dashboard-report" href="/reports?tab=balances">Xem báo cáo →</Link>
         ) : !showClubBalance && user.memberId ? (
           <div className="hero-breakdown">
             <div><span>Đã nộp</span><strong>{formatMoney(ownBalance?.paid ?? 0)}</strong></div>
@@ -241,7 +249,7 @@ export default async function DashboardPage() {
         </>}
         {showOtherBalances && <article className="stat-card">
           <span className="stat-icon red"><Icon name="triangle-exclamation" /></span>
-          <div><small>Công nợ toàn đội</small><strong>{formatMoney(totalDebt)}</strong><span>{balances.filter(row => row.balance < 0).length} người còn nợ</span></div>
+          <div><small>Công nợ toàn đội · lũy kế</small><strong>{formatMoney(totalDebt)}</strong><span>{balances.filter(row => row.balance < 0).length} người còn nợ</span></div>
         </article>}
       </section>}
 
@@ -252,10 +260,16 @@ export default async function DashboardPage() {
             {next ? <>
               <h2>{formatDate(next.playedOn)}</h2>
               {next.note && <p>{next.note}</p>}
-              <p>{participants.length} người tham gia{going && " · Có bạn"}</p>
-              {voteOpen && user.memberId ?
-                <Link className="button primary" href={`/matches?rsvp=${next.id}`}>{going ? "Cập nhật bình chọn" : "Bình chọn tham gia"}</Link> :
-                <Link className="button secondary" href={`/matches/${next.id}`}>Xem trận đấu</Link>}
+              <p>{participants.length} người tham gia · {participants.filter(row => row.keeper).length} có thể làm GK</p>
+              {ownBalance && <p className="dashboard-response">{registration ? "Bạn đã đăng ký tham gia" : declined ? "Bạn đã chọn không tham gia" : voteOpen ? "Bạn chưa bình chọn" : "Bình chọn đã đóng"}</p>}
+              {voteOpen && ownBalance && (
+                <DashboardVote key={`${next.id}-${registration?.keeper}-${declined}`} action={setMyMatchRsvpAction}
+                  matchId={next.id} initial={registration ? "GOING" : declined ? "NOT_GOING" : null} keeper={!!registration?.keeper} />
+              )}
+              <div className="dashboard-next-links">
+                <Link className="text-link" href={`/matches/${next.id}`}>Chi tiết trận →</Link>
+                <Link className="text-link" href={`/matches?rsvp=${next.id}`}>Xem bình chọn →</Link>
+              </div>
             </> : <><p>Chưa có lịch thi đấu mới.</p><Link className="text-link" href="/matches">Xem các trận đấu →</Link></>}
           </article>
         {latestMatch && (
@@ -344,8 +358,8 @@ export default async function DashboardPage() {
 
         {(showOtherBalances || (showClubBalance && user.memberId)) && <article className="panel">
           <div className="panel-heading">
-            <div><span className="eyebrow">Công nợ</span><h2>{showOtherBalances ? "Thành viên còn nợ" : "Số dư của bạn"}</h2></div>
-            {(showOtherBalances || user.memberId) && <Link href="/reports" className="text-link">Báo cáo →</Link>}
+            <div><span className="eyebrow">Công nợ</span><h2>{showOtherBalances ? "Thành viên còn nợ nhiều nhất" : "Số dư của bạn"}</h2></div>
+            {(showOtherBalances || user.memberId) && <Link href="/reports?tab=balances" className="text-link">Xem theo kỳ →</Link>}
           </div>
           {showOtherBalances ? (
             <div className="debt-list">

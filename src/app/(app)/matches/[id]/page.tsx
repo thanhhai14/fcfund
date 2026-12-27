@@ -235,7 +235,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
     : lifecycle.lifecycle === "TEAM_DRAFT"
       ? (canManageTeams ? "Tiếp tục chia đội" : "Xem đội hình")
       : lifecycle.lifecycle === "TEAM_CONFIRMED"
-        ? (canManageTeams ? "Xem / chỉnh đội" : "Xem đội hình")
+        ? (canManageTeams ? "Quản lý đội hình" : "Xem đội hình")
         : lifecycle.lifecycle === "RESULT_RECORDED"
           ? "Xem đội hình"
           : "Đã hủy";
@@ -251,12 +251,14 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   const resultContent = canManageTeams && confirmedVersion && teamRows.length > 0 && !isCancelled ? (
     <section className="panel match-result-panel">
       <div className="panel-heading">
-        <div><span className="eyebrow">{hasRecordedResult ? "Kết quả đã ghi nhận" : "Sau khi trận kết thúc"}</span><h2>Nhập kết quả trận</h2></div>
+        <div><span className="eyebrow">{hasRecordedResult ? "Kết quả đã ghi nhận" : "Sau khi trận kết thúc"}</span><h2>{hasRecordedResult ? "Cập nhật kết quả trận" : "Nhập kết quả trận"}</h2></div>
         {hasRecordedResult && <span className="validation-badge valid"><Icon name="check" /> Đã có kết quả</span>}
       </div>
       <p className="panel-note">Chọn thứ hạng và nhập số lần phạt riêng cho từng đội. Thứ hạng dùng tính kết quả và phong độ; số lần phạt chỉ dùng tạo khoản phải thu.</p>
       {penaltyTypes.length ? (
-        <MutationForm action={recordMatchResultAction} className="match-result-form">
+        <MutationForm action={recordMatchResultAction} className="match-result-form"
+          confirmLabel="Cập nhật kết quả"
+          confirmMessage={hasRecordedResult ? `Cập nhật kết quả trận ngày ${formatDate(match.playedOn)}? Thứ hạng và khoản phạt theo kết quả cũ sẽ được thay thế.` : undefined}>
           <input type="hidden" name="matchId" value={match.id} />
           <input type="hidden" name="versionId" value={confirmedVersion.id} />
           <label className="result-charge-type">Loại thu phạt
@@ -287,7 +289,8 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
         <MutationForm action={cancelMatchResultAction} className="match-result-cancel-form">
           <input type="hidden" name="matchId" value={match.id} />
           <ConfirmSubmitButton
-            message="Hủy kết quả trận? Thống kê và các khoản phạt sinh từ kết quả sẽ được hoàn tác, nhưng đội hình và các khoản thu thường vẫn được giữ."
+            confirmLabel="Hủy kết quả"
+            message={`Hủy kết quả trận ngày ${formatDate(match.playedOn)}? Thống kê và các khoản phạt theo kết quả sẽ được hoàn tác. Đội hình, Trận lẻ và các khoản phải thu khác vẫn được giữ.`}
             className="button danger"
           >
             Hủy kết quả
@@ -300,7 +303,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   ) : (
     <section className="match-result-readonly">
       <div className="panel-heading"><div><span className="eyebrow">Kết quả trận đấu</span><h2>{hasRecordedResult ? "Thứ hạng các đội" : "Chưa ghi nhận kết quả"}</h2></div></div>
-      {hasRecordedResult ? <div className="match-result-summary-grid">{teams.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map((team) => <article key={team.id} style={{ borderTopColor: team.color ?? undefined }}><small>Hạng {team.place}</small><strong>{team.name}</strong><span>{team.place === 1 ? "Thắng" : "Thua"} · Phạt {penaltyQuantityByTeam.get(team.id) ?? 0} lần</span></article>)}</div> : <p className="match-result-empty">Kết quả sẽ xuất hiện tại đây sau khi quản trị viên nhập thứ hạng trận đấu.</p>}
+      {isCancelled ? <p className="match-result-empty">Trận đã hủy, không ghi nhận kết quả.</p> : hasRecordedResult ? <div className="match-result-summary-grid">{teams.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99)).map((team) => <article key={team.id} style={{ borderTopColor: team.color ?? undefined }}><small>Hạng {team.place}</small><strong>{team.name}</strong><span>{team.place === 1 ? "Thắng" : "Thua"} · Phạt {penaltyQuantityByTeam.get(team.id) ?? 0} lần</span></article>)}</div> : <p className="match-result-empty">Kết quả sẽ xuất hiện tại đây sau khi quản trị viên nhập thứ hạng trận đấu.</p>}
     </section>
   );
 
@@ -313,9 +316,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
         action={
           <div className="match-detail-actions">
             <Link href="/matches" className="button secondary">← Danh sách trận</Link>
-            {canAccessTeams && (isCancelled
-              ? <button type="button" className="button" disabled title="Trận đã hủy">{teamActionLabel}</button>
-              : <Link href={`/matches/${match.id}/teams`} className="button">{teamActionLabel}</Link>)}
+            {canAccessTeams && !isCancelled && <Link href={`/matches/${match.id}/teams`} className="button">{teamActionLabel}</Link>}
           </div>
         }
       />
@@ -327,7 +328,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
         <article><small>Trạng thái</small><strong className="match-status-label">{matchStatusLabel}</strong><span>vòng đời trận đấu</span></article>
       </section>
 
-      {canManageTeams && !isCancelled && (
+      {canManageTeams && !isCancelled && (confirmedVersion || match.publicLineupEnabled) && (
         <section className="panel public-lineup-panel">
           <div className="panel-heading">
             <div><span className="eyebrow">Chia sẻ đội hình</span><h2>Trang xem công khai</h2></div>
@@ -339,12 +340,14 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
               <Link href={`/lineup/${match.publicLineupToken}`} target="_blank" className="button">Xem trang công khai</Link>
               <CopyPublicLinkButton path={`/lineup/${match.publicLineupToken}`} />
             </>}
-            <MutationForm action={managePublicLineupAction}>
+            <MutationForm action={managePublicLineupAction}
+              confirmLabel={match.publicLineupEnabled ? "Tắt công khai" : "Công khai đội hình"}
+              confirmMessage={match.publicLineupEnabled ? "Tắt trang xem đội hình công khai của trận này?" : "Cho phép mọi người có liên kết xem tên, ảnh và số áo trong đội hình đã chốt mà không cần đăng nhập?"}>
               <input type="hidden" name="matchId" value={match.id} />
               <input type="hidden" name="mode" value={match.publicLineupEnabled ? "disable" : "publish"} />
               <SubmitButton variant={match.publicLineupEnabled ? "danger" : "primary"}>{match.publicLineupEnabled ? "Tắt công khai" : "Công khai đội hình"}</SubmitButton>
             </MutationForm>
-            {match.publicLineupEnabled && <MutationForm action={managePublicLineupAction}>
+            {match.publicLineupEnabled && confirmedVersion && <MutationForm action={managePublicLineupAction} confirmLabel="Tạo liên kết mới" confirmMessage="Liên kết cũ sẽ ngừng hoạt động. Bạn cần chia sẻ lại liên kết mới.">
               <input type="hidden" name="matchId" value={match.id} />
               <input type="hidden" name="mode" value="rotate" />
               <SubmitButton variant="secondary">Tạo lại liên kết</SubmitButton>
@@ -353,6 +356,14 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
         </section>
       )}
 
+      {isCancelled ? <p className="panel-note">Trận đã hủy. Bạn chỉ có thể xem lại thông tin.</p>
+        : hasRecordedResult ? <p className="panel-note">Đội hình đã khóa theo kết quả. Muốn thay cầu thủ, Admin cần hủy kết quả trước.</p>
+        : lifecycle.lifecycle === "TEAM_DRAFT" && canManageTeams ? <p className="panel-note">
+          Đội hình đang ở bản nháp. <Link className="text-link" href={`/matches/${id}/teams`}>Tiếp tục chia đội →</Link>
+        </p>
+        : lifecycle.lifecycle === "OPEN" && canManageMatches ? <p className="panel-note">
+          Muốn đổi người tham gia hoặc khoản phải thu? <Link className="text-link" href={`/matches?manage=${id}`}>Mở thao tác trận →</Link>
+        </p> : null}
       <MatchDetailView
         participants={participants}
         teams={teams}
@@ -373,7 +384,6 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
         resultContent={resultContent}
       />
 
-      {canManageMatches && <p className="match-detail-edit-note">Muốn đổi người tham gia hoặc khoản thu? Quay lại danh sách trận và chọn <strong>Sửa</strong>.</p>}
     </>
   );
 }

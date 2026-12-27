@@ -23,7 +23,7 @@ export function MatchMemberRemoval({
   return (
     <Disclosure
       label={<Icon name="trash" />}
-      triggerTooltip="Loại cầu thủ"
+      triggerTooltip={`Loại cầu thủ: ${current.name}`}
       className="match-replacement-disclosure"
     >
       <div className="replacement-heading">
@@ -71,6 +71,7 @@ export function MatchMemberRemoval({
         </div>
 
         <ConfirmSubmitButton
+          confirmLabel="Loại cầu thủ"
           message={`Loại ${current.name} khỏi ${teamName}? Các khoản thu hiện có của trận sẽ được giữ nguyên.`}
           className="button danger"
         >

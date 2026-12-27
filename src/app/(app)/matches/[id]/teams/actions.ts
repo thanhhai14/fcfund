@@ -409,6 +409,7 @@ export async function saveManualTeamsAction(formData: FormData): Promise<Mutatio
     return { ok: false, message: "Chỉ có thể chỉnh đội hình khi đang có phiên bản nháp." };
   }
   const draft = await draftForMatch(matchId);
+  if (draft && draft.id !== str(formData, "versionId")) return { ok: false, message: "Phiên bản đã thay đổi. Hãy tải lại trang." };
   if (!draft) return { ok: false, message: "Không có đội hình nháp." };
 
   const teams = await db.select().from(matchTeams).where(eq(matchTeams.versionId, draft.id));
@@ -466,10 +467,15 @@ export async function confirmMatchTeamsAction(formData: FormData): Promise<Mutat
     return { ok: false, message: "Chỉ có thể xác nhận đội hình khi trận đang có phiên bản nháp." };
   }
   const draft = await draftForMatch(matchId);
+  if (draft && draft.id !== str(formData, "versionId")) return { ok: false, message: "Phiên bản đã thay đổi. Hãy tải lại trang." };
   if (!draft) return { ok: false, message: "Không có đội hình nháp để xác nhận." };
   const teams = await db.select().from(matchTeams).where(eq(matchTeams.versionId, draft.id));
   const participants = await currentParticipants(matchId);
   const teamMemberRows = await db.select().from(matchTeamMembers).where(eq(matchTeamMembers.versionId, draft.id));
+  if (teamMemberRows.some(row => str(formData, `team_${row.id}`) !== row.teamId ||
+    (actor.role === "ADMIN" && (formData.get(`locked_${row.id}`) === "on") !== row.isLocked))) {
+    return { ok: false, message: "Đội hình đang xem khác bản đã lưu. Hãy lưu hoặc tải lại trước khi chốt." };
+  }
   if (teams.length !== draft.teamCount || teamMemberRows.length !== participants.length) {
     return { ok: false, message: "Đội hình không còn khớp danh sách tham gia. Hãy chia lại." };
   }

@@ -132,6 +132,16 @@ export function MatchDetailView({
 
   return (
     <section className="match-detail-content">
+      {canManageTeams && confirmedVersionId && teams.length > 0 && !(section === "members" && mode === "teams") && (
+        <div className="match-roster-guide">
+          <span>Đã chốt đội hình. Bạn có thể bổ sung hoặc thay cầu thủ trước khi ghi kết quả.</span>
+          <button type="button" className="button secondary" onClick={event => {
+            event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>(".match-section-tabs button:last-child")?.focus();
+            setSection("members");
+            setMode("teams");
+          }}>Mở Theo đội</button>
+        </div>
+      )}
       <div className="match-section-tabs" role="tablist" aria-label="Chi tiết trận đấu">
         <button type="button" role="tab" aria-selected={section === "result"} className={section === "result" ? "active" : ""} onClick={() => setSection("result")}>Kết quả</button>
         <button type="button" role="tab" aria-selected={section === "members"} className={section === "members" ? "active" : ""} onClick={() => setSection("members")}>Thành viên</button>

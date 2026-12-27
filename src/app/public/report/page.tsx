@@ -40,7 +40,7 @@ function validMonth(value?: string) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? "") ? value! : null;
 }
 
-export default async function PublicReportPage({ searchParams }: { searchParams: Promise<{ tab?: string; period?: string; fromMonth?: string; toMonth?: string }> }) {
+export default async function PublicReportPage({ searchParams }: { searchParams: Promise<{ tab?: string; omit?: string; period?: string; fromMonth?: string; toMonth?: string }> }) {
   const params = await searchParams;
   if (params.tab && params.tab !== "balances") notFound();
 
@@ -148,7 +148,8 @@ export default async function PublicReportPage({ searchParams }: { searchParams:
     };
   }).sort((left, right) => left.balance - right.balance || left.name.localeCompare(right.name, "vi"));
 
-  return <PublicReportCollection
+  const omitted = typeof params.omit === "string" ? params.omit : undefined;
+  return <PublicReportCollection key={JSON.stringify([period, fromMonth, toMonth, omitted])} omitted={omitted}
     clubName={club.name}
     logoUrl={club.logoUrl ? `/api/public-report/logo?v=${club.updatedAt.getTime()}` : null}
     rows={rows}
