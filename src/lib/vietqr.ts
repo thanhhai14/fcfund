@@ -239,6 +239,14 @@ export function buildVietQrQuickLink(input: {
   return url.toString();
 }
 
+export function hasDebtBank(club?: {
+  bankCode: string | null; bankBin: string | null;
+  bankAccountNumber: string | null; bankAccountHolder: string | null;
+}) {
+  return !!(club?.bankCode?.trim() && /^\d{6}$/.test(club.bankBin?.trim() ?? "") &&
+    club.bankAccountNumber?.trim() && club.bankAccountHolder?.trim());
+}
+
 export function buildVietQrPaymentUrl(input: {
   appId: string;
   bankCode: string;

@@ -1,3 +1,4 @@
+import { hasDebtBank } from "@/lib/vietqr";
 import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -287,7 +288,8 @@ export default async function ReportsPage({
           canShare={canShare}
           canRemind={canRemind}
           currentMonth={currentMonth}
-          paymentReady={!!(club?.bankCode && club.bankBin && club.bankAccountNumber && club.bankAccountHolder)}
+          paymentReady={hasDebtBank(club)}
+          demo={process.env.FCFUND_REHEARSAL === "1"}
         />}
         structure={<article className="panel report-structure-panel">
           <div className="panel-heading"><div><span className="eyebrow">Cơ cấu lũy kế</span><h2>Khoản phải thu theo loại</h2></div></div>

@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- QR is an authenticated streamed club asset. */
+import { hasDebtBank } from "@/lib/vietqr";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
@@ -51,7 +52,7 @@ export default async function DebtReminderPage({
   }).from(clubs).where(eq(clubs.id, user.clubId)).limit(1);
   const currentBalance = (await currentMemberBalances(user.clubId, club?.timezone)).get(reminder.memberId) ?? 0;
   const currentDebt = Math.max(0, -currentBalance);
-  const paymentReady = !!(club?.bankCode && club.bankBin && club.bankAccountNumber && club.bankAccountHolder);
+  const paymentReady = hasDebtBank(club);
   return <><MarkReminderRead eventId={event?.id ?? null} /><PageHeader eyebrow="Hộp thư" title="Nhắc đóng quỹ" description={`${club?.name ?? "Đội bóng"} · ${formatDateTime(reminder.createdAt)}`} />
     <article className="panel debt-reminder-detail"><p>Nhắc cho kỳ {reminder.fromMonth.slice(0, 7)} → {reminder.toMonth.slice(0, 7)} · Người gửi: {reminder.sender ?? "Thủ quỹ đội"}</p><div className="debt-reminder-figures"><div><small>Nợ tại lúc nhắc</small><strong>{formatMoney(reminder.debt)}</strong></div><div><small>Hiện tại</small><strong className={currentBalance < 0 ? "money-out" : "money-in"}>{currentBalance < 0 ? `Còn nợ ${formatMoney(-currentBalance)}` : currentBalance > 0 ? `Đóng dư ${formatMoney(currentBalance)}` : "Không còn nợ"}</strong></div></div>
       {currentDebt > 0 && paymentReady && (

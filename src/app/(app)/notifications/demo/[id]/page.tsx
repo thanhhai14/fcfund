@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- QR is an authenticated streamed club asset. */
+import { hasDebtBank } from "@/lib/vietqr";
 import { and, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
@@ -46,7 +47,7 @@ export default async function DebtReminderTestPage({
     bankAccountNumber: clubs.bankAccountNumber,
     bankAccountHolder: clubs.bankAccountHolder,
   }).from(clubs).where(eq(clubs.id, user.clubId)).limit(1);
-  const paymentReady = !!(club?.bankCode && club.bankBin && club.bankAccountNumber && club.bankAccountHolder);
+  const paymentReady = hasDebtBank(club);
 
   return <><MarkReminderRead eventId={event.id} /><PageHeader eyebrow="Hộp thư · Mô phỏng" title="Nhắc đóng quỹ thử" description={`${club?.name ?? "Đội bóng"} · ${formatDateTime(event.createdAt)}`} />
     <article className="panel debt-reminder-detail">

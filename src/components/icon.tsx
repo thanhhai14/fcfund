@@ -4,6 +4,7 @@ import {
   faAward,
   faBars,
   faBell,
+  faQrcode,
   faBan,
   faBeerMugEmpty,
   faBolt,
@@ -80,6 +81,7 @@ import {
 const icons: Record<string, IconDefinition> = {
   house: faHouse,
   bell: faBell,
+  qr: faQrcode,
   wallet: faWallet,
   users: faUsers,
   user: faUser,
