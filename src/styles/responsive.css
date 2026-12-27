@@ -749,3 +749,64 @@
   .balance-report-heading .monthly-report-actions { gap: 4px; }
   .balance-report-heading .balance-period-controls .compact-month-picker { font-size: 12px; }
 }
+/* Keep period inputs aligned even when the report switches between cards and lists. */
+.public-report-page .month-share-actions { margin-inline: auto; }
+@media (max-width: 1024px) {
+  .public-report-page .collection-filters:has(.balance-period-controls) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .public-report-page .collection-filters > .balance-types {
+    order: 0;
+    grid-column: auto;
+    min-width: 0;
+  }
+  .public-report-page .collection-filters > .balance-period-controls {
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 16px minmax(0,1fr) minmax(66px, .9fr);
+    gap: 6px;
+  }
+  .public-report-page .balance-period-controls > select[name="period"] {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .public-report-page .balance-period-controls:not(:has(.compact-month-picker)) > select[name="period"] {
+    grid-column: 1 / 4;
+  }
+  .public-report-page .collection-filters > .balance-period-controls > .compact-month-picker {
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .public-report-page .balance-period-controls .report-view-button {
+    width: 100%;
+    padding-inline: 4px !important;
+  }
+  .public-report-page .collection-filters > select:only-child { grid-column: 1 / -1; }
+  .public-report-page .collection-filters > select { min-width: 0; }
+  .month-share-actions .month-controls { flex: 1; min-width: 0; }
+  .month-share-actions .compact-month-picker { font-size: 13px; font-variant-numeric: tabular-nums; }
+}
+@media (max-width: 760px) {
+  .public-report-hero:has(.list-camera) .public-report-brand { padding-right: 50px; }
+  .public-report-brand h1 { overflow-wrap: anywhere; }
+  .public-report-page .monthly-report-heading, .monthly-report-heading:has(.month-share-actions) {
+    padding: 12px;
+    gap: 10px;
+  }
+  .month-share-actions, .month-share-actions :is(.month-controls,form) { gap: 4px; }
+  .month-share-actions .report-view-button { padding-inline: 8px !important; }
+}
+@media (max-width: 640px) {
+  .balance-report-heading .monthly-report-actions:not(:has(.balance-share)) select[name="balancePeriod"] { grid-column-end: 5; }
+  .balance-report-heading .monthly-report-actions:not(:has(.balance-share,.list-camera)) select[name="balancePeriod"] { grid-column-end: -1; }
+  .balance-report-heading .monthly-report-actions:not(:has(.balance-share)) .list-camera { grid-area: share; }
+}
+@media (max-width: 360px) {
+  .month-share-actions:has(.balance-share) { flex-wrap: wrap; justify-content: flex-end; }
+  .month-share-actions:has(.balance-share) .month-controls { flex-basis: 100%; }
+}
+@media (max-width: 480px) {
+  .public-report-page .collection-toolbar .collection-filters { grid-template-columns: minmax(0,1fr); }
+}

@@ -7,20 +7,25 @@ import { APP_NAME } from "@/lib/constants";
 import { todayInTimezone } from "@/lib/format";
 import { compareBalanceTypes, getBalanceReportMonth, isBalanceReportMonthInRange } from "@/lib/balance-report";
 import { calculateOpeningBalances } from "@/lib/opening-balance";
+import { MonthlyReportCollection } from "@/components/report-collections";
+import { monthlyReport } from "@/lib/monthly-report";
 import { PublicReportCollection, type PublicReportGroup, type PublicReportRow } from "@/components/public-report-collection";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Báo cáo theo kỳ công khai",
-  description: "Báo cáo các khoản phát sinh, tiền đã đóng và số dư còn lại của đội bóng.",
-  robots: { index: false, follow: false },
-  openGraph: {
-    type: "website",
-    title: "Báo cáo theo kỳ công khai",
-    description: "Báo cáo các khoản phát sinh, tiền đã đóng và số dư còn lại của đội bóng.",
-  },
-};
+type Params = { searchParams: Promise<{ tab?: string; month?: string; omit?: string; period?: string; fromMonth?: string; toMonth?: string }> };
+
+export async function generateMetadata({ searchParams }: Params): Promise<Metadata> {
+  const params = await searchParams;
+  if (params.tab === "monthly") {
+    const title = "Phát sinh " + monthLabel(validMonth(params.month) ?? todayInTimezone().slice(0, 7));
+    return { title, description: "Các khoản phát sinh trong tháng của đội bóng.",
+      robots: { index: false, follow: false }, openGraph: { title, type: "website" } };
+  }
+  const title = "Báo cáo theo kỳ công khai";
+  const description = "Báo cáo các khoản phát sinh, tiền đã đóng và số dư còn lại của đội bóng.";
+  return { title, description, robots: { index: false, follow: false }, openGraph: { type: "website", title, description } };
+}
 
 function shiftMonth(month: string, offset: number) {
   const date = new Date(`${month}-01T00:00:00Z`);
@@ -37,12 +42,12 @@ function monthLabel(month: string) {
 }
 
 function validMonth(value?: string) {
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value ?? "") ? value! : null;
+  return typeof value === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(value ?? "") ? value! : null;
 }
 
-export default async function PublicReportPage({ searchParams }: { searchParams: Promise<{ tab?: string; omit?: string; period?: string; fromMonth?: string; toMonth?: string }> }) {
+export default async function PublicReportPage({ searchParams }: Params) {
   const params = await searchParams;
-  if (params.tab && params.tab !== "balances") notFound();
+  if (params.tab && params.tab !== "balances" && params.tab !== "monthly") notFound();
 
   const currentMonth = todayInTimezone().slice(0, 7);
   const period = params.period === "all" ? "all" : "range";
@@ -56,6 +61,23 @@ export default async function PublicReportPage({ searchParams }: { searchParams:
 
   const [club] = await db.select({ id: clubs.id, name: clubs.name, logoUrl: clubs.logoUrl, updatedAt: clubs.updatedAt }).from(clubs).limit(1);
   if (!club) notFound();
+
+  if (params.tab === "monthly") {
+    const month = validMonth(params.month) ?? currentMonth;
+    const nextMonth = shiftMonth(month, 1);
+    const [roster, definitions] = await Promise.all([
+      db.select({ id: members.id, name: members.fullName, avatarUpdatedAt: avatars.updatedAt })
+        .from(members).leftJoin(avatars, eq(members.id, avatars.memberId))
+        .where(and(eq(members.clubId, club.id), eq(members.status, "ACTIVE"))).orderBy(members.fullName),
+      db.select({ id: chargeTypes.id, name: chargeTypes.name, iconName: chargeTypes.iconName,
+        color: chargeTypes.color, reportAsIcon: chargeTypes.reportAsIcon, isActive: chargeTypes.isActive })
+        .from(chargeTypes).where(eq(chargeTypes.clubId, club.id)).orderBy(chargeTypes.name),
+    ]);
+    const data = await monthlyReport(club.id, month+"-01", nextMonth+"-01", roster, definitions);
+    return <MonthlyReportCollection {...data} publicView clubName={club.name}
+      logoUrl={club.logoUrl ? `/api/public-report/logo?v=${club.updatedAt.getTime()}` : null}
+      month={month} monthLabel={monthLabel(month)} previousMonth={shiftMonth(month, -1)} nextMonth={nextMonth} />;
+  }
 
   const chargeDateFilters = period === "range" ? [gte(memberCharges.chargeDate, chargeQueryStart), lt(memberCharges.chargeDate, rangeEnd)] : [];
   const paymentDateFilters = period === "range" ? [gte(fundTransactions.transactionDate, rangeStart), lt(fundTransactions.transactionDate, rangeEnd)] : [];

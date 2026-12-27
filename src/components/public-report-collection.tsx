@@ -20,7 +20,7 @@ export type PublicReportCell = { memberId: string; month: string; sourceMonth: s
 export type PublicReportRow = { id: string; name: string; avatarVersion: number | null; charged: number; paid: number; balance: number; openingBalance: OpeningBalance | null; cells: PublicReportCell[] };
 
 
-function PublicClubLogo({ name, src }: { name: string; src: string | null }) {
+export function PublicClubLogo({ name, src }: { name: string; src: string | null }) {
   const [failed, setFailed] = useState(false);
   return <span className="public-report-brand-logo">
     {src && !failed ? <img src={src} alt={`Logo ${name}`} width="64" height="64" onError={() => setFailed(true)} /> : initials(name)}

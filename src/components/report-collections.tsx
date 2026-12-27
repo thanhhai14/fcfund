@@ -1,5 +1,6 @@
 "use client";
 
+import { PublicClubLogo } from "./public-report-collection";
 import { ListViewport } from "@/components/list-viewport";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -10,7 +11,7 @@ import { Icon } from "./icon";
 import { formatMoney } from "@/lib/format";
 import { MemberIdentity } from "./member-identity";
 import { ReportImageExporter } from "./report-image-exporter";
-import { BalanceShare, useBalanceScope } from "./balance-scope";
+import { MonthlyShare, BalanceShare, useBalanceScope } from "./balance-scope";
 import { filterBalanceRow, balanceCellColumnId, balanceSourceMonthLabel, summarizeBalancePeriodPayments } from "@/lib/balance-report";
 import type { OpeningBalance } from "@/lib/opening-balance";
 import { OpeningBalanceBadge } from "./opening-balance-badge";
@@ -19,9 +20,9 @@ import { DebtReminderButton } from "./debt-reminder-button";
 type MonthlyType = { id: string; name: string; calculation: "MONTHLY" | "OCCURRENCE"; iconName: string; color: string | null; defaultAmount: number; reportAsIcon: boolean; isLossPenalty: boolean; reportNextMonth: boolean };
 type ChargeDisplayType = Pick<MonthlyType, "id" | "name" | "calculation" | "iconName" | "color" | "defaultAmount" | "reportAsIcon" | "reportNextMonth"> & { sourceMonth?: string };
 type MonthlyCell = { typeId: string; quantity: number; total: number };
-type MonthlyMember = { id: string; code: string; name: string; status: "ACTIVE" | "INACTIVE"; avatarVersion: number | null; total: number; cells: MonthlyCell[] };
+type MonthlyMember = { id: string; code?: string; name: string; avatarUrl?: string; avatarVersion: number | null; total: number; cells: MonthlyCell[] };
 
-function MonthlyCellView({ type, cell }: { type: ChargeDisplayType; cell?: MonthlyCell }) {
+function MonthlyCellView({ type, cell }: { type: Pick<ChargeDisplayType, "name" | "color" | "reportAsIcon" | "iconName">; cell?: MonthlyCell }) {
   if (!cell) return <span className="monthly-empty">—</span>;
   if (!type.reportAsIcon) return <span className="monthly-quantity" title={`${type.name} · ${cell.quantity} lần`}><strong>{cell.quantity}</strong></span>;
   return <span className="icon-count" style={{ color: type.color ?? undefined }} title={`${type.name} · ${cell.quantity} lần`}>{Array.from({ length: cell.quantity }, (_, index) => <Icon name={type.iconName} key={index} className="report-charge-icon" />)}<small className="report-charge-quantity">({cell.quantity})</small></span>;
@@ -37,7 +38,7 @@ function BalanceCellView({ type, cell }: { type: ChargeDisplayType; cell?: Month
 
 function MonthlyReportSnapshot({ members, types, isColumnVisible }: {
   members: MonthlyMember[];
-  types: MonthlyType[];
+  types: Pick<MonthlyType, "id" | "name" | "iconName" | "color" | "reportAsIcon">[];
   isColumnVisible: (id: string) => boolean;
 }) {
   const visibleTypes = types.filter((type) => isColumnVisible(`type:${type.id}`));
@@ -58,17 +59,21 @@ function MonthlyReportSnapshot({ members, types, isColumnVisible }: {
     </section>
     <table>
       <thead><tr>{isColumnVisible("rank") && <th className="snapshot-rank">Hạng</th>}<th className="snapshot-member">Thành viên</th>{visibleTypes.map((type) => <th key={type.id}><span style={{ color: type.color ?? undefined }}><Icon name={type.iconName} /></span><strong>{type.name}</strong></th>)}{isColumnVisible("total") && <th>Tổng phải thu</th>}</tr></thead>
-      <tbody>{members.map((member, index) => <tr key={member.id}>{isColumnVisible("rank") && <td className="snapshot-rank">#{index + 1}</td>}<td className="snapshot-member"><MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} compact /></td>{visibleTypes.map((type) => <td key={type.id}><MonthlyCellView type={type} cell={member.cells.find((cell) => cell.typeId === type.id)} /></td>)}{isColumnVisible("total") && <td><strong>{formatMoney(member.total)}</strong></td>}</tr>)}</tbody>
+      <tbody>{members.map((member, index) => <tr key={member.id}>{isColumnVisible("rank") && <td className="snapshot-rank">#{index + 1}</td>}<td className="snapshot-member"><MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} avatarUrl={member.avatarUrl} compact /></td>{visibleTypes.map((type) => <td key={type.id}><MonthlyCellView type={type} cell={member.cells.find((cell) => cell.typeId === type.id)} /></td>)}{isColumnVisible("total") && <td><strong>{formatMoney(member.total)}</strong></td>}</tr>)}</tbody>
       <tfoot><tr>{isColumnVisible("rank") && <td />}<td className="snapshot-member"><strong>Tổng danh sách</strong></td>{visibleTypes.map((type) => <td key={type.id}><strong>{members.reduce((sum, member) => sum + (member.cells.find((cell) => cell.typeId === type.id)?.quantity ?? 0), 0)}</strong></td>)}{isColumnVisible("total") && <td><strong>{formatMoney(total)}</strong></td>}</tr></tfoot>
     </table>
   </main>;
 }
 
-export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, previousMonth, nextMonth, total, types, members }: { clubName: string; logoUrl: string | null; month: string; monthLabel: string; previousMonth: string; nextMonth: string; total: number; types: MonthlyType[]; members: MonthlyMember[] }) {
+export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, previousMonth, nextMonth, total, types, members: roster, publicView = false, canShare = false }: { publicView?: boolean; canShare?: boolean; clubName: string; logoUrl: string | null; month: string; monthLabel: string; previousMonth: string; nextMonth: string; total: number; types: Pick<MonthlyType, "id" | "name" | "iconName" | "color" | "reportAsIcon">[]; members: MonthlyMember[] }) {
+  const members = useMemo(() => publicView ? roster.map(m => ({ ...m,
+    avatarUrl: m.avatarVersion ? `/api/public-report/members/${m.id}/avatar?v=${m.avatarVersion}` : undefined,
+  })) : roster, [publicView, roster]);
+  const path = publicView ? "/public/report" : "/reports";
   const [query, setQuery] = useState("");
   const [activity, setActivity] = useState("ALL");
   const [sort, setSort] = useState("MEDAL_DESC");
-  const [view, setView] = useResponsiveView("fcfund:report-monthly:view");
+  const [view, setView] = useResponsiveView(publicView ? "fcfund:public-monthly:view" : "fcfund:report-monthly:view");
   const medalType = useMemo(
     () => types.find((type) => normalizeSearch(type.name) === "huan chuong")
       ?? types.find((type) => type.iconName === "medal"),
@@ -79,11 +84,11 @@ export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, 
     ...types.map((type) => ({ id: `type:${type.id}`, label: type.name })),
     { id: "total", label: "Tổng phải thu" },
   ], [types]);
-  const columns = useColumnVisibility("fcfund:report-monthly:columns:v3", columnDefinitions);
+  const columns = useColumnVisibility(publicView ? "fcfund:public-monthly:columns" : "fcfund:report-monthly:columns:v3", columnDefinitions);
   const visible = useMemo(() => {
     const search = normalizeSearch(query);
     const result = members.filter((member) => {
-      if (search && !normalizeSearch(`${member.name} ${member.code}`).includes(search)) return false;
+      if (search && !normalizeSearch(`${member.name} ${member.code ?? ""}`).includes(search)) return false;
       if (activity === "HAS" && member.cells.length === 0) return false;
       if (activity === "NONE" && member.cells.length > 0) return false;
       return true;
@@ -122,16 +127,17 @@ export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, 
   const photo = <ReportImageExporter disabled={!visible.length} title={`Báo cáo phát sinh ${monthLabel}`} subtitle={`${visible.length} thành viên · Theo bộ lọc và thứ tự đang hiển thị`} clubName={clubName} logoUrl={logoUrl} filename={`bao-cao-phat-sinh-${month}.png`} width={exportWidth}>
           <MonthlyReportSnapshot members={visible} types={types} isColumnVisible={columns.isVisible} />
         </ReportImageExporter>;
-  return <article className="panel monthly-report">
+  const report = <article className="panel monthly-report">
     <div className="monthly-report-heading">
-      <div><span className="eyebrow">Phát sinh theo tháng</span><h2>{monthLabel}</h2><p>{formatMoney(total)} tổng khoản phải thu trong tháng</p></div>
-      <div className="monthly-report-actions">
-        <div className="month-controls"><Link href={`/reports?month=${previousMonth}`} aria-label="Tháng trước">‹</Link><Form action="/reports"><CompactMonthInput key={month} name="month" value={month} label="Chọn tháng báo cáo" /><PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton></Form><Link href={`/reports?month=${nextMonth}`} aria-label="Tháng sau">›</Link></div>
+      {!publicView && <div><span className="eyebrow">Phát sinh theo tháng</span><h2>{monthLabel}</h2><p>{formatMoney(total)} tổng khoản phải thu trong tháng</p></div>}
+      <div className="monthly-report-actions month-share-actions">
+        <div className="month-controls"><Link href={`${path}?tab=monthly&month=${previousMonth}`} aria-label="Tháng trước">‹</Link><Form action={path}><input type="hidden" name="tab" value="monthly" /><CompactMonthInput key={month} name="month" value={month} label="Chọn tháng báo cáo" /><PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton></Form><Link href={`${path}?tab=monthly&month=${nextMonth}`} aria-label="Tháng sau">›</Link></div>
         {view === "card" && photo}
+        {canShare && <MonthlyShare month={month} label={monthLabel} />}
       </div>
     </div>
     <div className="report-toolbar-pad">
-      <CollectionToolbar photo={photo} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên hoặc mã..." count={visible.length} view={view} onViewChange={setView}>
+      <CollectionToolbar photo={photo} query={query} onQueryChange={setQuery} placeholder={publicView ? "Tìm thành viên..." : "Tìm thành viên hoặc mã..."} count={visible.length} view={view} onViewChange={setView}>
         <select value={activity} aria-label="Phát sinh" onChange={(event) => setActivity(event.target.value)}><option value="ALL">Mọi phát sinh</option><option value="HAS">Có phát sinh</option><option value="NONE">Không phát sinh</option></select>
         <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="MEDAL_DESC">Huân chương cao nhất</option><option value="NAME">Tên A–Z</option><option value="TOTAL_DESC">Tổng phải thu cao nhất</option><option value="TOTAL_ASC">Tổng phải thu thấp nhất</option>{types.map((type) => <option value={`TYPE:${type.id}`} key={type.id}>{type.name} nhiều nhất</option>)}</select>
         {view === "list" && <ColumnVisibilityMenu columns={columnDefinitions} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}
@@ -140,12 +146,32 @@ export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, 
     {!view ? <CollectionPlaceholder /> : view === "list" ? <ListViewport className="monthly-table-wrap">
       <table className={`monthly-table report-sticky-table ${columns.isVisible("rank") ? "has-rank-column" : ""}`}>
         <thead><tr>{columns.isVisible("rank") && <th className="report-rank-column">Hạng</th>}<th className="report-member-column">Thành viên</th>{types.map((type) => columns.isVisible(`type:${type.id}`) && <th key={type.id}><span className="monthly-type-icon" style={{ color: type.color ?? undefined }}><Icon name={type.iconName} /></span><strong>{type.name}</strong><small>Số lượt</small></th>)}{columns.isVisible("total") && <th className="align-right">Tổng phải thu</th>}</tr></thead>
-        <tbody>{visible.map((member, index) => <tr key={member.id}>{columns.isVisible("rank") && <td className="report-rank-cell">#{index + 1}</td>}<td className="report-member-column">{columns.isVisible("rank") && <span className="list-rank">#{index + 1}</span>}<MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} compact /></td>{types.map((type) => columns.isVisible(`type:${type.id}`) && <td key={type.id}><MonthlyCellView type={type} cell={member.cells.find((cell) => cell.typeId === type.id)} /></td>)}{columns.isVisible("total") && <td className="align-right"><strong>{formatMoney(member.total)}</strong></td>}</tr>)}</tbody>
-        <tfoot><tr>{columns.isVisible("rank") && <td className="report-rank-cell" />}<td className="report-member-column"><strong>Tổng toàn tháng</strong></td>{types.map((type) => columns.isVisible(`type:${type.id}`) && <td key={type.id}><strong>{visible.reduce((sum, member) => sum + (member.cells.find((cell) => cell.typeId === type.id)?.quantity ?? 0), 0)}</strong></td>)}{columns.isVisible("total") && <td className="align-right"><strong>{formatMoney(total)}</strong></td>}</tr></tfoot>
+        <tbody>{visible.map((member, index) => <tr key={member.id}>{columns.isVisible("rank") && <td className="report-rank-cell">#{index + 1}</td>}<td className="report-member-column">{columns.isVisible("rank") && <span className="list-rank">#{index + 1}</span>}<MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} avatarUrl={member.avatarUrl} compact /></td>{types.map((type) => columns.isVisible(`type:${type.id}`) && <td key={type.id}><MonthlyCellView type={type} cell={member.cells.find((cell) => cell.typeId === type.id)} /></td>)}{columns.isVisible("total") && <td className="align-right"><strong>{formatMoney(member.total)}</strong></td>}</tr>)}</tbody>
+        <tfoot><tr>{columns.isVisible("rank") && <td className="report-rank-cell" />}<td className="report-member-column"><strong>{visible.length === members.length ? "Tổng toàn tháng" : "Tổng theo bộ lọc"}</strong></td>{types.map((type) => columns.isVisible(`type:${type.id}`) && <td key={type.id}><strong>{visible.reduce((sum, member) => sum + (member.cells.find((cell) => cell.typeId === type.id)?.quantity ?? 0), 0)}</strong></td>)}{columns.isVisible("total") && <td className="align-right"><strong>{formatMoney(visible.reduce((sum,m) => sum + m.total, 0))}</strong></td>}</tr></tfoot>
       </table>
-    </ListViewport> : <div className="monthly-card-grid">{visible.map((member, index) => <article className="monthly-member-card" key={member.id}><header><span className="report-rank-badge">#{index + 1}</span><MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} /></header><div>{member.cells.length ? member.cells.map((cell) => { const type = types.find((item) => item.id === cell.typeId); return type ? <div key={cell.typeId}><span style={{ color: type.color ?? undefined }}><Icon name={type.iconName} /><b>{type.name}</b></span><span><MonthlyCellView type={type} cell={cell} /></span></div> : null; }) : <p>Không có phát sinh trong tháng.</p>}</div><footer className="monthly-payment-summary monthly-total-summary"><span><small>Tổng phải thu</small><strong>{formatMoney(member.total)}</strong></span></footer></article>)}</div>}
+    </ListViewport> : <div className="monthly-card-grid">{visible.map((member, index) => <article className="monthly-member-card" key={member.id}><header><span className="report-rank-badge">#{index + 1}</span><MemberIdentity memberId={member.id} name={member.name} avatarVersion={member.avatarVersion} avatarUrl={member.avatarUrl} /></header><div>{member.cells.length ? member.cells.map((cell) => { const type = types.find((item) => item.id === cell.typeId); return type ? <div key={cell.typeId}><span style={{ color: type.color ?? undefined }}><Icon name={type.iconName} /><b>{type.name}</b></span><span><MonthlyCellView type={type} cell={cell} /></span></div> : null; }) : <p>Không có phát sinh trong tháng.</p>}</div><footer className="monthly-payment-summary monthly-total-summary"><span><small>Tổng phải thu</small><strong>{formatMoney(member.total)}</strong></span></footer></article>)}</div>}
     {!visible.length && <div className="collection-empty">Không tìm thấy thành viên phù hợp.</div>}
   </article>;
+  if (!publicView) return report;
+  const occurrences = members.reduce((n, m) => n + m.cells.reduce((sum, c) => sum + c.quantity, 0), 0);
+  const medals = members.reduce((n,m) => n + (m.cells.find(c => c.typeId === medalType?.id)?.quantity ?? 0), 0);
+  return <main className="public-report-page">
+    <header className="public-report-hero">
+      <div className="public-report-brand">
+        <PublicClubLogo name={clubName} src={logoUrl} />
+        <div><small>BÁO CÁO CÔNG KHAI</small><h1>{clubName}</h1></div>
+      </div>
+      <div className="public-report-period"><small>PHÁT SINH THEO THÁNG</small><strong>{monthLabel}</strong></div>
+    </header>
+    <section className="public-report-summary">
+      <div><small>THÀNH VIÊN</small><strong>{members.length}</strong></div>
+      <div><small>LƯỢT PHÁT SINH</small><strong>{occurrences}</strong></div>
+      <div><small>HUÂN CHƯƠNG</small><strong>{medals}</strong></div>
+      <div><small>TỔNG PHẢI THU</small><strong>{formatMoney(total)}</strong></div>
+    </section>
+    <p className="public-report-note">Đây là các khoản phát sinh trong tháng, không phải số tiền còn nợ.</p>
+    {report}
+  </main>;
 }
 
 type BalanceCell = MonthlyCell & { month: string; sourceMonth: string };
@@ -204,7 +230,7 @@ function BalanceReportSnapshot({ rows, groups, isColumnVisible, fundBalance }: {
   </main>;
 }
 
-export function BalanceCollection({ clubName, logoUrl, rows, groups: allGroups, period, fromMonth, toMonth, fromLabel, toLabel, canRemind, currentMonth, paymentReady, fundBalance }: {
+export function BalanceCollection({ clubName, logoUrl, rows, groups: allGroups, period, fromMonth, toMonth, fromLabel, toLabel, canShare, canRemind, currentMonth, paymentReady, fundBalance }: {
   clubName: string;
   logoUrl: string | null;
   rows: BalanceRow[];
@@ -214,6 +240,7 @@ export function BalanceCollection({ clubName, logoUrl, rows, groups: allGroups, 
   toMonth: string;
   fromLabel: string;
   toLabel: string;
+  canShare: boolean;
   canRemind?: boolean;
   currentMonth?: string;
   paymentReady?: boolean;
@@ -263,7 +290,7 @@ export function BalanceCollection({ clubName, logoUrl, rows, groups: allGroups, 
 
   const photo = <ReportImageExporter disabled={!visible.length} title={`Báo cáo theo kỳ · ${periodLabel}`} subtitle={`${visible.length} thành viên · Theo bộ lọc và thứ tự đang hiển thị`} clubName={clubName} logoUrl={logoUrl} filename={`bao-cao-theo-ky-${period === "all" ? "toan-bo" : `${fromMonth}_${toMonth}`}.png`} width={exportWidth}><BalanceReportSnapshot rows={visible} groups={groups} isColumnVisible={columns.isVisible} fundBalance={fundBalance} /></ReportImageExporter>;
   return <article className="panel table-panel balance-collection">
-    <div className="monthly-report-heading balance-report-heading"><div><span className="eyebrow">Báo cáo theo kỳ</span><h2><span className="period-long">{periodLabel}</span><span className="period-short">{period === "all" ? "Toàn bộ thời gian" : [fromMonth, ...(fromMonth === toMonth ? [] : [toMonth])].map(m => m.split("-").reverse().join("/")).join(" → ")}</span></h2><p>Số dư cuối kỳ = số dư trước kỳ + tiền đã đóng trong kỳ − phát sinh trong kỳ. Khoản chuyển kỳ được tính vào tháng kế tiếp.</p></div><div className="monthly-report-actions"><Form action="/reports" className="balance-period-controls"><input type="hidden" name="tab" value="balances" /><select name="balancePeriod" value={selectedPeriod} onChange={(event) => setSelectedPeriod(event.target.value as "range" | "all")} aria-label="Phạm vi báo cáo"><option value="range">Khoảng tháng</option><option value="all">Toàn bộ</option></select>{selectedPeriod === "range" && <><CompactMonthInput name="balanceFromMonth" value={selectedFromMonth} onChange={setSelectedFromMonth} label="Từ tháng" /><span className="month-range-arrow" aria-hidden="true">→</span><CompactMonthInput name="balanceToMonth" value={selectedToMonth} onChange={setSelectedToMonth} label="Đến tháng" /></>}<PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton></Form>{view === "card" && photo}<BalanceShare period={period} fromMonth={fromMonth} toMonth={toMonth} omitted={omittedIds} /></div></div>
+    <div className="monthly-report-heading balance-report-heading"><div><span className="eyebrow">Báo cáo theo kỳ</span><h2><span className="period-long">{periodLabel}</span><span className="period-short">{period === "all" ? "Toàn bộ thời gian" : [fromMonth, ...(fromMonth === toMonth ? [] : [toMonth])].map(m => m.split("-").reverse().join("/")).join(" → ")}</span></h2><p>Số dư cuối kỳ = số dư trước kỳ + tiền đã đóng trong kỳ − phát sinh trong kỳ. Khoản chuyển kỳ được tính vào tháng kế tiếp.</p></div><div className="monthly-report-actions"><Form action="/reports" className="balance-period-controls"><input type="hidden" name="tab" value="balances" /><select name="balancePeriod" value={selectedPeriod} onChange={(event) => setSelectedPeriod(event.target.value as "range" | "all")} aria-label="Phạm vi báo cáo"><option value="range">Khoảng tháng</option><option value="all">Toàn bộ</option></select>{selectedPeriod === "range" && <><CompactMonthInput name="balanceFromMonth" value={selectedFromMonth} onChange={setSelectedFromMonth} label="Từ tháng" /><span className="month-range-arrow" aria-hidden="true">→</span><CompactMonthInput name="balanceToMonth" value={selectedToMonth} onChange={setSelectedToMonth} label="Đến tháng" /></>}<PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton></Form>{view === "card" && photo}{canShare && <BalanceShare period={period} fromMonth={fromMonth} toMonth={toMonth} omitted={omittedIds} />}</div></div>
     <div className="report-toolbar-pad"><CollectionToolbar photo={photo} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên hoặc mã..." count={visible.length} view={view} onViewChange={setView}>{menu}<select value={state} aria-label="Công nợ" onChange={(event) => setState(event.target.value)}><option value="ALL">Mọi công nợ</option><option value="DEBT">Đang nợ</option><option value="EVEN">Cân bằng</option><option value="CREDIT">Đóng dư</option></select><select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="BALANCE_ASC">Nợ nhiều trước</option><option value="BALANCE_DESC">Dư nhiều trước</option><option value="NAME">Tên A–Z</option><option value="CHARGED">Tổng phát sinh cao nhất</option><option value="PAID">Đã đóng cao nhất</option></select>{view === "list" && <ColumnVisibilityMenu columns={displayColumns} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}</CollectionToolbar>{omittedIds.length > 0 && <p className="panel-note balance-visibility-note">Đang lọc loại thu. Đã đóng và số dư trước kỳ không đổi. Còn phải đóng cuối kỳ theo bộ lọc: <strong>{formatMoney(visible.reduce((sum, row) => sum + Math.max(0, -row.balance), 0))}</strong>.{canRemind && " Nhắc nợ dùng số nợ thực tế, không theo bộ lọc."}</p>}</div>
     {!view ? <CollectionPlaceholder /> : view === "list" ? <ListViewport className="monthly-table-wrap"><BalanceReportTable rows={visible} groups={groups} isColumnVisible={columns.isVisible} reminder={reminder} /></ListViewport> : <div className="balance-card-grid">{visible.map((row, index) => <article className="balance-member-card balance-period-card" key={row.id}><header><span className="report-rank-badge">#{index + 1}</span><MemberIdentity memberId={row.id} name={row.name} avatarVersion={row.avatarVersion} /><strong className={row.balance < 0 ? "money-out" : "money-in"}>{row.balance > 0 ? "+" : ""}{formatMoney(row.balance)}</strong>{reminder && <DebtReminderButton memberId={row.id} fromMonth={fromMonth} toMonth={toMonth} enabled={reminder.enabled && (row.currentBalance ?? 0) < 0 && !row.reminderAvailableAt} reason={row.reminderAvailableAt ? `Có thể nhắc lại sau ${row.reminderAvailableAt}` : (row.currentBalance ?? 0) >= 0 ? "Thành viên hiện không nợ" : reminder.reason} />}</header>{showOutside && row.openingBalance && <div className={`outside-period-card-note${row.openingBalance.amount > 0 ? " opening-credit" : ""}`}><span>Số dư trước kỳ</span><OpeningBalanceBadge balance={row.openingBalance} /></div>}<section className="balance-card-months">{groups.map((group) => { const groupCells = group.types.flatMap((type) => { const cell = row.cells.find((item) => item.month === group.month && item.sourceMonth === type.sourceMonth && item.typeId === type.id); return cell ? [{ type, cell }] : []; }); return groupCells.length ? <div key={group.month}><h3>{group.label}</h3>{groupCells.map(({ type, cell }) => <p key={balanceCellColumnId(group.month, type.id, type.sourceMonth)}><span><b>{type.name}</b>{type.sourceMonth !== group.month && <small>{balanceSourceMonthLabel(type.sourceMonth)}</small>}</span><BalanceCellView type={type} cell={cell} /></p>)}</div> : null; })}{!row.cells.length && <p className="balance-card-empty">Không có phát sinh theo bộ lọc.</p>}</section><footer className="balance-card-summary"><span><small>Phát sinh</small><b>{formatMoney(row.charged)}</b></span><span><small>Đã đóng</small><b>{formatMoney(row.paid)}</b></span><span><small>Số dư cuối kỳ</small><b className={row.balance < 0 ? "money-out" : "money-in"}>{row.balance > 0 ? "+" : ""}{formatMoney(row.balance)}</b></span></footer></article>)}</div>}
     {!visible.length && <div className="collection-empty">Không tìm thấy công nợ phù hợp.</div>}

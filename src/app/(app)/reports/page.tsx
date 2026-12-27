@@ -12,6 +12,7 @@ import { getBalanceReportMonth, isBalanceReportMonthInRange, compareBalanceTypes
 import { calculateOpeningBalances } from "@/lib/opening-balance";
 import { BalanceCollection, MonthlyReportCollection } from "@/components/report-collections";
 import { ReportTabs, type ReportTab } from "@/components/report-tabs";
+import { monthlyReport } from "@/lib/monthly-report";
 import { currentMemberBalances } from "@/lib/current-member-balance";
 
 export const metadata = { title: "Báo cáo" };
@@ -141,7 +142,6 @@ export default async function ReportsPage({
     color: chargeTypes.color,
     defaultAmount: chargeTypes.defaultAmount,
     reportAsIcon: chargeTypes.reportAsIcon,
-    isLossPenalty: chargeTypes.isLossPenalty,
     reportNextMonth: chargeTypes.reportNextMonth,
     isActive: chargeTypes.isActive,
     total: sql<string>`COALESCE(SUM(${memberCharges.totalAmount}), 0)`,
@@ -178,32 +178,8 @@ export default async function ReportsPage({
     typeRows,
   );
 
-  const monthlyRows = await db.select({
-    memberId: memberCharges.memberId,
-    chargeTypeId: memberCharges.chargeTypeId,
-    quantity: memberCharges.quantity,
-    totalAmount: memberCharges.totalAmount,
-  }).from(memberCharges).where(and(
-    eq(memberCharges.clubId, user.clubId),
-    gte(memberCharges.chargeDate, monthStart),
-    lt(memberCharges.chargeDate, nextMonthStart),
-    isNull(memberCharges.deletedAt),
-  ));
-  const visibleMonthlyRows = monthlyRows.filter((row) => visibleMemberIds.has(row.memberId));
-  const monthlyTypeIds = new Set(visibleMonthlyRows.map((row) => row.chargeTypeId));
-  const monthlyTypes = typeRows.filter((type) => type.isActive || monthlyTypeIds.has(type.id));
-  const monthlyCells = new Map<string, { quantity: number; total: number }>();
-  const memberMonthTotals = new Map<string, number>();
-  visibleMonthlyRows.forEach((row) => {
-    const key = `${row.memberId}|${row.chargeTypeId}`;
-    const current = monthlyCells.get(key) ?? { quantity: 0, total: 0 };
-    monthlyCells.set(key, {
-      quantity: current.quantity + row.quantity,
-      total: current.total + row.totalAmount,
-    });
-    memberMonthTotals.set(row.memberId, (memberMonthTotals.get(row.memberId) ?? 0) + row.totalAmount);
-  });
-  const monthTotal = [...memberMonthTotals.values()].reduce((sum, value) => sum + value, 0);
+  const monthly = await monthlyReport(user.clubId, monthStart, nextMonthStart, visibleMembers, typeRows);
+  const canShare = viewAll && ["ADMIN", "TREASURER"].includes(user.role);
 
   const balanceCells = new Map<string, { quantity: number; total: number }>();
   const balanceCharges = new Map<string, number>();
@@ -294,21 +270,8 @@ export default async function ReportsPage({
           monthLabel={monthLabel}
           previousMonth={shiftMonth(month, -1)}
           nextMonth={shiftMonth(month, 1)}
-          total={monthTotal}
-          types={monthlyTypes.map((type) => ({
-            id: type.id, name: type.name, calculation: type.calculation, iconName: type.iconName, color: type.color,
-            defaultAmount: type.defaultAmount, reportAsIcon: type.reportAsIcon, isLossPenalty: type.isLossPenalty,
-            reportNextMonth: type.reportNextMonth,
-          }))}
-          members={visibleMembers.map((member) => ({
-            ...member,
-            avatarVersion: member.avatarUpdatedAt?.getTime() ?? null,
-            total: memberMonthTotals.get(member.id) ?? 0,
-            cells: monthlyTypes.flatMap((type) => {
-              const cell = monthlyCells.get(`${member.id}|${type.id}`);
-              return cell ? [{ typeId: type.id, ...cell }] : [];
-            }),
-          }))}
+          {...monthly}
+          canShare={canShare}
         />}
         balances={<BalanceCollection
           clubName={club?.name ?? "Đội bóng"}
@@ -321,6 +284,7 @@ export default async function ReportsPage({
           toMonth={balanceToMonth}
           fromLabel={balanceFromLabel}
           toLabel={balanceToLabel}
+          canShare={canShare}
           canRemind={canRemind}
           currentMonth={currentMonth}
           paymentReady={!!(club?.bankCode && club.bankBin && club.bankAccountNumber && club.bankAccountHolder)}

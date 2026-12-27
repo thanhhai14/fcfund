@@ -10,6 +10,11 @@ export function copyList(source: HTMLElement) {
     } else if (control.type === "checkbox") node.replaceWith(control.checked ? "GK" : "—");
     else node.remove();
   });
+  // Keep the portrait, not its interactive preview trigger, in the exported copy.
+  copy.querySelectorAll(".member-identity-avatar > button.avatar-preview-trigger:not([hidden])").forEach(button => {
+    const image = button.querySelector("img");
+    if (image) button.replaceWith(image);
+  });
   copy.querySelectorAll("[hidden],.filtered-out,dialog,details,button,.seed-update,.match-team-card-heading-actions,.match-team-member-actions,.team-member-controls,.projected-team").forEach(node => node.remove());
   copy.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
   copy.querySelectorAll("a").forEach(link => link.removeAttribute("href"));

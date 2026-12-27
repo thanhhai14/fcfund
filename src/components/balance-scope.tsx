@@ -47,3 +47,30 @@ export function BalanceShare({ period, fromMonth, toMonth, omitted }: {
     </div>
   </Disclosure>;
 }
+
+export function MonthlyShare({ month, label }: { month: string; label: string }) {
+  const path = "/public/report?tab=monthly&month=" + month;
+  const [error, setError] = useState("");
+  async function share() {
+    try {
+      const url = new URL(path, window.location.origin).href;
+      if (navigator.share) await navigator.share({ title: "Phát sinh " + label, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setError("Đã sao chép liên kết.");
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Không thể chia sẻ. Hãy sao chép liên kết từ trang xem trước.");
+    }
+  }
+  return <Disclosure label={<Icon name="share" />} triggerTooltip="Chia sẻ phát sinh theo tháng" className="balance-share">
+    <div className="form-stack">
+      <strong>Phát sinh {label}</strong>
+      <p>Ai có liên kết đều xem được toàn đội và có thể đổi tháng. Liên kết không áp dụng bộ lọc hoặc cột ẩn của bạn.</p>
+      <CopyPublicLinkButton path={path} />
+      <button type="button" className="button primary" onClick={share}>Chia sẻ qua ứng dụng</button>
+      <a className="button secondary" href={path} target="_blank" rel="noopener noreferrer">Xem trước trang công khai</a>
+      {error && <small role="status">{error}</small>}
+    </div>
+  </Disclosure>;
+}
