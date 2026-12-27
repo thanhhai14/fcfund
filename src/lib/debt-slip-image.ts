@@ -18,9 +18,11 @@ export async function renderDebtSlip(slip: Slip, qr: string | null, avatarVersio
   if (!slip.demo && (!code || !code.naturalWidth || code.naturalWidth !== code.naturalHeight))
     throw new Error("Ảnh QR không hợp lệ.");
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1440;
+  canvas.width = 720;
+  canvas.height = 960;
   const ctx = canvas.getContext("2d")!;
+  // Retain the original design coordinates without allocating a full-size canvas.
+  ctx.scale(canvas.width / 1080, canvas.height / 1440);
   const navy = "#092945", pink = "#bf2859", slate = "#496178";
   function text(value: string, x: number, y: number, size: number, color: string, max: number,
     align: CanvasTextAlign = "center", weight = 700) {
@@ -77,6 +79,7 @@ export async function renderDebtSlip(slip: Slip, qr: string | null, avatarVersio
   const date = new Intl.DateTimeFormat("vi-VN", { dateStyle:"short", timeStyle:"short", timeZone:"Asia/Ho_Chi_Minh" }).format(new Date());
   text("FCFund   ·   Tạo lúc " + date, 540, 1402, 25, slate, 960, "center", 400);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
+  canvas.width = canvas.height = 0;
   if (!blob) throw new Error("Không tạo được ảnh.");
   return new File([blob], "FCFund-" + (slip.demo ? "UAT" : slip.transferContent.split(" ")[1]) + ".png", { type: "image/png" });
 }

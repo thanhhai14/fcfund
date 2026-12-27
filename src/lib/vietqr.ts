@@ -211,6 +211,7 @@ export function buildVietQrQuickLink(input: {
   transferContent: string;
   bankAccountHolder: string;
   template?: string;
+  format?: "png" | "svg";
 }) {
   if (!/^\d{6}$/.test(input.bankBin.trim())) {
     throw new Error("BIN ngân hàng không hợp lệ.");
@@ -231,7 +232,7 @@ export function buildVietQrQuickLink(input: {
   }
 
   const url = new URL(
-    `${VIETQR_IMAGE_URL}/${encodeURIComponent(input.bankBin.trim())}-${encodeURIComponent(account)}-${encodeURIComponent(template)}.png`,
+    `${VIETQR_IMAGE_URL}/${encodeURIComponent(input.bankBin.trim())}-${encodeURIComponent(account)}-${encodeURIComponent(template)}.${input.format ?? "png"}`,
   );
   url.searchParams.set("amount", String(input.amount));
   url.searchParams.set("addInfo", transferContent);

@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { currentMemberBalances } from "@/lib/current-member-balance";
 import { parsePositiveVnd } from "@/lib/positive-vnd";
 import { buildDebtTransferContent, buildVietQrQuickLink, hasDebtBank } from "@/lib/vietqr";
+import { fetchSlipQr } from "@/lib/debt-slip-qr";
 import { PERMISSIONS } from "@/lib/constants";
 import { todayInTimezone } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -75,12 +76,10 @@ export async function prepareDebtSlip(memberId: string, fromMonth: string, toMon
     };
     if (demo || checkOnly) return { slip, qr: null };
     const url = buildVietQrQuickLink({ bankBin: row.bankBin!, bankAccountNumber: slip.account,
-      bankAccountHolder: slip.holder, amount, transferContent, template: "qr_only" });
-    const response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
-    if (!response.ok || !response.headers.get("content-type")?.startsWith("image/png")) throw new Error();
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length > 1_000_000 || bytes.readUInt32BE(0) !== 0x89504e47) throw new Error();
-    return { slip, qr: "data:image/png;base64," + bytes.toString("base64") };
+      bankAccountHolder: slip.holder, amount, transferContent, template: "qr_only", format: "svg" });
+    const result = await fetchSlipQr(url);
+    if ("error" in result) return { error: result.error };
+    return { slip, qr: result.qr };
   } catch {
     return { error: "Không tạo được VietQR. Kiểm tra cấu hình nhận tiền và thử lại." };
   }
