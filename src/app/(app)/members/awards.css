@@ -32,6 +32,11 @@
   .panel.award-period { margin-bottom: 12px; }
 }
 .award-period { justify-content: space-between; flex-wrap: wrap; }
+.award-period-title { display: flex; align-items: center; gap: var(--space-3); }
+@media (max-width: 720px) {
+  .award-period-title { width: 100%; justify-content: space-between; }
+  .award-period .month-controls { width: 100%; }
+}
 .award-period h2, .award-card h2 { font-size: var(--font-section); margin: 0; }
 .award-period small, .award-card p { color: var(--muted); font-size: var(--font-secondary); }
 .award-card p { margin: 6px 0 14px; }

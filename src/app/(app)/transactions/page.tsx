@@ -63,8 +63,7 @@ export default async function TransactionsPage() {
     .where(and(eq(fundCategories.clubId, user.clubId), eq(fundCategories.isActive, true))).orderBy(fundCategories.direction, fundCategories.name) : [];
   const matchRows = canCreate ? await db.select().from(matches)
     .where(and(eq(matches.clubId, user.clubId), isNull(matches.deletedAt), isNull(matches.hiddenAt))).orderBy(desc(matches.playedOn)).limit(30) : [];
-  return (
-    <>
+  const header = (
       <PageHeader
         className="transactions-page-header"
         eyebrow="Sổ tiền quỹ"
@@ -84,8 +83,10 @@ export default async function TransactionsPage() {
           </div>
         ) : undefined}
       />
-
-      <TransactionsCollection rows={rows} canManage={canManage} memberOptions={memberRows.map((member) => ({ id: member.id, name: member.fullName }))} defaultDateFrom={defaultDateFrom} defaultDateTo={today} />
+  );
+  return (
+    <>
+      <TransactionsCollection header={header} rows={rows} canManage={canManage} memberOptions={memberRows.map((member) => ({ id: member.id, name: member.fullName }))} defaultDateFrom={defaultDateFrom} defaultDateTo={today} />
     </>
   );
 }

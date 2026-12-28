@@ -1,3 +1,4 @@
+import { PagePin } from "@/components/page-pin";
 import { MoneyInput } from "@/components/money-input";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
@@ -72,11 +73,13 @@ export default async function MemberDetailPage({
   if (canViewMatchForm && (await searchParams).tab === "stats") {
     const [image] = await db.select({ version: avatars.updatedAt }).from(avatars).where(eq(avatars.memberId, id)).limit(1);
     return <>
-      <PageHeader eyebrow="Thống kê cầu thủ" title={<span className="stats-player">
-        <MemberAvatar memberId={id} name={member.fullName} avatarVersion={image?.version} />{member.fullName}
-      </span>}
-        action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>} />
-      <ProfileTabs id={id} stats />
+      <PagePin>
+        <PageHeader eyebrow="Thống kê cầu thủ" title={<span className="stats-player">
+          <MemberAvatar memberId={id} name={member.fullName} avatarVersion={image?.version} />{member.fullName}
+        </span>}
+          action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>} />
+        <ProfileTabs id={id} stats />
+      </PagePin>
       <Performance memberId={id} clubId={currentUser.clubId} mayViewCharges={mayViewCharges} />
     </>;
   }
@@ -139,13 +142,15 @@ export default async function MemberDetailPage({
 
   return (
     <>
-      <PageHeader
-        eyebrow="Thành viên"
-        title="Hồ sơ cầu thủ"
-        description="Thông tin cá nhân và hoạt động quỹ của thành viên"
-        action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>}
-      />
-      {canViewMatchForm && <ProfileTabs id={id} />}
+      <PagePin>
+        <PageHeader
+          eyebrow="Thành viên"
+          title="Hồ sơ cầu thủ"
+          description="Thông tin cá nhân và hoạt động quỹ của thành viên"
+          action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>}
+        />
+        {canViewMatchForm && <ProfileTabs id={id} />}
+      </PagePin>
       <section className="member-profile-passport">
         <div className="member-profile-portrait" data-watermark={profile?.shirtNumber !== null && profile?.shirtNumber !== undefined ? String(profile.shirtNumber) : member.code}>
           <div className="member-profile-avatar-frame">

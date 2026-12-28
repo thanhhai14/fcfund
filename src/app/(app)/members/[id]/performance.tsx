@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/icon";
 import { MemberIdentity } from "@/components/member-identity";
 import { formatDate } from "@/lib/format";
 import { matchSeedLabel } from "@/lib/seed-tier";
@@ -8,8 +9,8 @@ import "./performance.css";
 
 export function ProfileTabs({ id, stats = false }: { id: string; stats?: boolean }) {
   return <nav className="profile-tabs" aria-label="Thông tin cầu thủ">
-    <Link href={`/members/${id}`} aria-current={!stats ? "page" : undefined}>Hồ sơ</Link>
-    <Link href={`/members/${id}?tab=stats`} prefetch={false} aria-current={stats ? "page" : undefined}>Thống kê</Link>
+    <Link href={`/members/${id}`} aria-current={!stats ? "page" : undefined}><Icon name="user" /> Hồ sơ</Link>
+    <Link href={`/members/${id}?tab=stats`} prefetch={false} aria-current={stats ? "page" : undefined}><Icon name="chart" /> Thống kê</Link>
   </nav>;
 }
 

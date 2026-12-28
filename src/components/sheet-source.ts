@@ -1,6 +1,7 @@
 // Only use this on read-only tables or roster sections, never on forms or the app shell.
 export function copyList(source: HTMLElement) {
   const copy = source.cloneNode(true) as HTMLElement;
+  copy.removeAttribute("id");
   const controls = source.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select,input");
   copy.querySelectorAll("select,input").forEach((node, i) => {
     const control = controls[i];

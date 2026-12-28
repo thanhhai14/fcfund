@@ -46,12 +46,14 @@ Pure CSS, ba lớp: giá trị gốc → biến theo vai trò → biến compone
 
 [globals.css](../src/app/globals.css) chỉ điều phối thứ tự import. Các file trong [src/styles](../src/styles) dùng selector CSS toàn cục có phạm vi theo chức năng, không phải CSS Modules sinh tên class. Không đổi thứ tự import khi chỉ sửa một màn hình.
 
+**Không tạo file CSS trong `src/components/`.** Đặt CSS dùng chung hoặc theo nhóm chức năng trong `src/styles/` và import một lần từ `src/app/globals.css`, cạnh nhóm liên quan. Ví dụ: `match-calendar.css` ngay sau `matches.css`. CSS chỉ dùng cho một route có thể đặt cạnh trang trong `src/app/`.
+
 | Khi sửa | File ưu tiên trong src/styles |
 |---|---|
 | Biến, nút, input, lớp nổi | tokens, base, forms, overlays |
 | Khung trang, đăng nhập, PWA | shell, shell-responsive, dashboard, auth, pwa, navigation-feedback |
 | Thẻ và bảng thành viên | members, member-list, identity-and-fields |
-| Lịch, kết quả và chia đội | matches, teams, team-confirmation; team-draw riêng cho trình chiếu |
+| Lịch, kết quả và chia đội | matches, match-calendar, teams, team-confirmation; team-draw riêng cho trình chiếu |
 | Sổ quỹ, đối chiếu | finance, financial-cards |
 | Báo cáo và công khai | reports, report-cards, public-report, public-lineup; report-export riêng cho ảnh |
 | Cài đặt và thông báo | settings, accounts, inbox-and-payments |

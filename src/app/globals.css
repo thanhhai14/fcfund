@@ -12,6 +12,7 @@
 @import "../styles/identity-and-fields.css";
 @import "../styles/finance.css";
 @import "../styles/matches.css";
+@import "../styles/match-calendar.css";
 @import "../styles/public-report.css";
 @import "../styles/public-lineup.css";
 @import "../styles/teams.css";
@@ -31,3 +32,4 @@
 @import "../styles/pwa.css";
 @import "../styles/inbox-and-payments.css";
 @import "../styles/mobile-lists.css";
+@import "../styles/page-pin.css";

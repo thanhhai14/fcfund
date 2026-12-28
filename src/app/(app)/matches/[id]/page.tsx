@@ -310,13 +310,16 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader
+        className="match-detail-header"
         eyebrow="Chi tiết trận đấu"
         title={`Trận ngày ${formatDate(match.playedOn)}`}
         description={match.note || "Danh sách người tham gia, đội hình và khoản thu phát sinh"}
         action={
           <div className="match-detail-actions">
             <Link href="/matches" className="button secondary">← Danh sách trận</Link>
-            {canAccessTeams && !isCancelled && <Link href={`/matches/${match.id}/teams`} className="button">{teamActionLabel}</Link>}
+            {canAccessTeams && !isCancelled && <Link href={`/matches/${match.id}/teams`} className="button primary">
+              <Icon name="people-group" /> {teamActionLabel}
+            </Link>}
           </div>
         }
       />

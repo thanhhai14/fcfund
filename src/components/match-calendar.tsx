@@ -1,14 +1,14 @@
+import { PagePin } from "@/components/page-pin";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { calendarMonth } from "@/lib/match-calendar";
 import { formatDate } from "@/lib/format";
 import { Icon } from "./icon";
-import "./match-calendar.css";
 
 export type CalendarCup = { id: string; title: string; date: string };
 
-export function MatchCalendar({ today, items, cards, cups, toggle }: {
-  today: string; items: { date: string; status: string }[]; cards: ReactNode[];
+export function MatchCalendar({ header, today, items, cards, cups, toggle }: {
+  header: ReactNode; today: string; items: { date: string; status: string }[]; cards: ReactNode[];
   cups: CalendarCup[]; toggle: ReactNode;
 }) {
   const [selected, select] = useState(today);
@@ -30,8 +30,13 @@ export function MatchCalendar({ today, items, cards, cups, toggle }: {
     select(next.days.find(hasEvent) ?? next.days[0]);
   }
   return <>
+    <PagePin>
+      {header}
+      <div className="panel match-calendar">
+        <header><h2>Lịch thi đấu</h2>{toggle}</header>
+      </div>
+    </PagePin>
     <section className="panel match-calendar" aria-label="Lịch thi đấu">
-      <header><h2>Lịch thi đấu</h2>{toggle}</header>
       <div className="calendar-nav">
         <button type="button" aria-label="Tháng trước" onClick={() => move(-1)}>‹</button>
         <strong aria-live="polite">Tháng {month.slice(5)}/{month.slice(0,4)}</strong>

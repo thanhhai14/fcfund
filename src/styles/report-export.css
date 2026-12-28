@@ -364,6 +364,13 @@ body:has(.sheet-viewer[open]) { overflow: hidden; }
 .photo-grid :is([data-field="member"], [data-field="content"]) { min-width: 180px; }
 .photo-grid small { display: block; }
 .report-export-sheet .member-identity strong { white-space: normal; overflow-wrap: anywhere; }
+.sheet-copy > .award-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-block: 16px;
+}
+.sheet-copy .award-card { padding: 18px; }
+.sheet-copy .award-row { gap: 10px; }
 .sheet-copy > :is(.cup-grid, .match-team-view-grid, .team-columns) {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));

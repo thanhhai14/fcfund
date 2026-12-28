@@ -7,8 +7,10 @@
 }
 .profile-tabs a {
   flex: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   min-height: var(--control-height);
   font-weight: 800;
 }

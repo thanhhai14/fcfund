@@ -1,4 +1,5 @@
 "use client";
+import { PagePin } from "@/components/page-pin";
 import { ListPhoto } from "./list-photo";
 import { ListViewport } from "@/components/list-viewport";
 import { MoneyInput } from "@/components/money-input";
@@ -86,7 +87,7 @@ function TransactionCard({ row, canManage, memberOptions }: {
   </article>;
 }
 
-export function TransactionsCollection({ rows, canManage, memberOptions, defaultDateFrom, defaultDateTo }: { rows: TransactionCollectionRow[]; canManage: boolean; memberOptions: Array<{ id: string; name: string }>; defaultDateFrom: string; defaultDateTo: string }) {
+export function TransactionsCollection({ header, rows, canManage, memberOptions, defaultDateFrom, defaultDateTo }: { header: React.ReactNode; rows: TransactionCollectionRow[]; canManage: boolean; memberOptions: Array<{ id: string; name: string }>; defaultDateFrom: string; defaultDateTo: string }) {
   const [query, setQuery] = useState("");
   const [direction, setDirection] = useState("ALL");
   const [kind, setKind] = useState("ALL");
@@ -139,41 +140,44 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
   }, { income: 0, expense: 0 }), [visible]);
 
   return <>
-    <section className="mini-stat-grid" aria-live="polite">
-      <article><span className="stat-icon green"><Icon name="money-bill-wave" /></span><div><small>Thực thu theo bộ lọc</small><strong>{formatMoney(totals.income)}</strong></div></article>
-      <article><span className="stat-icon orange"><Icon name="transactions" /></span><div><small>Thực chi theo bộ lọc</small><strong>{formatMoney(totals.expense)}</strong></div></article>
-      <article><span className="stat-icon green"><Icon name="wallet" /></span><div><small>Chênh lệch theo bộ lọc</small><strong className={totals.income - totals.expense < 0 ? "money-out" : "money-in"}>{formatMoney(totals.income - totals.expense)}</strong></div></article>
-    </section>
-    <CollectionToolbar photo={<ListPhoto rows={visible} isVisible={columns.isVisible} columns={TRANSACTION_COLUMNS} title="Thu & chi" period={[dateFrom && "Từ " + formatDate(dateFrom), dateTo && "Đến " + formatDate(dateTo)].filter(Boolean).join(" · ")}
-      summary={columns.isVisible("amount") ? `Thu: ${formatMoney(totals.income)} · Chi: ${formatMoney(totals.expense)} · Chênh lệch: ${formatMoney(totals.income-totals.expense)}` : undefined}
-      fields={{
-        content: r => <>{r.note || (r.direction === "IN" ? "Khoản thu" : "Khoản chi")}{r.matchDate && <small>Trận ngày {formatDate(r.matchDate)}</small>}</>,
-        category: r => (r.direction === "IN" ? "Thu · " : "Chi · ") + (r.categoryName ?? KIND_LABELS[r.kind] ?? r.kind),
-        source: r => <TransactionSource row={r} />, date: r => formatDate(r.date),
-        member: r => r.memberName && r.memberId ? <MemberIdentity memberId={r.memberId} name={r.memberName} avatarVersion={r.avatarUpdatedAt} compact /> : "—",
-        amount: r => <strong className={r.direction === "IN" ? "money-in" : "money-out"}>{r.direction === "IN" ? "+" : "-"}{formatMoney(r.amount)}</strong>
-      }} />} query={query} onQueryChange={setQuery} placeholder="Tìm nội dung, thành viên, danh mục..." count={visible.length} view={view} onViewChange={setView}>
-      <CompactDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} today={defaultDateTo} onChange={(range) => { setDateFrom(range.dateFrom); setDateTo(range.dateTo); }} />
-      <Disclosure label={<><Icon name="list" /> Bộ lọc{filterCount > 0 && <b>{filterCount}</b>}</>} className="toolbar-filters transaction-filters">
-        <div className="form-stack">
-          <label>Thu / Chi<select value={direction} aria-label="Thu / Chi" onChange={(event) => setDirection(event.target.value)}><option value="ALL">Tất cả Thu/Chi</option><option value="IN">Khoản thu</option><option value="OUT">Khoản chi</option></select></label>
-          <label>Loại giao dịch<select value={kind} aria-label="Loại giao dịch" onChange={(event) => setKind(event.target.value)}><option value="ALL">Mọi loại giao dịch</option>{kinds.map((value) => <option value={value} key={value}>{KIND_LABELS[value] ?? value}</option>)}</select></label>
-          <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option><option value="MANUAL">Nhập tay</option><option value="ACB_EMAIL">ACB · Email</option><option value="ACB_IOS">ACB · iOS</option></select></label>
-          <label>Danh mục<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="ALL">Mọi danh mục</option>{categories.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <SearchableMemberSelect key={resetKey} name="filterMember" options={filterMembers}
-            emptyLabel="Mọi thành viên" placeholder="Tìm tên hoặc mã…" defaultValue={member} onSelectionChange={setMember} />
-          <div className="form-actions">
-            <button type="button" className="button secondary" onClick={() => {
-              setCategory("ALL"); setKind("ALL"); setDirection("ALL"); setMember(""); setSource("ALL"); setResetKey(n => n + 1);
-            }}>Đặt lại</button>
-            <button type="button" className="button primary" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>Xem {visible.length} kết quả</button>
+    <PagePin finance>
+      {header}
+      <section className="mini-stat-grid" aria-live="polite">
+        <article><span className="stat-icon green"><Icon name="money-bill-wave" /></span><div><small>Thực thu theo bộ lọc</small><strong>{formatMoney(totals.income)}</strong></div></article>
+        <article><span className="stat-icon orange"><Icon name="transactions" /></span><div><small>Thực chi theo bộ lọc</small><strong>{formatMoney(totals.expense)}</strong></div></article>
+        <article><span className="stat-icon green"><Icon name="wallet" /></span><div><small>Chênh lệch theo bộ lọc</small><strong className={totals.income - totals.expense < 0 ? "money-out" : "money-in"}>{formatMoney(totals.income - totals.expense)}</strong></div></article>
+      </section>
+      <CollectionToolbar photo={<ListPhoto rows={visible} isVisible={columns.isVisible} columns={TRANSACTION_COLUMNS} title="Thu & chi" period={[dateFrom && "Từ " + formatDate(dateFrom), dateTo && "Đến " + formatDate(dateTo)].filter(Boolean).join(" · ")}
+        summary={columns.isVisible("amount") ? `Thu: ${formatMoney(totals.income)} · Chi: ${formatMoney(totals.expense)} · Chênh lệch: ${formatMoney(totals.income-totals.expense)}` : undefined}
+        fields={{
+          content: r => <>{r.note || (r.direction === "IN" ? "Khoản thu" : "Khoản chi")}{r.matchDate && <small>Trận ngày {formatDate(r.matchDate)}</small>}</>,
+          category: r => (r.direction === "IN" ? "Thu · " : "Chi · ") + (r.categoryName ?? KIND_LABELS[r.kind] ?? r.kind),
+          source: r => <TransactionSource row={r} />, date: r => formatDate(r.date),
+          member: r => r.memberName && r.memberId ? <MemberIdentity memberId={r.memberId} name={r.memberName} avatarVersion={r.avatarUpdatedAt} compact /> : "—",
+          amount: r => <strong className={r.direction === "IN" ? "money-in" : "money-out"}>{r.direction === "IN" ? "+" : "-"}{formatMoney(r.amount)}</strong>
+        }} />} query={query} onQueryChange={setQuery} placeholder="Tìm nội dung, thành viên, danh mục..." count={visible.length} view={view} onViewChange={setView}>
+        <CompactDateRangeFilter dateFrom={dateFrom} dateTo={dateTo} today={defaultDateTo} onChange={(range) => { setDateFrom(range.dateFrom); setDateTo(range.dateTo); }} />
+        <Disclosure label={<><Icon name="list" /> Bộ lọc{filterCount > 0 && <b>{filterCount}</b>}</>} className="toolbar-filters transaction-filters">
+          <div className="form-stack">
+            <label>Thu / Chi<select value={direction} aria-label="Thu / Chi" onChange={(event) => setDirection(event.target.value)}><option value="ALL">Tất cả Thu/Chi</option><option value="IN">Khoản thu</option><option value="OUT">Khoản chi</option></select></label>
+            <label>Loại giao dịch<select value={kind} aria-label="Loại giao dịch" onChange={(event) => setKind(event.target.value)}><option value="ALL">Mọi loại giao dịch</option>{kinds.map((value) => <option value={value} key={value}>{KIND_LABELS[value] ?? value}</option>)}</select></label>
+            <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option><option value="MANUAL">Nhập tay</option><option value="ACB_EMAIL">ACB · Email</option><option value="ACB_IOS">ACB · iOS</option></select></label>
+            <label>Danh mục<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="ALL">Mọi danh mục</option>{categories.map((value) => <option key={value}>{value}</option>)}</select></label>
+            <SearchableMemberSelect key={resetKey} name="filterMember" options={filterMembers}
+              emptyLabel="Mọi thành viên" placeholder="Tìm tên hoặc mã…" defaultValue={member} onSelectionChange={setMember} />
+            <div className="form-actions">
+              <button type="button" className="button secondary" onClick={() => {
+                setCategory("ALL"); setKind("ALL"); setDirection("ALL"); setMember(""); setSource("ALL"); setResetKey(n => n + 1);
+              }}>Đặt lại</button>
+              <button type="button" className="button primary" onClick={event => event.currentTarget.closest("details")?.removeAttribute("open")}>Xem {visible.length} kết quả</button>
+            </div>
           </div>
-        </div>
-      </Disclosure>
-      <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="DATE_DESC">Mới nhất</option><option value="DATE_ASC">Cũ nhất</option><option value="AMOUNT_DESC">Tiền cao nhất</option><option value="AMOUNT_ASC">Tiền thấp nhất</option><option value="MEMBER">Tên thành viên</option></select>
-      {view === "list" && <ColumnVisibilityMenu columns={TRANSACTION_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}
-    </CollectionToolbar>
-    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><ListViewport className="data-table-wrap"><table className="data-table ledger-list"><thead><tr><th>{columns.compact ? "Giao dịch" : "Nội dung"}</th>{!columns.compact && columns.isVisible("category") && <th>Danh mục</th>}{columns.isVisible("source") && <th>Nguồn</th>}{!columns.compact && columns.isVisible("date") && <th>Ngày</th>}{!columns.compact && columns.isVisible("member") && <th>Thành viên</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th aria-label="Thao tác" />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td>{columns.compact && columns.isVisible("member") && row.memberName && <MemberIdentity compact name={row.memberName} memberId={row.memberId} avatarVersion={row.avatarUpdatedAt} />}<strong>{row.note || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</strong>{columns.compact && <small>{[columns.isVisible("date") && formatDate(row.date), columns.isVisible("category") && (row.categoryName || KIND_LABELS[row.kind] || row.kind)].filter(Boolean).join(" · ")}</small>}{row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}</td>{!columns.compact && columns.isVisible("category") && <td><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span></td>}{columns.isVisible("source") && <td><TransactionSource row={row} /></td>}{!columns.compact && columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{!columns.compact && columns.isVisible("member") && <td>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /> : "—"}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></td>}{canManage && <td><TransactionActions row={row} memberOptions={memberOptions} /></td>}</tr>)}</tbody></table></ListViewport></article> : (
+        </Disclosure>
+        <select value={sort} aria-label="Sắp xếp" onChange={(event) => setSort(event.target.value)}><option value="DATE_DESC">Mới nhất</option><option value="DATE_ASC">Cũ nhất</option><option value="AMOUNT_DESC">Tiền cao nhất</option><option value="AMOUNT_ASC">Tiền thấp nhất</option><option value="MEMBER">Tên thành viên</option></select>
+        {view === "list" && <ColumnVisibilityMenu columns={TRANSACTION_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}
+      </CollectionToolbar>
+    </PagePin>
+    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><ListViewport className="data-table-wrap" followPage><table className="data-table ledger-list"><thead><tr><th>{columns.compact ? "Giao dịch" : "Nội dung"}</th>{!columns.compact && columns.isVisible("category") && <th>Danh mục</th>}{columns.isVisible("source") && <th>Nguồn</th>}{!columns.compact && columns.isVisible("date") && <th>Ngày</th>}{!columns.compact && columns.isVisible("member") && <th>Thành viên</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th aria-label="Thao tác" />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td>{columns.compact && columns.isVisible("member") && row.memberName && <MemberIdentity compact name={row.memberName} memberId={row.memberId} avatarVersion={row.avatarUpdatedAt} />}<strong>{row.note || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</strong>{columns.compact && <small>{[columns.isVisible("date") && formatDate(row.date), columns.isVisible("category") && (row.categoryName || KIND_LABELS[row.kind] || row.kind)].filter(Boolean).join(" · ")}</small>}{row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}</td>{!columns.compact && columns.isVisible("category") && <td><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span></td>}{columns.isVisible("source") && <td><TransactionSource row={row} /></td>}{!columns.compact && columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{!columns.compact && columns.isVisible("member") && <td>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /> : "—"}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></td>}{canManage && <td><TransactionActions row={row} memberOptions={memberOptions} /></td>}</tr>)}</tbody></table></ListViewport></article> : (
       <div className="financial-card-grid">{visible.map((row) => (
         <TransactionCard key={row.id} row={row} canManage={canManage} memberOptions={memberOptions} />
       ))}</div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PagePin } from "@/components/page-pin";
 import { Children, useMemo, useState, type ReactNode } from "react";
 import { CollectionToolbar, normalizeSearch } from "./collection-controls";
 import { CompactDateRangeFilter } from "./compact-date-range-filter";
@@ -14,8 +15,8 @@ const statuses = {
 
 type Match = { date: string; note: string | null; status: keyof typeof statuses; count: number };
 
-export function MatchCollection({ items, today, children, cups, hiddenOnly }: {
-  items: Match[]; cups: CalendarCup[]; hiddenOnly: boolean; today: string; children: ReactNode;
+export function MatchCollection({ header, items, today, children, cups, hiddenOnly }: {
+  header: ReactNode; items: Match[]; cups: CalendarCup[]; hiddenOnly: boolean; today: string; children: ReactNode;
 }) {
   const [calendar, setCalendar] = useState(false);
   const [query, setQuery] = useState("");
@@ -40,20 +41,23 @@ export function MatchCollection({ items, today, children, cups, hiddenOnly }: {
       <button type="button" title="Lịch thi đấu" aria-label="Lịch thi đấu" aria-pressed={calendar} onClick={() => setCalendar(true)}><Icon name="calendar" /></button>
     </div>
   </div>;
-  if (calendar) return <MatchCalendar today={today} items={items} cards={cards} cups={cups} toggle={toggle} />;
+  if (calendar) return <MatchCalendar header={header} today={today} items={items} cards={cards} cups={cups} toggle={toggle} />;
   return <>
-    <CollectionToolbar viewActions={toggle} query={query} onQueryChange={setQuery} placeholder="Tìm ngày đấu, sân hoặc ghi chú…"
-      count={indices.length} countLabel={`${indices.length} trận`}>
-      <CompactDateRangeFilter {...range} today={today} onChange={setRange} heading="Lọc theo ngày thi đấu" />
-      <select aria-label="Trạng thái trận" value={status} onChange={e => setStatus(e.target.value)}>
-        <option value="ALL">Mọi trạng thái</option>
-        {Object.entries(statuses).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-      </select>
-      <select aria-label="Sắp xếp" value={sort} onChange={e => setSort(e.target.value)}>
-        <option value="newest">Mới nhất</option><option value="oldest">Cũ nhất</option>
-        <option value="players">Đông người nhất</option>
-      </select>
-    </CollectionToolbar>
+    <PagePin>
+      {header}
+      <CollectionToolbar viewActions={toggle} query={query} onQueryChange={setQuery} placeholder="Tìm ngày đấu, sân hoặc ghi chú…"
+        count={indices.length} countLabel={`${indices.length} trận`}>
+        <CompactDateRangeFilter {...range} today={today} onChange={setRange} heading="Lọc theo ngày thi đấu" />
+        <select aria-label="Trạng thái trận" value={status} onChange={e => setStatus(e.target.value)}>
+          <option value="ALL">Mọi trạng thái</option>
+          {Object.entries(statuses).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+        <select aria-label="Sắp xếp" value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="newest">Mới nhất</option><option value="oldest">Cũ nhất</option>
+          <option value="players">Đông người nhất</option>
+        </select>
+      </CollectionToolbar>
+    </PagePin>
     <section className="match-grid">
       {indices.map(i => cards[i])}
       {!indices.length && <p className="panel collection-empty">{items.length ? "Không tìm thấy trận phù hợp." : "Chưa có trận nào. Tạo trận đầu tiên để ghi người tham gia và khoản thu lẻ."}</p>}

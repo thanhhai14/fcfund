@@ -197,8 +197,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
     .filter((assignment) => assignment.validFrom <= date && (!assignment.validUntil || assignment.validUntil >= date))
     .map((assignment) => `${assignment.memberId}|${assignment.chargeTypeId}`);
 
-  return (
-    <>
+  const header = (
       <PageHeader
         className="matches-page-header"
         eyebrow="Phát sinh theo trận"
@@ -227,8 +226,11 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
           </div>
         ) : undefined}
       />
-
-      {(matchRows.length > 0 || !showHidden) && <MatchCollection cups={cups} hiddenOnly={showHidden} today={todayInTimezone()} items={matchRows.map(match => ({
+  );
+  return (
+    <>
+      {!matchRows.length && showHidden && header}
+      {(matchRows.length > 0 || !showHidden) && <MatchCollection header={header} cups={cups} hiddenOnly={showHidden} today={todayInTimezone()} items={matchRows.map(match => ({
         date: match.playedOn, note: match.note, status: lifecycleByMatch.get(match.id)!.lifecycle,
         count: participantMap.get(match.id)?.length ?? 0,
       }))}>

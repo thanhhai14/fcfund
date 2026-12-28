@@ -151,9 +151,14 @@ export function MatchDetailView({
 
       <div className="match-result-tab" hidden={section !== "result"}>{resultContent}</div>
       <div className="match-members-tab" hidden={section !== "members"}>
+        <div className="match-view-bar">
         <div className="match-view-switch" role="tablist" aria-label="Kiểu hiển thị thành viên">
           <button type="button" role="tab" aria-selected={mode === "list"} className={mode === "list" ? "active" : ""} onClick={() => setMode("list")}>Danh sách</button>
           {canViewTeams && <button type="button" role="tab" aria-selected={mode === "teams"} className={mode === "teams" ? "active" : ""} onClick={() => setMode("teams")}>Theo đội</button>}
+        </div>
+        {mode === "teams" && canViewTeams && !!teams.length && (
+          <ReportImageExporter source="teams" sourceId="match-teams" title="Đội hình trận đấu" />
+        )}
         </div>
       {mode === "list" ? (
         <>
@@ -198,8 +203,7 @@ export function MatchDetailView({
           {!!teams.length && <div className="match-team-tabs" role="tablist" aria-label="Chọn đội">
             {teams.map((team) => <button type="button" role="tab" aria-selected={(activeTeamId || teams[0]?.id) === team.id} className={(activeTeamId || teams[0]?.id) === team.id ? "active" : ""} key={team.id} onClick={() => setActiveTeamId(team.id)}>{team.name}</button>)}
           </div>}
-          <ReportImageExporter source="teams" title="Đội hình trận đấu" disabled={!teams.length} />
-          <div className="match-team-view-grid">
+          <div id="match-teams" className="match-team-view-grid">
           {teams.map((team) => {
             const members = participants.filter((participant) => participant.teamId === team.id);
             const teamTotals = chargeSummary(members.flatMap((member) => member.charges));

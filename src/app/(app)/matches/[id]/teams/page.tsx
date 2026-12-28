@@ -268,23 +268,27 @@ export default async function MatchTeamsPage({ params }: { params: Promise<{ id:
         <section className="team-result-section">
           <div className="team-result-heading">
             <div><span className="eyebrow">{displayedVersion.status === "DRAFT" ? "Bước 3 · Bản nháp" : "Đội hình chính thức"}</span><h2>Đội hình phiên bản {displayedVersion.version}</h2></div>
-            {displayedVersion.randomKey && <small title={displayedVersion.randomKey}>Mã lượt bốc thăm: {displayedVersion.randomKey.slice(0, 8)}</small>}
+            <div className="team-result-tools">
+              {displayedVersion.randomKey && <small title={displayedVersion.randomKey}>Mã lượt bốc thăm: {displayedVersion.randomKey.slice(0, 8)}</small>}
+              <ReportImageExporter source="teams" sourceId="version-teams" title="Đội hình trận đấu"
+                subtitle={displayedVersion.status === "DRAFT" ? "Bản nháp · Theo đội hình đã lưu" : "Đã chốt"} />
+            </div>
           </div>
 
           {displayedVersion.status === "DRAFT" && canManageTeams ? (
             <DraftEditor matchId={match.id} versionId={displayedVersion.id} isAdmin={isAdmin}
               key={JSON.stringify(teamMemberRows.map(row => [row.id, row.teamId, row.isLocked]))}>
-              <><ReportImageExporter source="teams" title="Đội hình trận đấu" subtitle={displayedVersion.status === "DRAFT" ? "Bản nháp · Theo đội hình đã lưu" : "Đã chốt"} /><div className="team-columns">
+              <div id="version-teams" className="team-columns">
                 {teamRows.map((team) => {
                   const rows = teamMemberRows.filter((row) => row.teamId === team.id);
                   return <TeamCard key={team.id} team={team} rows={rows} allRows={teamMemberRows} allTeams={teamRows} editable allowLock={isAdmin} showSeed={canViewSeeds} showForm={canViewFormReport} />;
                 })}
-              </div></>
+              </div>
             </DraftEditor>
           ) : (
-            <><ReportImageExporter source="teams" title="Đội hình trận đấu" subtitle={displayedVersion.status === "DRAFT" ? "Bản nháp · Theo đội hình đã lưu" : "Đã chốt"} /><div className="team-columns">
+            <div id="version-teams" className="team-columns">
               {teamRows.map((team) => <TeamCard key={team.id} team={team} rows={teamMemberRows.filter((row) => row.teamId === team.id)} allRows={teamMemberRows} allTeams={teamRows} showSeed={canViewSeeds} showForm={canViewFormReport} seedCorrections={seedCorrections} />)}
-            </div></>
+            </div>
           )}
 
         </section>

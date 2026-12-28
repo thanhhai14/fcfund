@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Icon } from "@/components/icon";
 import { MemberIdentity } from "@/components/member-identity";
 import { PageHeader } from "@/components/page-header";
+import { ReportImageExporter } from "@/components/report-image-exporter";
 import { db } from "@/db";
 import { avatars, matches, memberMatchStats as stats, members } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -39,6 +40,8 @@ export default async function AwardsPage({ searchParams }: { searchParams: Promi
       lte(stats.playedOn, days[days.length - 1]), lte(stats.playedOn, today)))
     .orderBy(desc(stats.playedOn), desc(matches.createdAt), desc(stats.matchId));
   const awards = monthlyAwards(rows);
+  const period = `Tháng ${month.slice(5)}/${month.slice(0, 4)}`;
+  const summary = `${new Set(rows.map(r => r.matchId)).size} trận · ${awards.count} cầu thủ`;
   const groups = [
     { key: "first", icon: "trophy", title: "Nhà vô địch", unit: "lần", hint: "Số lần đạt hạng nhất, kể cả đồng hạng." },
     { key: "played", icon: "calendar-check", title: "Máy cày không nghỉ", unit: "trận", hint: "Số trận đã thi đấu có kết quả." },
@@ -49,12 +52,15 @@ export default async function AwardsPage({ searchParams }: { searchParams: Promi
     <PageHeader eyebrow="Thành viên" title="Bảng vinh danh tháng"
       action={<Link className="button secondary" href="/members">Thành viên</Link>} />
     <section className="panel award-period">
-      <div><h2>Tháng {month.slice(5)}/{month.slice(0, 4)}</h2>
-        <small>{new Set(rows.map(r => r.matchId)).size} trận · {awards.count} cầu thủ</small></div>
+      <div className="award-period-title">
+        <div><h2>{period}</h2><small>{summary}</small></div>
+        <ReportImageExporter key={month} source="awards" sourceId="monthly-awards" width={1120} disabled={!rows.length}
+          title="Bảng vinh danh tháng" subtitle={`${period} · ${summary}`} filename={`vinh-danh-${month}.png`} />
+      </div>
       <MonthNavigator path="/members/awards" month={month} previous={calendarMonth(month, -1).month} next={calendarMonth(month, 1).month} />
     </section>
     {!rows.length ? <p className="panel collection-empty">Tháng này chưa có trận thường được ghi nhận kết quả.</p> : <>
-      <div className="award-grid">
+      <div className="award-grid" id="monthly-awards">
         {groups.map(group => <section key={group.key} className="panel award-card">
           <h2><Icon name={group.icon} /> {group.title}</h2>
           <p>{group.hint}</p>

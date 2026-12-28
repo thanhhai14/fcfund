@@ -118,7 +118,8 @@ type Props = {
   filename?: string;
   width?: number;
   children?: React.ReactNode;
-  source?: "table" | "teams";
+  source?: "table" | "teams" | "awards";
+  sourceId?: string;
   disabled?: boolean;
 };
 
@@ -260,10 +261,11 @@ export function ReportImageExporter(props: Props) {
     const container = button.closest(".collection-toolbar-shell") ?? button;
     let source: HTMLElement | null = null;
     if (props.source) {
-      let next = container.nextElementSibling;
+      let next: Element | null = props.sourceId ? document.getElementById(props.sourceId) : container.nextElementSibling;
       while (next?.matches('input[type="hidden"]')) next = next.nextElementSibling;
+      const selector = props.source === "awards" ? ".award-grid" : ".cup-grid,.team-columns,.match-team-view-grid";
       source = props.source === "table" ? next?.querySelector("table") ?? null :
-        next?.matches(".cup-grid,.team-columns,.match-team-view-grid") ? next as HTMLElement : null;
+        next?.matches(selector) ? next as HTMLElement : null;
       if (!source) {
         window.alert("Không tìm thấy danh sách. Vui lòng mở lại bảng.");
         return;

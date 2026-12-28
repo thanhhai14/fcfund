@@ -65,8 +65,7 @@ export default async function ChargesPage() {
     .where(and(eq(chargeTypes.clubId, user.clubId), eq(chargeTypes.isActive, true)))
     .orderBy(chargeTypes.name) : [];
 
-  return (
-    <>
+  const header = (
       <PageHeader
         eyebrow="Công nợ"
         title="Khoản phải thu"
@@ -85,9 +84,10 @@ export default async function ChargesPage() {
           </Disclosure>
         ) : undefined}
       />
-
-
-      <ChargesCollection rows={rows} canManage={canManage} defaultDateFrom={defaultDateFrom} defaultDateTo={today} />
+  );
+  return (
+    <>
+      <ChargesCollection header={header} rows={rows} canManage={canManage} defaultDateFrom={defaultDateFrom} defaultDateTo={today} />
     </>
   );
 }
