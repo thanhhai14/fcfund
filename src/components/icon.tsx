@@ -62,6 +62,7 @@ import {
   faShirt,
   faShoePrints,
   faStar,
+  faRotateRight,
   faStopwatch,
   faTableCellsLarge,
   faTableColumns,
@@ -117,6 +118,7 @@ const icons: Record<string, IconDefinition> = {
   medal: faMedal,
   award: faAward,
   flag: faFlag,
+  refresh: faRotateRight,
   stopwatch: faStopwatch,
   droplet: faDroplet,
   "money-bill-wave": faMoneyBillWave,
@@ -159,9 +161,11 @@ const icons: Record<string, IconDefinition> = {
 export function Icon({
   name,
   className,
+  color,
 }: {
   name: string;
   className?: string;
+  color?: string;
 }) {
-  return <FontAwesomeIcon icon={icons[name] ?? faWallet} className={className} />;
+  return <FontAwesomeIcon icon={icons[name] ?? faWallet} className={className} style={color ? { color } : undefined} />;
 }

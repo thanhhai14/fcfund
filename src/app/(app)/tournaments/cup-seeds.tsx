@@ -83,7 +83,7 @@ export function CupSeeds({ t, action }: { t: Tournament; action: Save }) {
           {refreshing ? "Đang tải…" : "Làm mới"}
         </button>
       </div>
-      <CollectionToolbar photo={<ReportImageExporter source="table" title="Seed giải đấu" disabled={!count} subtitle={(dirty ? "Bản nháp · " : "") + count + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={count}>
+      <CollectionToolbar photo={<ReportImageExporter cupPhoto source="table" title="Seed giải đấu" disabled={!count} subtitle={(dirty ? "Bản nháp · " : "") + count + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={count}>
         <select aria-label="Lọc theo Tier" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">Mọi Tier</option>
           {ACTIVE_SEED_TIERS.map((tier) => (

@@ -41,7 +41,13 @@
 .notification-results-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 55px; padding: 15px 20px; border-bottom: 1px solid var(--line); }
 .notification-results-heading strong { font-size: 15px; }
 .notification-results-heading span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.notification-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.notification-list {
+  display: grid; grid-auto-rows: max-content; align-content: start;
+  margin: 0; padding: 0; list-style: none;
+  max-height: 70dvh; overflow-y: auto; scrollbar-gutter: stable;
+}
+@media (max-width: 1024px) { .notification-list { max-height: 65dvh; } }
+@media (max-width: 640px) { .notification-list { max-height: 60dvh; } }
 .notification-list li + li { border-top: 1px solid var(--line); }
 .notification-item { display: grid; grid-template-columns: 38px minmax(0, 1fr) 128px; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 15px 20px; border: 0; background: #fff; color: var(--ink); text-align: left; cursor: pointer; }
 .notification-item:hover { background: #f7f9fb; }

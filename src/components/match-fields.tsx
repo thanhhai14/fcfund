@@ -61,7 +61,7 @@ export function MatchFields({
         <select value={sort} onChange={(event) => setSort(event.target.value)}><option value="ASC">Tên A–Z</option><option value="DESC">Tên Z–A</option></select>
       </CollectionToolbar>
       <div className="participant-matrix">
-        <div className="matrix-head" style={{ gridTemplateColumns: columns }}><span>Thành viên</span><span>Tham gia</span>{occurrenceTypes.map((type) => <span key={type.id}><Icon name={type.iconName} /><small>{type.name}</small><small>{formatMoney(type.defaultAmount)}</small></span>)}</div>
+        <div className="matrix-head" style={{ gridTemplateColumns: columns }}><span>Thành viên</span><span>Tham gia</span>{occurrenceTypes.map((type) => <span key={type.id}><Icon name={type.iconName} color={type.color ?? undefined} /><small>{type.name}</small><small>{formatMoney(type.defaultAmount)}</small></span>)}</div>
         {ordered.map((member) => {
           const isSelected = selected.has(member.id);
           const visible = (!search || normalizeSearch(member.fullName).includes(search)) && (filter === "ALL" || (filter === "SELECTED" ? isSelected : !isSelected));
@@ -73,14 +73,14 @@ export function MatchFields({
               const chargeLocked = lockedChargeTypes.has(type.id);
               if (automaticCharges.has(key)) return <div className="quantity-field automatic-charge-field" key={type.id}>
                 <input type="hidden" name={`matchChargeQuantity:${member.id}:${type.id}`} value="0" />
-                <small className="matrix-mobile-label"><Icon name={type.iconName} />{type.name}<em>{formatMoney(type.defaultAmount)}</em></small>
+                <small className="matrix-mobile-label"><Icon name={type.iconName} color={type.color ?? undefined} />{type.name}<em>{formatMoney(type.defaultAmount)}</em></small>
                 <span>Tự động sau khi ghi nhận kết quả</span>
               </div>;
               return <label
                 className="quantity-field"
                 title={chargeLocked ? "Khoản phạt từ kết quả được quản lý trong phần Kết quả trận" : `${type.name} · ${member.fullName}`}
                 key={type.id}
-              ><small className="matrix-mobile-label"><Icon name={type.iconName} />{type.name}<em>{formatMoney(type.defaultAmount)}</em></small><input
+              ><small className="matrix-mobile-label"><Icon name={type.iconName} color={type.color ?? undefined} />{type.name}<em>{formatMoney(type.defaultAmount)}</em></small><input
                 type="number"
                 name={`matchChargeQuantity:${member.id}:${type.id}`}
                 min="0"

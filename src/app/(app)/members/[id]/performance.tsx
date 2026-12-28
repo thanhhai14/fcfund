@@ -3,6 +3,7 @@ import { MemberIdentity } from "@/components/member-identity";
 import { formatDate } from "@/lib/format";
 import { matchSeedLabel } from "@/lib/seed-tier";
 import { performanceData } from "./performance-data";
+import { SettingsGroup } from "@/components/settings-group";
 import "./performance.css";
 
 export function ProfileTabs({ id, stats = false }: { id: string; stats?: boolean }) {
@@ -40,12 +41,12 @@ function Trend({ months }: Pick<Summary, "months">) {
 function PairList({ rows, rival = false }: { rows: NonNullable<Summary["pairs"]>["partners"]; rival?: boolean }) {
   return <section className="panel">
     <h2>{rival ? "Đối thủ khó chịu" : "Đồng đội ăn ý"}</h2>
-    <p>{rival ? "Tỷ lệ xếp dưới khi khác đội, không phải kết quả đối đầu trực tiếp. Ngang hạng không tính là thua." :
+    <p>{rival ? "Tỷ lệ thua khi khác đội. Thắng, hòa, thua dựa trên thứ hạng cuối buổi: cao hơn, bằng hoặc thấp hơn đối thủ." :
       "Tỷ lệ cùng đạt hạng nhất khi chung đội."} Tối thiểu 3 trận có kết quả và đội hình đã chốt.</p>
     {!rows.length && <p>Chưa có cầu thủ đủ 3 trận.</p>}
     {rows.map(row => <div className="performance-row" key={row.memberId}>
       <MemberIdentity compact memberId={row.memberId} name={row.name} avatarVersion={row.avatar}
-        secondary={rival ? `${row.played} trận · Trên ${row.higher} · Ngang ${row.equal} · Dưới ${row.lower}` : `${row.won} lần hạng nhất / ${row.played} trận`} />
+        secondary={rival ? `${row.played} trận · Thắng ${row.higher} · Hòa ${row.equal} · Thua ${row.lower}` : `${row.won} lần hạng nhất / ${row.played} trận`} />
       <b>{percent(rival ? row.lower : row.won, row.played)}</b>
     </div>)}
   </section>;
@@ -99,12 +100,14 @@ export async function Performance({ clubId, memberId, mayViewCharges }: {
     </section>
     <Trend months={data.months} />
     {pairs && <><PairList rows={pairs.partners} /><PairList rows={pairs.rivals} rival /></>}
-    {tiers && <section className="panel"><h2>Tier theo trận</h2>
-      {tiers.length ? <details><summary>{tiers.length} trận · Gần nhất: {matchSeedLabel(tiers[0].tier!)}</summary>
-        {tiers.map(row => <Link className="performance-row" key={row.id} href={`/matches/${row.id}`}>
+    {tiers && <SettingsGroup title="Tier theo trận" icon="star"
+      description={tiers.length ? tiers.length + " trận · Gần nhất: " + matchSeedLabel(tiers[0].tier!) : "Chưa có Tier theo trận"}>
+      <div className="tier-history">
+        {tiers.map(row => <Link className="performance-row" data-seed-tier={row.tier?.replace("TIER_", "")} key={row.id} href={`/matches/${row.id}`}>
           <span>{formatDate(row.date)}</span><b>{matchSeedLabel(row.tier!)}</b>
-        </Link>)}</details> : <p>Chưa có Tier theo trận.</p>}
-    </section>}
+        </Link>)}
+      </div>
+    </SettingsGroup>}
     {tournamentsPlayed && <section className="panel"><h2>Giải đấu</h2><p>Thống kê riêng, không cộng vào phong độ trận thường.</p>
       {!tournamentsPlayed.length && <p>Chưa tham gia giải có đội hình đã chốt.</p>}
       {tournamentsPlayed.map(({ id, title, date, player, champion }) => <Link className="performance-row" key={id} href={`/tournaments/${id}`}>

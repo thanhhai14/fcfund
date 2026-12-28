@@ -1,5 +1,6 @@
 "use client";
 
+import { CupTabs } from "@/components/cup-tabs";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 
@@ -33,10 +34,9 @@ export function Viewer({ path, revision, complete, sections }: {
     };
   }, [path, revision, complete, router]);
   return <>
-    <nav className="cup-tabs" aria-label="Thông tin giải">
+    <CupTabs pending={pending} refresh={() => start(() => router.refresh())}>
       {Object.keys(sections).map(name => <button key={name} aria-pressed={current === name} onClick={() => setTab(name)}>{name}</button>)}
-      <button disabled={pending} onClick={() => start(() => router.refresh())}>{pending ? "Đang tải…" : "↻ Làm mới"}</button>
-    </nav>
+    </CupTabs>
     {offline && <p role="status">Chưa thể cập nhật. Đang hiển thị dữ liệu lần trước.</p>}
     {sections[current]}
   </>;

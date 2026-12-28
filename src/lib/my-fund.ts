@@ -14,7 +14,7 @@ export function fundPeriod(today: string, from?: string, to?: string) {
 type Charge = PriorPeriodCharge & { id: string; name: string; quantity: number };
 type Payment = { amount: number; date: string; source: string; id: string };
 
-export function personalPeriod(memberId: string, start: string, end: string, charges: Charge[], payments: Payment[]) {
+export function personalPeriod<T extends Charge>(memberId: string, start: string, end: string, charges: T[], payments: Payment[]) {
   const opening = calculateOpeningBalances(start, charges,
     payments.filter(p => p.date.slice(0, 7) < start).map(p => ({ memberId, amount: p.amount })),
     charges.map(c => ({ id: c.chargeTypeId, name: c.name }))).get(memberId);

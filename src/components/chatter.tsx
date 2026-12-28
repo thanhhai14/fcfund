@@ -20,11 +20,13 @@ export async function Chatter({
   entityType,
   entityId,
   path,
+  hideHeading = false,
 }: {
   clubId: string;
   entityType: string;
   entityId: string;
   path: string;
+  hideHeading?: boolean;
 }) {
   const logs = await db
     .select({
@@ -55,9 +57,9 @@ export async function Chatter({
 
   return (
     <section className="chatter">
-      <div className="panel-heading">
+      {!hideHeading && <div className="panel-heading">
         <div><span className="eyebrow">Tracking log</span><h2>Chatter</h2></div>
-      </div>
+      </div>}
       <form action={addCommentAction} className="comment-form">
         <input type="hidden" name="entityType" value={entityType} />
         <input type="hidden" name="entityId" value={entityId} />

@@ -27,7 +27,6 @@
 .public-cup .cup-hero h2 { margin-top: 16px; }
 .public-cup .cup-hero .cup-team-name { background: color-mix(in srgb, var(--cup-team-color) 25%, white); }
 .public-cup .cup-tabs { gap: 2px; }
-.public-cup .cup-tabs button:last-child { margin-left: auto; }
 .public-cup .cup-tabs button[aria-pressed=true] { background: white; }
 .public-cup .cup-grid {
   align-items: start;

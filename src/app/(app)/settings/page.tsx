@@ -96,7 +96,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader eyebrow="Hệ thống" title="Cài đặt" description="Đội bóng, loại thu, tài khoản và phân quyền" />
       <section className="settings-layout settings-page-layout">
-        {currentUser.role === "ADMIN" && <SettingsGroup title="Tích hợp ACB" description="ACB ONE trên iOS, Gmail và lịch sử ghi nhận tiền nộp" icon="transactions"><AcbEmailSettings clubId={currentUser.clubId} /></SettingsGroup>}
+        {currentUser.role === "ADMIN" && <SettingsGroup title="Tích hợp ngân hàng" description="Thông báo iOS, email và lịch sử nhận tiền" icon="transactions"><AcbEmailSettings clubId={currentUser.clubId} /></SettingsGroup>}
         {manageSettings && <SettingsGroup
           title="Đội bóng & quỹ"
           description="Nhận diện đội, các loại khoản thu và danh mục thu chi"

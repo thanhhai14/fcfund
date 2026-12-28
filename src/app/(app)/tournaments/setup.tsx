@@ -165,6 +165,9 @@ export function CreateCup({ players, today }: { players: Entry[]; today: string 
             <input type="checkbox" name="third" /> Tranh hạng ba
           </label>
         )}
+        <label className="check-field">
+          <input type="checkbox" name="suspendNext" /> Treo giò trận kế tiếp khi nhận hai vàng cùng trận hoặc đỏ trực tiếp
+        </label>
         <div className="cup-pair">
           {["yellow", "red"].map((k) => (
             <label key={k}>

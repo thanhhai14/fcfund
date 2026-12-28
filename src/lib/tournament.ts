@@ -12,6 +12,7 @@ export const rulesSchema = z
     count: z.number().int().min(2).max(32),
     minimum: z.number().int().min(1),
     third: z.boolean(),
+    suspendNext: z.boolean().optional(), // Old cups always applied the one-game suspension.
     yellow: z.number().int().min(0).max(1e9),
     red: z.number().int().min(0).max(1e9),
     venue: z.string().trim().max(120),
@@ -494,7 +495,9 @@ export function eligibility(t: Tournament, games: Fixture[], m: Fixture) {
     if (team < 0) continue;
     const last = previous.filter((g) => g.sides.includes(team)).at(-1);
     if (last && !last.result) blocked = "Cần nhập kết quả trận trước của đội.";
-    for (const c of last?.result?.cards ?? []) if (c.kind !== "yellow") banned.add(c.player);
+    if (t.rules.suspendNext !== false) {
+      for (const c of last?.result?.cards ?? []) if (c.kind !== "yellow") banned.add(c.player);
+    }
     if (t.teams[team].players.filter((p) => !banned.has(p.id)).length < t.rules.minimum)
       shortTeams.push(team);
   }

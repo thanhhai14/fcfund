@@ -325,6 +325,11 @@ const third = games.at(-2)!,
   final = games.at(-1)!;
 assert(eligibility(t, games, third).banned.has(b.players[2].id));
 assert(eligibility(t, games, final).banned.has(r.keepers[0]));
+const noBan = { ...t, rules: { ...t.rules, suspendNext: false } };
+for (const match of [third, final]) {
+  assert.equal(eligibility(noBan, games, match).banned.size, 0);
+  assert.equal(eligibility(noBan, games, match).shortTeams.length, 0);
+}
 const last = blank(t, final);
 assert.throws(() => record(t, final.id, last), /GK/);
 last.keepers[0] = scorer;

@@ -13,6 +13,7 @@ import {
   members,
   users,
 } from "@/db/schema";
+import { SettingsGroup } from "@/components/settings-group";
 import { PageHeader } from "@/components/page-header";
 import { Disclosure } from "@/components/disclosure";
 import { Chatter } from "@/components/chatter";
@@ -69,8 +70,11 @@ export default async function MemberDetailPage({
   const mayViewBalance = canViewOtherBalances || (isOwnProfile && mayViewCharges && mayViewPayments);
   const mayViewPhone = canManage || isOwnProfile;
   if (canViewMatchForm && (await searchParams).tab === "stats") {
+    const [image] = await db.select({ version: avatars.updatedAt }).from(avatars).where(eq(avatars.memberId, id)).limit(1);
     return <>
-      <PageHeader eyebrow="Thống kê cầu thủ" title={member.fullName}
+      <PageHeader eyebrow="Thống kê cầu thủ" title={<span className="stats-player">
+        <MemberAvatar memberId={id} name={member.fullName} avatarVersion={image?.version} />{member.fullName}
+      </span>}
         action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>} />
       <ProfileTabs id={id} stats />
       <Performance memberId={id} clubId={currentUser.clubId} mayViewCharges={mayViewCharges} />
@@ -215,13 +219,12 @@ export default async function MemberDetailPage({
             </div>
           </article>}
 
-          {(mayViewCharges || mayViewPayments) && <article className="panel">
-            <div className="panel-heading"><div><span className="eyebrow">Công nợ cá nhân</span><h2>Lịch sử số dư</h2></div></div>
+          {(mayViewCharges || mayViewPayments) && <SettingsGroup title="Công nợ cá nhân" description="Lịch sử số dư" icon="wallet">
             <div className="ledger">
               {ledger.map((item) => <div key={item.id}><span className="ledger-icon" style={{ color: item.color ?? undefined }}><Icon name={item.iconName} /></span><span><strong>{item.label}</strong><small>{formatDate(item.date)}{item.note ? ` · ${item.note}` : ""}</small></span><b className={item.amount >= 0 ? "money-in" : "money-out"}>{item.amount >= 0 ? "+" : "-"}{formatMoney(Math.abs(item.amount))}</b></div>)}
               {!ledger.length && <p className="muted">Chưa có phát sinh.</p>}
             </div>
-          </article>}
+          </SettingsGroup>}
         </div>
 
         <div className="stack">
@@ -276,9 +279,9 @@ export default async function MemberDetailPage({
               <div className="account-link-box"><MutationForm action={unlinkUserFromMemberAction} className="form-stack compact"><input type="hidden" name="userId" value={account.id} /><p>Tháo liên kết không xóa tài khoản hoặc dữ liệu thành viên.</p><SubmitButton variant="secondary">Tháo liên kết tài khoản</SubmitButton></MutationForm></div>
             </>}
           </article>}
-          {canAudit && <article className="panel">
-            <Chatter clubId={currentUser.clubId} entityType="member" entityId={member.id} path={`/members/${member.id}`} />
-          </article>}
+          {canAudit && <SettingsGroup title="Tracking log" description="Thay đổi hồ sơ và ghi chú" icon="receipt">
+            <Chatter hideHeading clubId={currentUser.clubId} entityType="member" entityId={member.id} path={`/members/${member.id}`} />
+          </SettingsGroup>}
         </div>
       </section>
     </>

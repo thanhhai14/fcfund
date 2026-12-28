@@ -1,4 +1,5 @@
 "use client";
+import { CupTabs } from "@/components/cup-tabs";
 import { ReportImageExporter } from "@/components/report-image-exporter";
 import { ListViewport } from "@/components/list-viewport";
 import { SettingsGroup } from "@/components/settings-group";
@@ -63,7 +64,7 @@ type SquadProfiles = Record<string, SquadProfile>;
 
 function Squads({ t, squadProfiles, edit = false }: { t: Tournament; squadProfiles: SquadProfiles; edit?: boolean }) {
   return (
-    <><ReportImageExporter source="teams" title="Đội hình giải đấu" subtitle={edit ? "Bản nháp · Theo đội hình đã lưu" : undefined} disabled={!t.teams.length} />
+    <><ReportImageExporter cupPhoto source="teams" title={t.teams === t.draw ? "Đội hình gốc khi bốc thăm" : "Đội hình giải đấu"} subtitle={edit ? "Bản nháp · Theo đội hình đã lưu" : undefined} disabled={!t.teams.length} />
     <div className="cup-grid cup-squads-grid">
       {t.teams.map((team, i) => (
         <article key={i} className="team-card cup-squad" style={{ borderTopColor: team.color ?? teamColorForIndex(i + 1) }}>
@@ -197,7 +198,7 @@ function Stats({ t }: { t: Tournament }) {
         <h2>Thành tích cá nhân</h2>
         <b>Phạt trong giải: {formatMoney(players.reduce((s, p) => s + p.fee, 0))}</b>
       </div>
-      <ReportImageExporter source="table" title="Thống kê cầu thủ" disabled={!players.length} />
+      <ReportImageExporter cupPhoto source="table" title="Thống kê cầu thủ" disabled={!players.length} />
       <ListViewport className="data-table-wrap">
         <table className="data-table">
           <thead>
@@ -285,10 +286,10 @@ export function Board({
   const renderSetup = (content: React.ReactNode) => (
     <div className="cup-stack">
       {progress}
-      <nav className="cup-tabs" aria-label="Chuẩn bị giải">
+      <CupTabs label="Chuẩn bị giải">
         <button type="button" aria-pressed={tab !== "Điều lệ"} onClick={() => setTab("Lịch đấu")}>Chuẩn bị giải</button>
         <button type="button" aria-pressed={tab === "Điều lệ"} onClick={() => setTab("Điều lệ")}>Điều lệ</button>
-      </nav>
+      </CupTabs>
       {tab === "Điều lệ" ? regulations : <>{content}{setupEditor}</>}
     </div>
   );
@@ -401,13 +402,13 @@ export function Board({
         </b>
       </div>
       {progress}
-      <nav className="cup-tabs">
+      <CupTabs>
         {tabs.map((label) => (
           <button key={label} aria-pressed={label === tab} onClick={() => setTab(label)}>
             {label === "BXH" ? "Bảng xếp hạng" : label === "Lịch đấu" ? "Lịch thi đấu" : label}
           </button>
         ))}
-      </nav>
+      </CupTabs>
       {tab === "Lịch đấu" && (
         <>
           {tables.map(({ group }) => (
@@ -440,7 +441,7 @@ export function Board({
           {tables.map(({ group, rows }) => (
             <article className="cup-tile" key={group}>
               <h2>{group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group}</h2>
-              <ReportImageExporter source="table" title={group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group} disabled={!rows.length} />
+              <ReportImageExporter cupPhoto source="table" title={group === "Chung" ? "Bảng xếp hạng" : "Bảng " + group} disabled={!rows.length} />
               <ListViewport className="data-table-wrap">
                 <table className="data-table">
                   <thead>

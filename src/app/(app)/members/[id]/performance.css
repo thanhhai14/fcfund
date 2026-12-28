@@ -34,7 +34,10 @@
 }
 .performance p { margin: 8px 0 0; }
 .performance small { display: block; }
-.performance summary { cursor: pointer; padding-block: 12px; color: var(--brand-primary-strong); }
+.stats-player { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.stats-player .member-identity-avatar { flex: none; width: 38px; height: 38px; }
+.tier-history { max-height: min(45dvh, 380px); overflow-y: auto; }
+.tier-history .performance-row { padding-inline: 12px; border-left: 3px solid var(--seed-row-accent); background: var(--seed-row-background); }
 .performance-title, .performance-row {
   display: flex;
   justify-content: space-between;

@@ -18,7 +18,7 @@ type Params = { searchParams: Promise<{ tab?: string; month?: string; omit?: str
 export async function generateMetadata({ searchParams }: Params): Promise<Metadata> {
   const params = await searchParams;
   if (params.tab === "monthly") {
-    const title = "Phát sinh " + monthLabel(validMonth(params.month) ?? todayInTimezone().slice(0, 7));
+    const title = "Báo cáo " + monthLabel(validMonth(params.month) ?? todayInTimezone().slice(0, 7));
     return { title, description: "Các khoản phát sinh trong tháng của đội bóng.",
       robots: { index: false, follow: false }, openGraph: { title, type: "website" } };
   }

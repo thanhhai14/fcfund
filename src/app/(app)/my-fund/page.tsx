@@ -36,6 +36,7 @@ export default async function MyFund({ searchParams }: {
     currentMemberBalances(user.clubId, member.timezone, memberId),
     db.select({
       id: memberCharges.id, memberId: memberCharges.memberId, chargeTypeId: memberCharges.chargeTypeId, name: chargeTypes.name,
+      iconName: chargeTypes.iconName, color: chargeTypes.color,
       quantity: memberCharges.quantity, totalAmount: memberCharges.totalAmount, chargeDate: memberCharges.chargeDate,
       reportNextMonthSnapshot: memberCharges.reportNextMonthSnapshot,
     }).from(memberCharges).innerJoin(chargeTypes, and(eq(chargeTypes.id, memberCharges.chargeTypeId), eq(chargeTypes.clubId, user.clubId)))
@@ -76,24 +77,28 @@ export default async function MyFund({ searchParams }: {
     </div>
     <div className="personal-fund">
       <section className="panel">
-        <h2>Khoản phát sinh trong kỳ</h2>
+        <h2>Khoản phát sinh trong kỳ ({items.length})</h2>
+        <div className="fund-scroll" role="region" aria-label="Khoản phát sinh trong kỳ" tabIndex={0}>
         {!items.length && <p className="panel-note">Không có khoản phát sinh trong kỳ.</p>}
         {items.map(item => <div className="personal-line" key={item.id}>
-          <div><strong>{item.name} × {item.quantity}</strong>
+          <div><strong><Icon name={item.iconName} color={item.color ?? undefined} /> {item.name} × {item.quantity}</strong>
             <small>{formatDate(item.chargeDate)}{item.month !== item.chargeDate.slice(0,7) && ` · Tính vào tháng ${item.month.slice(5)}/${item.month.slice(0,4)}`}</small>
           </div>
           <b>{formatMoney(item.totalAmount)}</b>
         </div>)}
+        </div>
       </section>
       <section className="panel">
-        <h2>Lịch sử đóng tiền trong kỳ</h2>
+        <h2>Lịch sử đóng tiền trong kỳ ({history.length})</h2>
+        <div className="fund-scroll" role="region" aria-label="Lịch sử đóng tiền trong kỳ" tabIndex={0}>
         {!history.length && <p className="panel-note">Chưa ghi nhận khoản nộp trong kỳ.</p>}
         {history.map(payment => <div className="personal-line" key={payment.id}>
           <div><strong>{formatDate(payment.date)}</strong>
-            <small>{payment.source === "ACB_IOS" ? "ACB ONE" : payment.source === "ACB_EMAIL" ? "Email ACB" : "Nhập tay"}</small>
+            <small>{payment.source === "ACB_IOS" ? "ACB · iOS" : payment.source === "ACB_EMAIL" ? "ACB · Email" : "Nhập tay"}</small>
           </div>
           <b className="money-in">+{formatMoney(payment.amount)}</b>
         </div>)}
+        </div>
       </section>
     </div>
   </>;

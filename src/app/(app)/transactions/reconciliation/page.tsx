@@ -28,10 +28,10 @@ export default async function ReconciliationPage() {
       .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"))).orderBy(members.fullName),
   ]);
   return <>
-    <PageHeader eyebrow="Thu & chi · ACB ONE" title="Chờ đối chiếu"
+    <PageHeader eyebrow="Thu & chi · Ngân hàng" title="Chờ đối chiếu"
       description="Chọn thành viên để ghi nhận tiền nộp. Các khoản đang chờ chưa được tính vào sổ quỹ."
       action={<div className="transaction-header-actions">
-        <Link href={ACB_HISTORY_PATH} className="button secondary">Lịch sử ACB</Link>
+        <Link href={ACB_HISTORY_PATH} className="button secondary">Lịch sử nhận tiền</Link>
         <Link href="/transactions" className="button secondary">Về Thu & chi</Link>
       </div>} />
     <section className="panel reconciliation-panel" aria-label="Danh sách khoản tiền chờ đối chiếu">

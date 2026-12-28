@@ -1,11 +1,9 @@
 import { and, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
-import Form from "next/form";
+import { MonthNavigator } from "@/components/month-navigator";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CompactMonthInput } from "@/components/collection-controls";
 import { Icon } from "@/components/icon";
 import { MemberIdentity } from "@/components/member-identity";
-import { PendingButton } from "@/components/mutation-form";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/db";
 import { avatars, matches, memberMatchStats as stats, members } from "@/db/schema";
@@ -42,25 +40,18 @@ export default async function AwardsPage({ searchParams }: { searchParams: Promi
     .orderBy(desc(stats.playedOn), desc(matches.createdAt), desc(stats.matchId));
   const awards = monthlyAwards(rows);
   const groups = [
-    { key: "first", icon: "trophy", title: "Nhiều lần hạng nhất", unit: "lần", hint: "Số lần đạt hạng nhất, kể cả đồng hạng." },
-    { key: "played", icon: "calendar-check", title: "Chuyên cần", unit: "trận", hint: "Số trận đã thi đấu có kết quả." },
-    { key: "form", icon: "bolt", title: "Phong độ cao nhất", unit: "điểm", hint: `Tối đa 10 trận gần nhất trong tháng, tối thiểu ${FORM_SCORE_MIN_SAMPLE} trận.` },
+    { key: "first", icon: "trophy", title: "Nhà vô địch", unit: "lần", hint: "Số lần đạt hạng nhất, kể cả đồng hạng." },
+    { key: "played", icon: "calendar-check", title: "Máy cày không nghỉ", unit: "trận", hint: "Số trận đã thi đấu có kết quả." },
+    { key: "form", icon: "bolt", title: "Phong độ đỉnh cao", unit: "điểm", hint: `Tối đa 10 trận gần nhất trong tháng, tối thiểu ${FORM_SCORE_MIN_SAMPLE} trận.` },
     { key: "best", icon: "medal", title: "Chuỗi thắng dài nhất", unit: "trận", hint: "Số trận thắng liên tiếp trong các trận đã tham gia." },
   ] as const;
   return <>
     <PageHeader eyebrow="Thành viên" title="Bảng vinh danh tháng"
       action={<Link className="button secondary" href="/members">Thành viên</Link>} />
     <section className="panel award-period">
-      <div><h2>Tháng {month.slice(5)}/{month.slice(0,4)}</h2>
+      <div><h2>Tháng {month.slice(5)}/{month.slice(0, 4)}</h2>
         <small>{new Set(rows.map(r => r.matchId)).size} trận · {awards.count} cầu thủ</small></div>
-      <div className="month-controls">
-        <Link href={"/members/awards?month=" + calendarMonth(month, -1).month} aria-label="Tháng trước">‹</Link>
-        <Form action="/members/awards">
-          <CompactMonthInput key={month} name="month" value={month} label="Chọn tháng vinh danh" />
-          <PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton>
-        </Form>
-        <Link href={"/members/awards?month=" + calendarMonth(month, 1).month} aria-label="Tháng sau">›</Link>
-      </div>
+      <MonthNavigator path="/members/awards" month={month} previous={calendarMonth(month, -1).month} next={calendarMonth(month, 1).month} />
     </section>
     {!rows.length ? <p className="panel collection-empty">Tháng này chưa có trận thường được ghi nhận kết quả.</p> : <>
       <div className="award-grid">

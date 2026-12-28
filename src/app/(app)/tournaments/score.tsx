@@ -240,7 +240,7 @@ export function Score({ t, m, games, action, squadProfiles }: { squadProfiles: R
       {!!cards.length && (
         <small>
           Tổng phạt: {formatMoney(cards.reduce((sum, c) => sum + fine(c.kind, t.rules), 0))}. Chọn một mức cho mỗi
-          người. Nhận đỏ trực tiếp hoặc 2 vàng cùng trận: nghỉ trận kế tiếp trong giải.
+          người. Nhận đỏ trực tiếp hoặc 2 vàng cùng trận: {t.rules.suspendNext !== false ? "nghỉ trận kế tiếp trong giải" : "chỉ rời sân trận đó"}.
         </small>
       )}
       <SubmitButton disabled={noWinner}>Xác nhận kết quả</SubmitButton>

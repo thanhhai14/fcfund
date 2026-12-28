@@ -178,37 +178,37 @@
   background: #fffaf1;
 }
 
-.seed-table tbody tr[data-seed-tier] {
+.seed-table tbody tr[data-seed-tier], .tier-history [data-seed-tier] {
   --seed-row-accent: var(--brand-primary);
   --seed-row-background: #fff3f7;
 }
 
-.seed-table tbody tr[data-seed-tier="2"] {
+.seed-table tbody tr[data-seed-tier="2"], .tier-history [data-seed-tier="2"] {
   --seed-row-accent: #df6c2f;
   --seed-row-background: #fff5ee;
 }
 
-.seed-table tbody tr[data-seed-tier="3"] {
+.seed-table tbody tr[data-seed-tier="3"], .tier-history [data-seed-tier="3"] {
   --seed-row-accent: #b58a13;
   --seed-row-background: #fff9e8;
 }
 
-.seed-table tbody tr[data-seed-tier="4"] {
+.seed-table tbody tr[data-seed-tier="4"], .tier-history [data-seed-tier="4"] {
   --seed-row-accent: #2d8a60;
   --seed-row-background: #eef9f3;
 }
 
-.seed-table tbody tr[data-seed-tier="5"] {
+.seed-table tbody tr[data-seed-tier="5"], .tier-history [data-seed-tier="5"] {
   --seed-row-accent: #25869b;
   --seed-row-background: #eef9fb;
 }
 
-.seed-table tbody tr[data-seed-tier="6"] {
+.seed-table tbody tr[data-seed-tier="6"], .tier-history [data-seed-tier="6"] {
   --seed-row-accent: #4166b5;
   --seed-row-background: #f0f4ff;
 }
 
-.seed-table tbody tr[data-seed-tier="7"] {
+.seed-table tbody tr[data-seed-tier="7"], .tier-history [data-seed-tier="7"] {
   --seed-row-accent: #7655a4;
   --seed-row-background: #f6f1fc;
 }

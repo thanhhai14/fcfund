@@ -21,7 +21,7 @@ export function PublicRoster({ players }: { players: Entry[] }) {
         <option value="reverse">Tên Z–A</option>
       </select>
     </div>
-    <ReportImageExporter source="table" title="Thành viên tham gia giải" disabled={!rows.length} />
+    <ReportImageExporter cupPhoto source="table" title="Thành viên tham gia giải" disabled={!rows.length} />
     <ListViewport className="seed-table-wrap">
       <table className="seed-table">
         <thead><tr><th>Thành viên</th><th>Tier giải</th><th>GK</th></tr></thead>

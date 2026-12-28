@@ -10,9 +10,9 @@ import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import { can } from "@/lib/permissions";
 
-export const metadata = { title: "Lịch sử ACB" };
+export const metadata = { title: "Lịch sử nhận tiền" };
 const PAGE_SIZE = 30;
-const sources = { ACB_IOS: "ACB ONE · iOS", ACB_EMAIL: "Email ACB" };
+const sources = { ACB_IOS: "ACB · iOS", ACB_EMAIL: "ACB · Email" };
 
 export default async function AcbHistoryPage({ searchParams }: {
   searchParams: Promise<{ source?: string; status?: string; page?: string }>;
@@ -52,10 +52,10 @@ export default async function AcbHistoryPage({ searchParams }: {
   }
 
   return <>
-    <PageHeader eyebrow="Thu & chi" title="Lịch sử ACB"
-      description="Tra cứu toàn bộ lượt xử lý từ ACB ONE và Gmail. Chỉ các khoản đã ghi nhận mới được tính vào sổ quỹ."
+    <PageHeader eyebrow="Thu & chi" title="Lịch sử nhận tiền"
+      description="Tra cứu toàn bộ lượt xử lý từ thông báo và email ngân hàng. Chỉ các khoản đã ghi nhận mới được tính vào sổ quỹ."
       action={<Link href="/transactions/reconciliation" className="button secondary">Về Chờ đối chiếu</Link>} />
-    <section className="panel reconciliation-panel" aria-label="Lịch sử xử lý ACB">
+    <section className="panel reconciliation-panel" aria-label="Lịch sử xử lý giao dịch ngân hàng">
       <form action={ACB_HISTORY_PATH} method="get" className="acb-history-controls">
         <label>Nguồn<select name="source" defaultValue={source}><option value="">Mọi nguồn</option>
           {Object.entries(sources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -80,7 +80,7 @@ export default async function AcbHistoryPage({ searchParams }: {
           </td>
         </tr>)}</tbody>
       </table> : <p>Không tìm thấy bản ghi phù hợp.</p>}
-      <nav className="acb-history-pagination" aria-label="Phân trang lịch sử ACB">
+      <nav className="acb-history-pagination" aria-label="Phân trang lịch sử nhận tiền">
         <span>{total} bản ghi · Trang {page}/{pageCount}</span>
         {page > 1 && <Link href={pageLink(page - 1)} className="button secondary small">Trang trước</Link>}
         {page < pageCount && <Link href={pageLink(page + 1)} className="button secondary small">Trang sau</Link>}

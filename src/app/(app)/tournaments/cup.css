@@ -274,6 +274,20 @@
 .cup-hero p {
   color: #e6f2fc;
 }
+.cup [data-cup-photo], .cup .view-actions:has(> [data-cup-photo]:only-child) { display: none; }
+.cup-tab-bar { display: flex; align-items: center; min-width: 0; gap: 6px; }
+.cup-tab-bar .cup-tabs { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.cup-tab-bar .cup-tabs button { flex: none; white-space: nowrap; }
+.cup-tab-bar .list-camera {
+  position: relative; display: grid; place-items: center; cursor: pointer;
+  width: var(--control-height); min-height: var(--control-height); margin: 0;
+}
+.cup .cup-tab-bar select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.cup-tab-bar label:focus-within { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .cup-tab-bar [aria-busy=true] svg { animation: cup-refresh 1s linear infinite; }
+}
+@keyframes cup-refresh { to { transform: rotate(360deg); } }
 .cup-tabs {
   justify-content: flex-start;
   gap: 8px;

@@ -41,7 +41,7 @@ const TRANSACTION_COLUMNS: CollectionColumn[] = [
 ];
 
 function TransactionSource({ row }: { row: TransactionCollectionRow }) {
-  const label = row.source === "ACB_IOS" ? "ACB ONE · iOS" : row.source === "ACB_EMAIL" ? "Email ACB" : "Nhập tay";
+  const label = row.source === "ACB_IOS" ? "ACB · iOS" : row.source === "ACB_EMAIL" ? "ACB · Email" : "Nhập tay";
   const attributedTo = row.source === "ACB_IOS" && row.creatorName
     ? `Đối chiếu: ${row.creatorName}`
     : row.source === "ACB_EMAIL" || row.source === "ACB_IOS" ? "Hệ thống" : row.creatorName ?? "—";
@@ -158,7 +158,7 @@ export function TransactionsCollection({ rows, canManage, memberOptions, default
         <div className="form-stack">
           <label>Thu / Chi<select value={direction} aria-label="Thu / Chi" onChange={(event) => setDirection(event.target.value)}><option value="ALL">Tất cả Thu/Chi</option><option value="IN">Khoản thu</option><option value="OUT">Khoản chi</option></select></label>
           <label>Loại giao dịch<select value={kind} aria-label="Loại giao dịch" onChange={(event) => setKind(event.target.value)}><option value="ALL">Mọi loại giao dịch</option>{kinds.map((value) => <option value={value} key={value}>{KIND_LABELS[value] ?? value}</option>)}</select></label>
-          <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option><option value="MANUAL">Nhập tay</option><option value="ACB_EMAIL">API tự động · ACB</option><option value="ACB_IOS">ACB ONE · iOS</option></select></label>
+          <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option><option value="MANUAL">Nhập tay</option><option value="ACB_EMAIL">ACB · Email</option><option value="ACB_IOS">ACB · iOS</option></select></label>
           <label>Danh mục<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="ALL">Mọi danh mục</option>{categories.map((value) => <option key={value}>{value}</option>)}</select></label>
           <SearchableMemberSelect key={resetKey} name="filterMember" options={filterMembers}
             emptyLabel="Mọi thành viên" placeholder="Tìm tên hoặc mã…" defaultValue={member} onSelectionChange={setMember} />

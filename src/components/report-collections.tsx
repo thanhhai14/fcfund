@@ -3,7 +3,7 @@
 import { PublicClubLogo } from "./public-report-collection";
 import { ListViewport } from "@/components/list-viewport";
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { MonthNavigator } from "./month-navigator";
 import Form from "next/form";
 import { PendingButton } from "./mutation-form";
 import { CollectionPlaceholder, CollectionToolbar, ColumnVisibilityMenu, CompactMonthInput, normalizeSearch, useColumnVisibility, useResponsiveView, type CollectionColumn } from "./collection-controls";
@@ -124,14 +124,14 @@ export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, 
     + (columns.isVisible("total") ? 150 : 0),
   );
 
-  const photo = <ReportImageExporter disabled={!visible.length} title={`Báo cáo phát sinh ${monthLabel}`} subtitle={`${visible.length} thành viên · Theo bộ lọc và thứ tự đang hiển thị`} clubName={clubName} logoUrl={logoUrl} filename={`bao-cao-phat-sinh-${month}.png`} width={exportWidth}>
+  const photo = <ReportImageExporter disabled={!visible.length} title={`Báo cáo ${monthLabel}`} subtitle={`${visible.length} thành viên · Theo bộ lọc và thứ tự đang hiển thị`} clubName={clubName} logoUrl={logoUrl} filename={`bao-cao-phat-sinh-${month}.png`} width={exportWidth}>
           <MonthlyReportSnapshot members={visible} types={types} isColumnVisible={columns.isVisible} />
         </ReportImageExporter>;
   const report = <article className="panel monthly-report">
     <div className="monthly-report-heading">
-      {!publicView && <div><span className="eyebrow">Phát sinh theo tháng</span><h2>{monthLabel}</h2><p>{formatMoney(total)} tổng khoản phải thu trong tháng</p></div>}
+      {!publicView && <div><span className="eyebrow">Báo cáo tháng</span><h2>{monthLabel}</h2><p>{formatMoney(total)} tổng khoản phải thu trong tháng</p></div>}
       <div className="monthly-report-actions month-share-actions">
-        <div className="month-controls"><Link href={`${path}?tab=monthly&month=${previousMonth}`} aria-label="Tháng trước">‹</Link><Form action={path}><input type="hidden" name="tab" value="monthly" /><CompactMonthInput key={month} name="month" value={month} label="Chọn tháng báo cáo" /><PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton></Form><Link href={`${path}?tab=monthly&month=${nextMonth}`} aria-label="Tháng sau">›</Link></div>
+        <MonthNavigator report path={path} month={month} previous={previousMonth} next={nextMonth} />
         {view === "card" && photo}
         {canShare && <MonthlyShare month={month} label={monthLabel} />}
       </div>
@@ -161,7 +161,7 @@ export function MonthlyReportCollection({ clubName, logoUrl, month, monthLabel, 
         <PublicClubLogo name={clubName} src={logoUrl} />
         <div><small>BÁO CÁO CÔNG KHAI</small><h1>{clubName}</h1></div>
       </div>
-      <div className="public-report-period"><small>PHÁT SINH THEO THÁNG</small><strong>{monthLabel}</strong></div>
+      <div className="public-report-period"><small>BÁO CÁO THÁNG</small><strong>{monthLabel}</strong></div>
     </header>
     <section className="public-report-summary">
       <div><small>THÀNH VIÊN</small><strong>{members.length}</strong></div>

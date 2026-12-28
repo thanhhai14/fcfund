@@ -46,6 +46,7 @@ export async function createTournament(form: FormData) {
     count: Number(form.get("count")),
     minimum: Number(form.get("minimum")),
     third: form.has("third"),
+    suspendNext: form.has("suspendNext"),
     legs: Number(form.get("legs") ?? 1),
     ...fees,
     venue: form.get("venue"),
@@ -185,6 +186,9 @@ export async function updateTournament(id: string, revision: number, form: FormD
         } else throw new RuleError("Nguồn điều lệ không hợp lệ.");
         t.regulationsSource = source;
         message = "Cập nhật nội dung điều lệ giải";
+      } else if (op === "discipline") {
+        t.rules.suspendNext = form.has("suspendNext");
+        message = (t.rules.suspendNext ? "Bật" : "Tắt") + " treo giò trận kế tiếp";
       } else if (op === "fees") {
         const fees = readFees(form);
         if (!fees) throw new RuleError(invalidFees);
@@ -311,6 +315,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
           regulationsHtml: op === "regulations" ? row.state.regulationsHtml ?? "" : undefined,
           regulationsSource: op === "regulations" ? row.state.regulationsSource ?? "html" : undefined,
           regulationsDocumentId: op === "regulations" ? row.state.regulationsDocumentId : undefined,
+          suspendNext: op === "discipline" ? row.state.rules.suspendNext !== false : undefined,
           fees: op === "fees" ? { yellow: row.state.rules.yellow, red: row.state.rules.red } : undefined,
           result: op === "undo" ? row.state.results[game] : undefined,
           seeds:
@@ -323,6 +328,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
           regulationsSource: op === "regulations" ? t.regulationsSource : undefined,
           regulationsDocumentId: op === "regulations" ? t.regulationsDocumentId : undefined,
           order: op === "schedule" || op === "manual-schedule" ? t.order : undefined,
+          suspendNext: op === "discipline" ? t.rules.suspendNext : undefined,
           fees: op === "fees" ? { yellow: t.rules.yellow, red: t.rules.red } : undefined,
           game,
           result: op === "result" ? t.results[game] : undefined,
@@ -345,6 +351,7 @@ export async function updateTournament(id: string, revision: number, form: FormD
   if (captainRemoved) return { ok: true, message: "Đã thay đội trưởng ra sân. Hãy chọn đội trưởng mới trong Thiết lập đội bóng." };
   return { ok: true, message: op === "seeds" ? "Đã lưu Tier và GK của giải."
     : op === "save-lineup" ? "Đã lưu đội hình nháp."
+    : op === "discipline" ? "Đã cập nhật quy định treo giò."
     : op === "fees" ? "Đã áp dụng mức phạt mới cho toàn giải."
     : op === "regulations" ? "Đã lưu nội dung điều lệ."
     : op === "configure-teams" ? "Đã lưu thiết lập đội." : "Đã cập nhật giải đấu." };

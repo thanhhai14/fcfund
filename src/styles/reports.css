@@ -142,17 +142,27 @@
   min-width: 0;
 }
 
-.month-controls>a {
-  width: var(--control-height);
-  height: var(--control-height);
+.month-controls.month-navigator > a {
   flex: 0 0 var(--control-height);
+  height: var(--control-height);
   display: grid;
   place-items: center;
-  background: var(--forest-900);
-  color: white;
-  font-size: 18px;
-  font-weight: 800;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: var(--radius);
+  font-size: 24px;
+  font-weight: 700;
 }
+.month-controls.month-navigator > a:is(:hover,:focus-visible) {
+  color: white;
+  background: var(--brand-primary-strong);
+}
+.month-controls.month-navigator .compact-month-picker {
+  flex: 1 1 110px;
+  min-width: 78px;
+  text-align: center;
+}
+.month-controls.month-navigator .report-view-button { flex: none; padding-inline: 9px; }
 
 .balance-period-controls,
 .balance-period-controls form {

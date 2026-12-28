@@ -75,7 +75,13 @@ export function TournamentRegulations({ t, manage, action, revision }: {
         description={`Sân ${r.size} · ${r.count} đội · Tối thiểu ${r.minimum} người khi thi đấu`}>
         <div className="cup-stack">
           <p>GK thay thế phải thuộc cùng đội.</p>
-          <p>Hai vàng cùng trận hoặc đỏ trực tiếp: nghỉ trận kế tiếp của đội. Không cộng dồn thẻ vàng giữa các trận.</p>
+          <p>Hai vàng cùng trận hoặc đỏ trực tiếp: {r.suspendNext !== false ? "nghỉ trận kế tiếp của đội" : "chỉ rời sân trận đó"}. Không cộng dồn thẻ vàng giữa các trận.</p>
+          {manage && <MutationForm action={action} className="cup-stack">
+            <input type="hidden" name="op" value="discipline" />
+            <label className="check-field" key={revision}><input type="checkbox" name="suspendNext" defaultChecked={r.suspendNext !== false} /> Treo giò trận kế tiếp</label>
+            <small>Áp dụng cho trận chưa ghi kết quả, kể cả thẻ đã nhận ở trận liền trước. Không đổi tiền phạt.</small>
+            <SubmitButton>Lưu quy định treo giò</SubmitButton>
+          </MutationForm>}
           {r.format !== "league" && (
             <p>Hòa ở vòng loại trực tiếp: đá luân lưu. {r.third && r.count >= 4 ? "Có trận tranh hạng ba." : "Không tranh hạng ba."}</p>
           )}

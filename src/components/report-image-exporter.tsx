@@ -110,6 +110,7 @@ async function inlineImages(node: HTMLElement) {
 }
 
 type Props = {
+  cupPhoto?: boolean;
   title: string;
   subtitle?: string;
   clubName?: string;
@@ -273,7 +274,7 @@ export function ReportImageExporter(props: Props) {
       club, logo, time: capturedAtLabel(), context: props.clubName || context === props.title ? "" : context });
   }
   return <>
-    <button className="button secondary small report-export-icon-button list-camera" type="button" disabled={props.disabled}
+    <button hidden={props.cupPhoto} data-cup-photo={props.cupPhoto ? props.title : undefined} className="button secondary small report-export-icon-button list-camera" type="button" disabled={props.disabled}
       aria-label="Xem danh sách dạng ảnh" title="Xem danh sách dạng ảnh" onClick={e => open(e.currentTarget)}><Icon name="camera" /></button>
     {view && createPortal(<Viewer {...props} view={view} close={() => setView(null)} />, document.body)}
   </>;

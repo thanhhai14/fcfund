@@ -14,6 +14,9 @@
   align-content: center;
   padding: var(--panel-padding);
 }
+.fund-scroll { max-height: 420px; overflow-y: auto; scrollbar-gutter: stable; }
+@media (max-width: 1024px) { .fund-scroll { max-height: 380px; } }
+@media (max-width: 640px) { .fund-scroll { max-height: min(45dvh, 320px); } }
 .personal-line {
   display: flex;
   flex-wrap: wrap;
