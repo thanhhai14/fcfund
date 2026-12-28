@@ -29,10 +29,10 @@ export function PublicClubLogo({ name, src }: { name: string; src: string | null
 
 function PublicMemberIdentity({ row, compact = false }: { row: PublicReportRow; compact?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const avatarSrc = row.avatarVersion ? `/api/public-report/members/${row.id}/avatar?v=${row.avatarVersion}` : null;
+  const avatarSrc = row.avatarVersion ? `/api/public-report/members/${row.id}/avatar?v=${row.avatarVersion}&size=96` : null;
   return <span className={`public-member-identity ${compact ? "compact" : ""}`}>
     <span className="public-report-member-avatar">
-      {avatarSrc && !failed ? <img src={avatarSrc} alt={`Avatar ${row.name}`} width="96" height="96" onError={() => setFailed(true)} /> : initials(row.name)}
+      {avatarSrc && !failed ? <img loading="lazy" decoding="async" src={avatarSrc} alt={`Avatar ${row.name}`} width="96" height="96" onError={() => setFailed(true)} /> : initials(row.name)}
     </span>
     <strong>{row.name}</strong>
   </span>;

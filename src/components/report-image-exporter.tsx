@@ -81,6 +81,7 @@ async function inlineImages(node: HTMLElement) {
   const imagesBySource = new Map<string, HTMLImageElement[]>();
 
   images.forEach((image) => {
+    image.loading = "eager";
     const source = image.currentSrc || image.src;
     if (!source || source.startsWith("data:") || source.startsWith("blob:")) return;
     imagesBySource.set(source, [...(imagesBySource.get(source) ?? []), image]);
@@ -89,7 +90,7 @@ async function inlineImages(node: HTMLElement) {
   let failedImages = 0;
   await runWithConcurrency(Array.from(imagesBySource.entries()), 3, async ([source, sourceImages]) => {
     try {
-      const response = await fetch(source, { credentials: "include", cache: "no-store" });
+      const response = await fetch(source, { credentials: "include", cache: "default" });
       if (!response.ok) throw new Error(`Không tải được ảnh (${response.status}).`);
       const dataUrl = await blobToThumbnailDataUrl(await response.blob());
       sourceImages.forEach((image) => {
@@ -120,6 +121,7 @@ type Props = {
   children?: React.ReactNode;
   source?: "table" | "teams" | "awards";
   sourceId?: string;
+  awardChoices?: { id: string; label: string }[];
   disabled?: boolean;
 };
 
@@ -254,16 +256,16 @@ function Viewer({ view, close, title, subtitle, width = 1060, filename = title +
 
 export function ReportImageExporter(props: Props) {
   const [view, setView] = useState<View | null>(null);
-  function open(button: HTMLButtonElement) {
+  function open(button: HTMLElement, sourceId = props.sourceId) {
     const brand = document.querySelector<HTMLImageElement>(".sidebar-brand img, .public-club img");
     const club = props.clubName ?? document.querySelector(".sidebar-brand strong, .public-club")?.textContent?.trim() ?? "FCFund";
     const logo = props.logoUrl === undefined ? brand?.src : props.logoUrl;
     const container = button.closest(".collection-toolbar-shell") ?? button;
     let source: HTMLElement | null = null;
     if (props.source) {
-      let next: Element | null = props.sourceId ? document.getElementById(props.sourceId) : container.nextElementSibling;
+      let next: Element | null = sourceId ? document.getElementById(sourceId) : container.nextElementSibling;
       while (next?.matches('input[type="hidden"]')) next = next.nextElementSibling;
-      const selector = props.source === "awards" ? ".award-grid" : ".cup-grid,.team-columns,.match-team-view-grid";
+      const selector = props.source === "awards" ? ".award-grid,.award-card" : ".cup-grid,.team-columns,.match-team-view-grid";
       source = props.source === "table" ? next?.querySelector("table") ?? null :
         next?.matches(selector) ? next as HTMLElement : null;
       if (!source) {
@@ -276,8 +278,17 @@ export function ReportImageExporter(props: Props) {
       club, logo, time: capturedAtLabel(), context: props.clubName || context === props.title ? "" : context });
   }
   return <>
+    {props.awardChoices ? <label className="button secondary small report-export-icon-button award-camera" title="Chụp bảng vinh danh">
+      <Icon name="camera" />
+      <select aria-label="Chụp bảng vinh danh" value="" disabled={props.disabled}
+        onChange={event => open(event.currentTarget, event.target.value)}>
+        <option disabled value="">Chọn bảng cần chụp</option>
+        <option value={props.sourceId}>Toàn bộ bảng vinh danh</option>
+        {props.awardChoices.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+      </select>
+    </label> :
     <button hidden={props.cupPhoto} data-cup-photo={props.cupPhoto ? props.title : undefined} className="button secondary small report-export-icon-button list-camera" type="button" disabled={props.disabled}
-      aria-label="Xem danh sách dạng ảnh" title="Xem danh sách dạng ảnh" onClick={e => open(e.currentTarget)}><Icon name="camera" /></button>
+      aria-label="Xem danh sách dạng ảnh" title="Xem danh sách dạng ảnh" onClick={e => open(e.currentTarget)}><Icon name="camera" /></button>}
     {view && createPortal(<Viewer {...props} view={view} close={() => setView(null)} />, document.body)}
   </>;
 }

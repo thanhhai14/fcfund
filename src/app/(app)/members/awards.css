@@ -13,12 +13,7 @@
   font-size: var(--font-body);
   font-weight: 700;
 }
-.award-period, .award-card h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.panel.award-period { margin-bottom: 16px; }
+
 @media (min-width: 851px) {
   .member-summary .award-entry { display: none; }
   .member-header-actions .button.award-entry {
@@ -29,52 +24,7 @@
 @media (max-width: 850px) {
   .page-header .member-header-actions .button.award-entry,
   .members-page-header > div:has(> .member-header-actions > .award-entry:only-child) { display: none; }
-  .panel.award-period { margin-bottom: 12px; }
-}
-.award-period { justify-content: space-between; flex-wrap: wrap; }
-.award-period-title { display: flex; align-items: center; gap: var(--space-3); }
-@media (max-width: 720px) {
-  .award-period-title { width: 100%; justify-content: space-between; }
-  .award-period .month-controls { width: 100%; }
-}
-.award-period h2, .award-card h2 { font-size: var(--font-section); margin: 0; }
-.award-period small, .award-card p { color: var(--muted); font-size: var(--font-secondary); }
-.award-card p { margin: 6px 0 14px; }
-.award-card h2 svg, .award-entry svg { color: var(--warning); }
-.award-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  gap: 16px;
-}
-.award-card { min-width: 0; margin: 0; }
-.award-row {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  border-top: 1px solid var(--line);
-  padding: 10px 4px;
-  color: var(--ink);
-  font-size: var(--font-body);
-}
-.award-row > span:first-child {
-  display: grid;
-  place-items: center;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--bg);
-  font-weight: 800;
-}
-.award-row[data-rank="1"] > span:first-child { background: var(--brand-primary); color: white; }
-.award-row[data-rank="1"] b { color: var(--brand-primary-strong); }
-.award-row:hover, .award-row:focus-visible { background: var(--brand-surface); }
-.award-row .member-identity { min-width: 0; }
-.award-row .member-identity strong { white-space: normal; overflow-wrap: anywhere; }
-@media (max-width: 850px) {
-  .award-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
 }
 @media (max-width: 480px) {
   .award-entry { width: 100%; justify-content: center; background: var(--brand-surface); border-radius: var(--radius); }
-  .award-row { gap: 6px; padding-inline: 0; }
-  .award-period .month-controls { gap: 4px; }
 }

@@ -279,7 +279,7 @@ export default async function SettingsPage() {
           <article className="panel">
             <div className="panel-heading"><div><span className="eyebrow">Cá nhân</span><h2>Avatar tài khoản</h2></div></div>
             <div className="account-avatar-editor">
-              <MemberAvatar userId={currentUser.id} memberId={currentUser.memberId} name={currentUser.displayName} avatarVersion={currentUser.avatarUpdatedAt} />
+              <MemberAvatar size={256} userId={currentUser.id} memberId={currentUser.memberId} name={currentUser.displayName} avatarVersion={currentUser.avatarUpdatedAt} />
               <MutationForm action={updateOwnAvatarAction} className="form-stack" optimizeAvatar>
                 <label>Ảnh đại diện<input name="avatar" type="file" accept="image/*" /></label>
                 <p className="panel-note">Ảnh lớn sẽ tự động resize và nén trên thiết bị trước khi tải lên.</p>

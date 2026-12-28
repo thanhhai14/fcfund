@@ -1,3 +1,4 @@
+import { getAvatar } from "@/lib/avatar-assets";
 import { get } from "@/lib/asset-storage";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -5,7 +6,7 @@ import { avatars } from "@/db/schema";
 import { publicCup } from "@/lib/public-tournament";
 import { bannerResponse } from "@/lib/tournament-banner";
 
-export async function GET(_: Request, { params }: { params: Promise<{ token: string; asset: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ token: string; asset: string }> }) {
   const { token, asset } = await params;
   const cup = await publicCup(token);
   const missing = () => new Response(null, { status: 404 });
@@ -29,7 +30,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
   }
   if (!url) return missing();
   try {
-    const image = await get(url, { access: url.includes(".private.blob.vercel-storage.com") ? "private" : "public" });
+    const access = url.includes(".private.blob.vercel-storage.com") ? "private" : "public";
+    const image = asset === "logo" ? await get(url, { access }) : await getAvatar(request, url, { access });
     if (!image || image.statusCode !== 200 || !/^image\/(png|jpeg|webp|gif|avif)$/i.test(image.blob.contentType)) return missing();
     return new Response(image.stream, { headers: {
       "Content-Type": image.blob.contentType, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",

@@ -23,6 +23,8 @@ function hoverPosition(event: PointerEvent<HTMLButtonElement>) {
 
 export function AvatarPreview({ src, name, children }: { src: string; name: string; children: ReactNode }) {
   const [mode, setMode] = useState<ReturnType<typeof hoverPosition> | "modal" | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const hovering = mode !== null && mode !== "modal";
   const modal = mode === "modal";
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,14 +53,16 @@ export function AvatarPreview({ src, name, children }: { src: string; name: stri
   return <>
     <button type="button" className="avatar-preview-trigger" aria-label={"Xem ảnh của " + name} aria-haspopup="dialog"
       onPointerEnter={event => {
-        if (event.pointerType === "mouse" && mode !== "modal")
-          setMode(hoverPosition(event));
+        if (event.pointerType !== "mouse" || modal) return;
+        const position = hoverPosition(event);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setMode(position), 220);
       }}
       onPointerMove={event => {
         if (hovering && event.pointerType === "mouse") setMode(hoverPosition(event));
       }}
-      onPointerLeave={() => setMode(current => current === "modal" ? current : null)}
-      onClick={() => setMode("modal")}>
+      onPointerLeave={() => { clearTimeout(timer.current); setMode(current => current === "modal" ? current : null); }}
+      onClick={() => { clearTimeout(timer.current); setMode("modal"); }}>
       {children}
     </button>
     {mode && createPortal(mode === "modal" ?

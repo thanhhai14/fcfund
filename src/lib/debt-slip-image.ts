@@ -12,7 +12,7 @@ async function image(src: string | null) {
 
 export async function renderDebtSlip(slip: Slip, qr: string | null, avatarVersion: number | null) {
   const [logo, avatar, code] = await Promise.all([
-    image(slip.logo), image(avatarVersion ? "/api/member-assets/" + slip.memberId + "/avatar?v=" + avatarVersion : null),
+    image(slip.logo), image(avatarVersion ? "/api/member-assets/" + slip.memberId + "/avatar?size=256&v=" + avatarVersion : null),
     image(qr),
   ]);
   if (!slip.demo && (!code || !code.naturalWidth || code.naturalWidth !== code.naturalHeight))

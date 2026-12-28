@@ -1,7 +1,9 @@
-// Only use this on read-only tables or roster sections, never on forms or the app shell.
+// Only copy read-only lists (tables, squads or award cards), never forms or the app shell.
 export function copyList(source: HTMLElement) {
   const copy = source.cloneNode(true) as HTMLElement;
   copy.removeAttribute("id");
+  copy.querySelectorAll("[data-award-private]").forEach(node => node.remove());
+  copy.querySelectorAll("[data-award-me]").forEach(node => node.removeAttribute("data-award-me"));
   const controls = source.querySelectorAll<HTMLInputElement | HTMLSelectElement>("select,input");
   copy.querySelectorAll("select,input").forEach((node, i) => {
     const control = controls[i];

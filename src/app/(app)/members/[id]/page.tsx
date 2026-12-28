@@ -154,7 +154,7 @@ export default async function MemberDetailPage({
       <section className="member-profile-passport">
         <div className="member-profile-portrait" data-watermark={profile?.shirtNumber !== null && profile?.shirtNumber !== undefined ? String(profile.shirtNumber) : member.code}>
           <div className="member-profile-avatar-frame">
-            <MemberAvatar memberId={member.id} name={member.fullName} avatarVersion={avatar?.updatedAt} className="profile-avatar" />
+            <MemberAvatar memberId={member.id} name={member.fullName} avatarVersion={avatar?.updatedAt} size={256} eager className="profile-avatar" />
             {profile?.shirtNumber !== null && profile?.shirtNumber !== undefined && <span className="member-profile-shirt-number">#{profile.shirtNumber}</span>}
           </div>
         </div>

@@ -291,13 +291,13 @@ export function TeamDrawExperience({
                   "--pool-angle-negative": `${(-index * 360) / ring.length}deg`,
                 } as React.CSSProperties}
                 key={participant.participantId}
-              ><MemberAvatar memberId={participant.memberId} name={participant.name} avatarVersion={participant.avatarVersion} /></span>)}
+              ><MemberAvatar eager memberId={participant.memberId} name={participant.name} avatarVersion={participant.avatarVersion} /></span>)}
             </div>)}
           </div>}
           {phase === "loading" && <div className="team-draw-loading"><strong>{pending ? "Đang cân bằng đội hình" : "Chuẩn bị công bố"}</strong><small>{tierOnly ? "Seed giải · GK" : "Seed · Vị trí · Thế mạnh · Phong độ"}</small></div>}
           {phase === "countdown" && <strong className="team-draw-countdown" key={countdown}>{countdown}</strong>}
           {phase === "drawing" && active && <div ref={flyingRef} className="team-draw-player" style={{ "--destination-color": active.teamColor } as React.CSSProperties}>
-            <MemberAvatar memberId={active.memberId} name={active.name} avatarVersion={active.avatarVersion} className="large" />
+            <MemberAvatar eager memberId={active.memberId} name={active.name} avatarVersion={active.avatarVersion} size={256} className="large" />
             <span className="team-draw-player-meta">
               <strong>{active.name}</strong><small>{matchSeedLabel(active.seedTier, active.assignedAsGoalkeeper)}{!tierOnly && <> · {playerPositionsLabel(active.desiredPositions)} · {playerStrengthLabel(active.playerStrength)} · {Math.round(active.formScore / 100)} điểm phong độ</>}</small><b>{tierOnly && <CupShield name={active.teamName} color={active.teamColor} />}{active.teamName}</b>
             </span>
@@ -315,7 +315,7 @@ export function TeamDrawExperience({
                 const isRevealed = revealedSet.has(member.participantId);
                 return <li className={isRevealed ? "revealed" : "waiting"} key={member.participantId} title={isRevealed ? member.name : undefined}>
                   {isRevealed ? <span className="team-draw-member-entry">
-                    <MemberAvatar memberId={member.memberId} name={member.name} avatarVersion={memberDetail?.avatarVersion ?? member.avatarVersion} />
+                    <MemberAvatar eager memberId={member.memberId} name={member.name} avatarVersion={memberDetail?.avatarVersion ?? member.avatarVersion} />
                     <span><strong>{member.name}</strong><small>{matchSeedLabel(member.seedTier, member.assignedAsGoalkeeper)}{!tierOnly && <> · {playerPositionsLabel(memberDetail?.desiredPositions)} · {Math.round((memberDetail?.formScore ?? 5000) / 100)} điểm</>}</small></span>
                   </span> : <span className="team-draw-member-waiting">Đang chờ…</span>}
                   {member.isLocked && <Icon name="shield" />}

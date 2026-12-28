@@ -11,10 +11,11 @@ export function userAvatarSrc(userId: string, version?: string | number | Date |
   return `/api/user-assets/${userId}/avatar${value ? `?v=${encodeURIComponent(String(value))}` : ""}`;
 }
 
-export function MemberAvatar({ memberId, userId, name, avatarVersion, avatarUrl, className = "", preview = false }: { memberId?: string | null; userId?: string | null; name: string; avatarVersion?: string | number | Date | null; avatarUrl?: string | null; className?: string; preview?: boolean }) {
+export function MemberAvatar({ size = 96, eager = false, memberId, userId, name, avatarVersion, avatarUrl, className = "", preview = false }: { size?: 96 | 256; eager?: boolean; memberId?: string | null; userId?: string | null; name: string; avatarVersion?: string | number | Date | null; avatarUrl?: string | null; className?: string; preview?: boolean }) {
   const avatarSrc = avatarUrl ?? (userId ? userAvatarSrc(userId, avatarVersion) : memberId ? memberAvatarSrc(memberId, avatarVersion) : null);
+  const thumb = avatarSrc?.startsWith("/api/") ? avatarSrc + (avatarSrc.includes("?") ? "&" : "?") + "size=" + size : avatarSrc;
   // eslint-disable-next-line @next/next/no-img-element
-  const avatar = avatarSrc && (avatarUrl || avatarVersion) ? <img src={avatarSrc} alt={`Avatar ${name}`} width="96" height="96" /> : null;
+  const avatar = avatarSrc && (avatarUrl || avatarVersion) ? <img src={thumb ?? undefined} loading={eager ? "eager" : "lazy"} decoding="async" alt={`Avatar ${name}`} width="96" height="96" /> : null;
   return <span className={`member-identity-avatar ${className}`}>
     {preview && avatar && avatarSrc ? <AvatarPreview src={avatarSrc} name={name}>{avatar}</AvatarPreview> : avatar ?? initials(name)}
   </span>;

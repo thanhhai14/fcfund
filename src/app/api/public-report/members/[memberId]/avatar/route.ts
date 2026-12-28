@@ -1,4 +1,4 @@
-import { get } from "@/lib/asset-storage";
+import { getAvatar } from "@/lib/avatar-assets";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { avatars, members, users } from "@/db/schema";
@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ memb
 
   try {
     const access = avatar.blobUrl.includes(".private.blob.vercel-storage.com") ? "private" : "public";
-    const result = await get(avatar.blobUrl, { access, ifNoneMatch: request.headers.get("if-none-match") ?? undefined });
+    const result = await getAvatar(request, avatar.blobUrl, { access, ifNoneMatch: request.headers.get("if-none-match") ?? undefined });
     if (!result) return new Response("Not found", { status: 404 });
     if (result.statusCode === 304) return new Response(null, { status: 304, headers: { ETag: result.blob.etag } });
     return new Response(result.stream, {

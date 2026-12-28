@@ -1,4 +1,4 @@
-import { get } from "@/lib/asset-storage";
+import { getAvatar } from "@/lib/avatar-assets";
 import { and, eq, or } from "drizzle-orm";
 import { db } from "@/db";
 import { avatars, users } from "@/db/schema";
@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   if (!avatar) return new Response("Not found", { status: 404 });
 
   try {
-    const result = await get(avatar.blobUrl, { access: "private", ifNoneMatch: request.headers.get("if-none-match") ?? undefined });
+    const result = await getAvatar(request, avatar.blobUrl, { access: "private", ifNoneMatch: request.headers.get("if-none-match") ?? undefined });
     if (!result) return new Response("Not found", { status: 404 });
     if (result.statusCode === 304) return new Response(null, { status: 304, headers: { ETag: result.blob.etag } });
     return new Response(result.stream, { headers: { "Content-Type": result.blob.contentType, "Content-Length": String(result.blob.size), "Cache-Control": "private, max-age=3600, must-revalidate", ETag: result.blob.etag, "X-Content-Type-Options": "nosniff" } });

@@ -2,7 +2,8 @@
 
 import { parseMoneyVnd } from "@/lib/positive-vnd";
 
-import { del, put } from "@/lib/asset-storage";
+import { deleteAvatar, uploadAvatar } from "@/lib/avatar-assets";
+import { put } from "@/lib/asset-storage";
 import { hash } from "bcryptjs";
 import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -242,7 +243,7 @@ export async function updateMemberProfileAction(formData: FormData): Promise<Mut
   let uploaded: Awaited<ReturnType<typeof put>> | null = null;
   try {
     if (avatarFile instanceof File && avatarFile.size > 0) {
-      uploaded = await put(`clubs/${actor.clubId}/members/${memberId}/avatar-${Date.now()}`, avatarFile, { access: "private", addRandomSuffix: true });
+      uploaded = await uploadAvatar(`clubs/${actor.clubId}/members/${memberId}/avatar-${Date.now()}`, avatarFile);
     }
   } catch {
     return { ok: false, message: "Không thể tải avatar lên kho lưu trữ." };
@@ -273,10 +274,10 @@ export async function updateMemberProfileAction(formData: FormData): Promise<Mut
       await track(tx, { clubId: actor.clubId, entityType: "member", entityId: memberId, action: "UPDATE", actorId: actor.id, message: uploaded ? "Cập nhật CV và avatar thành viên" : removeAvatar ? "Cập nhật CV và xóa avatar thành viên" : "Cập nhật CV thành viên" });
     });
   } catch {
-    if (uploaded) void del(uploaded.url).catch(() => undefined);
+    if (uploaded) void deleteAvatar(uploaded.url);
     return { ok: false, message: "Không thể cập nhật hồ sơ thành viên." };
   }
-  if ((uploaded || (removeAvatar && !uploaded)) && beforeAvatar) void del(beforeAvatar.blobUrl).catch(() => undefined);
+  if ((uploaded || (removeAvatar && !uploaded)) && beforeAvatar) void deleteAvatar(beforeAvatar.blobUrl);
   revalidatePath(`/members/${memberId}`);
   revalidatePath("/members");
   revalidatePath("/", "layout");
@@ -304,7 +305,7 @@ export async function updateOwnAvatarAction(formData: FormData): Promise<Mutatio
   let uploaded: Awaited<ReturnType<typeof put>> | null = null;
   try {
     if (avatarFile instanceof File && avatarFile.size > 0) {
-      uploaded = await put(`clubs/${actor.clubId}/users/${actor.id}/avatar-${Date.now()}`, avatarFile, { access: "private", addRandomSuffix: true });
+      uploaded = await uploadAvatar(`clubs/${actor.clubId}/users/${actor.id}/avatar-${Date.now()}`, avatarFile);
     }
   } catch (error) {
     console.error("[avatar] Không thể tải avatar tài khoản lên Blob", {
@@ -343,7 +344,7 @@ export async function updateOwnAvatarAction(formData: FormData): Promise<Mutatio
       });
     });
   } catch (error) {
-    if (uploaded) void del(uploaded.url).catch(() => undefined);
+    if (uploaded) void deleteAvatar(uploaded.url);
     const code = typeof error === "object" && error && "code" in error
       ? String((error as { code?: unknown }).code ?? "")
       : "";
@@ -364,7 +365,7 @@ export async function updateOwnAvatarAction(formData: FormData): Promise<Mutatio
 
     return { ok: false, message: "Không thể cập nhật avatar tài khoản." };
   }
-  if (beforeAvatar && (uploaded || removeAvatar)) void del(beforeAvatar.blobUrl).catch(() => undefined);
+  if (beforeAvatar && (uploaded || removeAvatar)) void deleteAvatar(beforeAvatar.blobUrl);
   revalidatePath("/settings");
   if (actor.memberId) {
     revalidatePath(`/members/${actor.memberId}`);
@@ -644,7 +645,7 @@ export async function linkUserToMemberAction(formData: FormData): Promise<Mutati
   } catch {
     return { ok: false, message: "Không thể gắn tài khoản; liên kết có thể vừa được thay đổi." };
   }
-  if (obsoleteAvatarUrl) void del(obsoleteAvatarUrl).catch(() => undefined);
+  if (obsoleteAvatarUrl) void deleteAvatar(obsoleteAvatarUrl);
   revalidatePath("/settings");
   revalidatePath("/members");
   revalidatePath(`/members/${member.id}`);
