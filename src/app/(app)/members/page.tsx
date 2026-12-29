@@ -102,8 +102,8 @@ export default async function MembersPage() {
         action={canManage || canManageSeeds || canViewForm ? (
           <div className="member-header-actions">
           {canViewForm && <Link className="button secondary award-entry" href="/members/awards"><Icon name="trophy" /> Bảng Vinh Danh</Link>}
-          {canManageSeeds && <Link className="button secondary" href="/members/seed-defaults"><Icon name="star" /> Hạt giống</Link>}
-          {canManage && <Disclosure label={<><Icon name="plus" /><span>Thêm thành viên</span></>} className="action-disclosure">
+          {canManageSeeds && <Link className="button secondary seed-entry" href="/members/seed-defaults" aria-label="Hạt giống" title="Hạt giống"><Icon name="star" /><span>Hạt giống</span></Link>}
+          {canManage && <Disclosure label={<><Icon name="plus" /><span>Thêm thành viên</span></>} triggerTooltip="Thêm thành viên" className="action-disclosure">
             <MutationForm action={createMemberAction} className="form-grid">
               <label>Mã thành viên<input name="code" placeholder="VD: TV025" /></label>
               <label>Họ và tên<input name="fullName" required placeholder="Nguyễn Văn A" /></label>
@@ -123,7 +123,6 @@ export default async function MembersPage() {
         <span><strong>{activeCount}</strong> đang hoạt động</span>
         <span><strong>{activeRows.filter((row) => row.hasAccount).length}</strong> tài khoản</span>
         {showBalances && <span><strong>{activeRows.filter((row) => (paymentMap.get(row.id) ?? 0) - (chargeMap.get(row.id) ?? 0) < 0).length}</strong> còn nợ</span>}
-        {canViewForm && <Link className="award-entry" href="/members/awards"><Icon name="trophy" /> Bảng Vinh Danh</Link>}
       </div>
 
       <MembersCollection showBalances={showBalances} showForm={canViewForm} rows={rows.map((member) => ({

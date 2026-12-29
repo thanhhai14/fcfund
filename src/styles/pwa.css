@@ -283,8 +283,16 @@
   }
 }
 
-/* Required PWA install gate on mobile */
-.pwa-install-gate {
+/* Mobile installation guide, independent of push permissions. */
+.pwa-install-gate[open] {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: none;
+  overflow: auto;
+  overscroll-behavior: contain;
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -300,6 +308,8 @@
 
 .pwa-install-gate-card {
   position: relative;
+  max-height: 100%;
+  overflow-y: auto;
   width: min(430px, 100%);
   padding: 22px;
   color: var(--ink);
@@ -310,12 +320,29 @@
   box-shadow: 0 24px 70px rgba(0, 0, 0, .28);
 }
 
+body:has(.pwa-install-gate[open]) { overflow: hidden; }
+.pwa-install-gate::backdrop { background: transparent; }
+.install-choices { display: grid; gap: 12px; }
+.install-choices h2 { font-size: var(--font-section); margin: 0; }
+.install-choices p, .install-choices small { margin: 0; color: var(--muted); line-height: 1.5; }
+.install-choices button:not(.ghost) {
+  display: flex; align-items: center; gap: 14px;
+  text-align: left; padding: 14px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--control-radius); font-weight: 750;
+}
+.install-choices button:not(.ghost):first-of-type { color: var(--forest-900); background: var(--forest-50); border-color: var(--forest-700); }
+.install-choices button svg { font-size: 20px; }
+.install-choices small { display: block; margin-top: 3px; font-size: var(--font-secondary); font-weight: 500; }
+.sidebar-user:has(.sidebar-install) { gap: 4px; padding-inline: 0; }
+.sidebar-user:has(.sidebar-install) button { width: 44px; height: 44px; flex: none; font-size: 16px; }
+.sidebar-user .sidebar-profile-link > span:last-child { min-width: 0; }
+.sidebar-user .sidebar-install { color: white; }
 .pwa-install-close {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -328,6 +355,7 @@
 }
 
 .pwa-install-brand {
+  padding-right: 22px;
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
@@ -371,13 +399,13 @@
 .pwa-install-manual strong,
 .pwa-install-ios-help strong {
   display: block;
-  font-size: 11px;
+  font-size: var(--font-body);
 }
 
 .pwa-install-manual p {
   margin: 6px 0 0;
   color: var(--ink);
-  font-size: 10px;
+  font-size: var(--font-body);
   line-height: 1.55;
 }
 
@@ -385,19 +413,12 @@
   margin: 8px 0 0;
   padding-left: 19px;
   color: var(--ink);
-  font-size: 10px;
+  font-size: var(--font-body);
   line-height: 1.75;
 }
 
 .pwa-install-ios-help li + li {
   margin-top: 3px;
-}
-
-.pwa-ios-step-line {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
 }
 
 .pwa-ios-guide-icon {

@@ -3,7 +3,6 @@ import { db } from "@/db";
 import { clubs, notificationEvents } from "@/db/schema";
 import { AppShell } from "@/components/app-shell";
 import { InAppBrowserGate } from "@/components/in-app-browser-gate";
-import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { PERMISSIONS, ROLE_LABELS } from "@/lib/constants";
 import { requireUser } from "@/lib/auth";
 import { can, canViewMyFund } from "@/lib/permissions";
@@ -45,7 +44,6 @@ export default async function DashboardLayout({
   return (
     <>
       <InAppBrowserGate />
-      <PwaInstallPrompt />
       <AppShell
         clubName={club?.name ?? "Đội bóng"}
         logoUrl={club?.logoUrl ? `/api/club-assets/logo?v=${club.updatedAt.getTime()}` : null}

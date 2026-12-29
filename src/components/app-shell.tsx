@@ -9,6 +9,7 @@ import { MemberAvatar } from "./member-identity";
 import { NavigationFeedback } from "./navigation-feedback";
 import { PendingButton } from "./mutation-form";
 import { PushNotificationPrompt } from "./push-notification-prompt";
+import { PwaInstallPrompt } from "./pwa-install-prompt";
 
 const navItems = [
   { href: "/dashboard", label: "Tổng quan", icon: "house" },
@@ -139,6 +140,7 @@ export function AppShell({
             <MemberAvatar memberId={null} userId={userId} name={userName} avatarVersion={userAvatarVersion} className="shell-avatar" />
             <span><strong>{userName}</strong><small>{roleLabel}</small></span>
           </>}
+          <PwaInstallPrompt key={userId} userId={userId} closeSidebar={() => setOpen(false)} />
           <form action={logoutAction}>
             <PendingButton className="" title="Đăng xuất" ariaLabel="Đăng xuất" pendingLabel="…"><Icon name="logout" /></PendingButton>
           </form>

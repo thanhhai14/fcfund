@@ -2,6 +2,9 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
+import { Icon } from "./icon";
 import { APP_NAME } from "@/lib/constants";
 
 type InstallPromptEvent = Event & {
@@ -56,14 +59,6 @@ function ShareGuideIcon() {
   );
 }
 
-function MoreGuideIcon() {
-  return (
-    <svg className="pwa-ios-guide-icon neutral" viewBox="0 0 32 32" aria-hidden="true">
-      <path d="m8 12 8 8 8-8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function AddHomeGuideIcon() {
   return (
     <svg className="pwa-ios-guide-icon neutral" viewBox="0 0 32 32" aria-hidden="true">
@@ -84,176 +79,204 @@ function isIosDevice() {
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-function isMobileDevice() {
-  return isIosDevice()
-    || /Android|Mobile|IEMobile|Opera Mini/i.test(navigator.userAgent)
-    || window.matchMedia("(max-width: 820px)").matches;
+type Panel = "hidden" | "auto" | "manual" | "choices";
+type Device = "ios" | "android" | "installed";
+const TEN_MINUTES = 10 * 60 * 1000;
+const fallback = new Map<string, string>();
+
+function suppressed(key: string) {
+  let value = fallback.get(key);
+  try { value ??= localStorage.getItem(key) ?? undefined; } catch { /* Storage is blocked. */ }
+  return value === "never" || Number(value) > Date.now();
 }
 
-export function PwaInstallPrompt() {
+function openInstalledApp() {
+  // Chrome requires a user gesture. Keep the URL inside this app's HTTPS scope.
+  const { host, pathname, search, href, hash } = window.location;
+  const fragment = hash.replaceAll("#", "%23").replaceAll(";", "%3B");
+  window.location.assign(`intent://${host}${pathname}${search}${fragment}#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(href)};end`);
+}
+
+export function PwaInstallPrompt({ userId, closeSidebar }: { userId: string; closeSidebar: () => void }) {
+  const key = "fcfund:pwa-install:v1:" + userId;
   const deferredPrompt = useRef<InstallPromptEvent | null>(null);
-  const [mode, setMode] = useState<"hidden" | "android" | "ios" | "installed">("hidden");
+  const [device, setDevice] = useState<Device | null>(null);
+  const [panel, setPanel] = useState<Panel>("hidden");
   const [canPrompt, setCanPrompt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (isStandalone() || /Zalo/i.test(navigator.userAgent) || !isMobileDevice()) return;
-
+    const ios = isIosDevice();
+    if (isStandalone() || /Zalo/i.test(navigator.userAgent) || (!ios && !/Android/i.test(navigator.userAgent))) return;
     let cancelled = false;
-
-    function handleBeforeInstallPrompt(event: Event) {
+    let installed = false;
+    const standalone = window.matchMedia("(display-mode: standalone)");
+    function capture(event: Event) {
       event.preventDefault();
+      if (installed) return;
+      // A late event must never reopen a dismissed guide.
       deferredPrompt.current = event as InstallPromptEvent;
       setCanPrompt(true);
-      setMode("android");
     }
-
-    function handleInstalled() {
+    function finish() {
+      installed = true;
       deferredPrompt.current = null;
       setCanPrompt(false);
-      setMode("installed");
+      setPanel("hidden");
+      setDevice(isStandalone() || ios ? null : "installed");
     }
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleInstalled);
-
-    const gateTimer = window.setTimeout(() => {
-      void (async () => {
-        if (isIosDevice()) {
-          if (!cancelled) setMode("ios");
-          return;
-        }
-
-        const relatedAppsNavigator = navigator as NavigatorWithInstalledRelatedApps;
-        if (/Android/i.test(navigator.userAgent) && relatedAppsNavigator.getInstalledRelatedApps) {
-          try {
-            const installedApps = await relatedAppsNavigator.getInstalledRelatedApps();
-            if (cancelled) return;
-
-            const pwaInstalled = installedApps.some((app) => app.platform === "webapp");
-            if (pwaInstalled) {
-              deferredPrompt.current = null;
-              setCanPrompt(false);
-              setMode("installed");
-              return;
-            }
-          } catch {
-            // Fall back to beforeinstallprompt/manual instructions below.
-          }
-        }
-
-        if (!cancelled && !deferredPrompt.current) {
-          setMode("android");
-        }
-      })();
-    }, 0);
-
+    async function detect() {
+      const nav = navigator as NavigatorWithInstalledRelatedApps;
+      if (!ios && nav.getInstalledRelatedApps) {
+        try {
+          const apps = await nav.getInstalledRelatedApps();
+          if (cancelled || installed) return;
+          if (apps.some(app => app.platform === "webapp")) return finish();
+        } catch { /* Manual installation is still available. */ }
+      }
+      if (!cancelled && !installed) setDevice(ios ? "ios" : "android");
+    }
+    window.addEventListener("beforeinstallprompt", capture);
+    window.addEventListener("appinstalled", finish);
+    standalone.addEventListener("change", finish);
+    void detect();
     return () => {
       cancelled = true;
-      window.clearTimeout(gateTimer);
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleInstalled);
+      window.removeEventListener("beforeinstallprompt", capture);
+      window.removeEventListener("appinstalled", finish);
+      standalone.removeEventListener("change", finish);
     };
   }, []);
 
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.key !== key && event.key !== null) return;
+      fallback.delete(key);
+      if (suppressed(key)) setPanel(current => current === "manual" ? current : "hidden");
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key]);
+
+  useEffect(() => {
+    if (!device || device === "installed") return;
+    let timer: number;
+    function check() {
+      if (document.hidden || isStandalone() || suppressed(key)) return;
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"], .disclosure[open], .sidebar.open, form:focus-within')) return;
+      if (document.activeElement?.matches("input, textarea, select, [contenteditable=true]")) return;
+      setPanel(current => current === "hidden" ? "auto" : current);
+    }
+    function schedule(event?: Event) {
+      if (event?.target instanceof Element && event.target.closest("form, input, textarea, select, dialog, .sidebar, [contenteditable=true]")) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(check, 300);
+    }
+    schedule();
+    document.addEventListener("click", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("pageshow", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("click", schedule);
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("pageshow", schedule);
+    };
+  }, [device, key, pathname]);
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (!node.open) node.showModal();
+    node.querySelector("button")?.focus({ preventScroll: true });
+  }, [panel]);
+
+  function remember(permanent: boolean) {
+    const value = permanent ? "never" : String(Date.now() + TEN_MINUTES);
+    try {
+      localStorage.setItem(key, value);
+      fallback.delete(key);
+    } catch { fallback.set(key, value); }
+    setPanel("hidden");
+  }
+
   async function installAndroid() {
     const prompt = deferredPrompt.current;
-    if (!prompt) return;
-
-    await prompt.prompt();
-    const choice = await prompt.userChoice;
+    if (!prompt || busy) return;
     deferredPrompt.current = null;
     setCanPrompt(false);
-    if (choice.outcome === "accepted") {
-      setMode("installed");
-    }
+    setBusy(true);
+    try {
+      await prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      if (outcome === "accepted") {
+        setDevice(isStandalone() ? null : "installed");
+        setPanel("hidden");
+      } else {
+        setPanel(current => current === "auto" ? "choices" : current);
+      }
+    } catch { /* Keep the manual guide when Chrome cannot start installation. */ }
+    finally { setBusy(false); }
   }
 
   function dismiss() {
-    setMode("hidden");
+    if (busy) return;
+    setPanel(current => current === "manual" ? "hidden" : current === "choices" ? "auto" : "choices");
   }
 
-  if (mode === "hidden") return null;
-
-  return (
-    <div className="pwa-install-gate" role="dialog" aria-modal="true" aria-label={`Cài đặt ${APP_NAME}`}>
-      <section className="pwa-install-gate-card">
-        <button
-          className="pwa-install-close"
-          type="button"
-          onClick={dismiss}
-          aria-label="Đóng thông báo cài ứng dụng"
-        >
-          ×
-        </button>
-        <div className="pwa-install-brand">
-          <img src="/icon-192.png" alt="" width="64" height="64" />
-          <div>
-            <span className="eyebrow">
-              {mode === "installed" ? "Ứng dụng đã được cài" : "Gợi ý cài đặt"}
-            </span>
-            <strong>
-              {mode === "installed" ? `${APP_NAME} đã có trên điện thoại` : `Cài ${APP_NAME} trên điện thoại`}
-            </strong>
-            <p>
-              {mode === "installed"
-                ? "Mở liên kết bằng ứng dụng đã cài để dùng giao diện toàn màn hình và tiếp tục đúng phiên làm việc."
-                : "Cài PWA để mở nhanh như ứng dụng, dùng toàn màn hình và có trải nghiệm ổn định hơn."}
-            </p>
-          </div>
-        </div>
-
-        {mode === "installed" ? (
-          <>
-            <a
-              className="button primary wide"
-              href="/dashboard"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Mở bằng ứng dụng
-            </a>
-            <small className="pwa-install-note">
-              Nếu Android hỏi cách mở liên kết, hãy chọn {APP_NAME} để tiếp tục trong ứng dụng.
-            </small>
-          </>
-        ) : mode === "android" ? (
-          <>
-            {canPrompt ? (
-              <button
-                className="button primary wide"
-                type="button"
-                onClick={installAndroid}
-              >
-                Cài ứng dụng
-              </button>
+  if (!device) return null;
+  const label = device === "installed" ? "Mở trong ứng dụng" : "Cài đặt ứng dụng";
+  return <>
+    <button className="sidebar-install" type="button" aria-label={label} title={label} onClick={() => {
+      closeSidebar();
+      if (device === "installed") openInstalledApp();
+      else setPanel("manual");
+    }}><Icon name={device === "installed" ? "open-app" : "download"} /></button>
+    {panel !== "hidden" && createPortal(
+      <dialog ref={dialog} className="pwa-install-gate" aria-label={panel === "choices" ? "Tắt gợi ý cài đặt?" : "Cài đặt " + APP_NAME}
+        onCancel={event => { event.preventDefault(); dismiss(); }}>
+        <section className="pwa-install-gate-card">
+          {panel === "choices" ? <div className="install-choices">
+            <h2>Tắt gợi ý cài đặt?</h2>
+            <p>Bạn có thể mở lại hướng dẫn bằng nút tải xuống cạnh nút đăng xuất trong menu.</p>
+            <button type="button" onClick={() => remember(false)}><Icon name="stopwatch" />
+              <span>Tắt tạm thời<small>Hỏi lại sau 10 phút</small></span></button>
+            <button type="button" onClick={() => remember(true)}><Icon name="ban" />
+              <span>Tắt vĩnh viễn<small>Không bao giờ hỏi lại trên trình duyệt này</small></span></button>
+            <button type="button" className="button ghost" onClick={dismiss}>Quay lại</button>
+          </div> : <>
+            <button className="pwa-install-close" type="button" onClick={dismiss} disabled={busy} aria-label="Đóng thông báo cài ứng dụng">×</button>
+            <div className="pwa-install-brand">
+              <img src="/icon-192.png" alt="" width="64" height="64" />
+              <div>
+                <span className="eyebrow">Gợi ý cài đặt</span>
+                <strong>Cài {APP_NAME} trên điện thoại</strong>
+                <p>Mở nhanh từ màn hình chính và sử dụng toàn màn hình.</p>
+              </div>
+            </div>
+            {device === "android" ? (
+              busy ? <p role="status">Đang chờ xác nhận…</p> : canPrompt ?
+                <button className="button primary wide" type="button" onClick={installAndroid}>Cài ứng dụng</button> :
+                <div className="pwa-install-manual">
+                  <strong>Cài bằng menu trình duyệt</strong>
+                  <p>Nhấn <b>⋮</b> → <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.</p>
+                </div>
             ) : (
-              <div className="pwa-install-manual">
-                <strong>Cài bằng menu Chrome</strong>
-                <p>Nhấn <b>⋮</b> → <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.</p>
+              <div className="pwa-install-ios-help">
+                <strong>Thêm {APP_NAME} vào Màn hình chính</strong>
+                <ol>
+                  <li>Mở trang này bằng <b>Safari</b>. <SafariGuideIcon /></li>
+                  <li>Nhấn <b>Chia sẻ</b> <ShareGuideIcon /> trong thanh công cụ hoặc menu.</li>
+                  <li>Chọn <b>Thêm vào Màn hình chính</b>. <AddHomeGuideIcon /></li>
+                  <li>Bật <b>Mở dưới dạng ứng dụng web</b> nếu có, rồi nhấn <b>Thêm</b>.</li>
+                </ol>
               </div>
             )}
-            <small className="pwa-install-note">
-              Sau khi cài, hãy mở {APP_NAME} từ biểu tượng trên màn hình chính.
-            </small>
-          </>
-        ) : (
-          <>
-            <div className="pwa-install-ios-help">
-              <strong>Thêm {APP_NAME} vào Màn hình chính</strong>
-              <ol>
-                <li><span className="pwa-ios-step-line">Mở trang này bằng <b>Safari</b>.<SafariGuideIcon /></span></li>
-                <li><span className="pwa-ios-step-line">Nhấn nút <b>Chia sẻ</b>.<ShareGuideIcon /></span></li>
-                <li><span className="pwa-ios-step-line">Nhấn nút <b>Xem thêm</b>.<MoreGuideIcon /></span></li>
-                <li><span className="pwa-ios-step-line">Chọn <b>Thêm vào Màn hình chính</b>.<AddHomeGuideIcon /></span></li>
-                <li>Nhấn <b>Thêm</b>, sau đó mở {APP_NAME} từ icon vừa tạo.</li>
-              </ol>
-            </div>
-            <small className="pwa-install-note">
-              iPhone/iPad không cho website tự bật hộp cài ứng dụng, nên bước này cần thực hiện thủ công một lần.
-            </small>
-          </>
-        )}
-      </section>
-    </div>
-  );
+            <small className="pwa-install-note">Sau khi cài, hãy mở {APP_NAME} từ biểu tượng trên màn hình chính.</small>
+          </>}
+        </section>
+      </dialog>, document.body)}
+  </>;
 }
