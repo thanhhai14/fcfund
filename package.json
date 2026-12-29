@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "test:acb": "tsx scripts/test-acb-email.ts",
+    "test:redirect": "node --import tsx scripts/test-internal-redirect.ts",
     "test:transactions-export": "node --import tsx scripts/test-transactions-export.ts",
     "dev": "next dev --hostname 127.0.0.1",
     "db:local:start": "node scripts/local-db.mjs start",

@@ -9,7 +9,7 @@ services:
     environment:
       DATABASE_URL: postgres://fcfund_rehearsal:${FCFUND_DB_PASSWORD:?Provide DB password}@db:5432/fcfund_rehearsal
       AUTH_SECRET: ${FCFUND_AUTH_SECRET:?Provide rehearsal auth secret}
-      APP_URL: http://localhost:31803
+      APP_URL: ${APP_URL:-http://localhost:31803}
       FCFUND_STORAGE_DIR: /var/lib/fcfund/assets
       FCFUND_REHEARSAL: "1"
       ZALO_LOGIN_ENABLED: "false"

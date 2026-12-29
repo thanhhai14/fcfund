@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { clubs, members, notificationEvents, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
+import { buildInternalRedirectUrl } from "@/lib/internal-redirect";
 import { todayInTimezone } from "@/lib/format";
 import {
   buildDebtTransferContent,
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
 const TEST_AMOUNT = 1_000;
 
 function demoUrl(request: Request, id: string, payment?: string) {
-  const url = new URL(`/notifications/demo/${id}`, request.url);
+  const url = buildInternalRedirectUrl(`/notifications/demo/${encodeURIComponent(id)}`, request);
   if (payment) url.searchParams.set("payment", payment);
   return url;
 }
@@ -29,7 +30,7 @@ export async function GET(
   const { id } = await params;
 
   if (!user) {
-    const login = new URL("/login", request.url);
+    const login = buildInternalRedirectUrl("/login", request);
     login.searchParams.set("returnTo", `/notifications/demo/${id}`);
     return NextResponse.redirect(login, 302);
   }

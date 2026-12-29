@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { authIdentities, users } from "@/db/schema";
 import { createSession } from "@/lib/auth";
+import { buildInternalRedirectUrl } from "@/lib/internal-redirect";
 import {
   exchangeZaloCode,
   fetchZaloProfile,
@@ -81,7 +82,7 @@ function htmlResponse(title: string, body: string, status = 200) {
 function handoffCompleteResponse(request: NextRequest, message: string) {
   const userAgent = request.headers.get("user-agent") ?? "";
   if (/Android/i.test(userAgent)) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(buildInternalRedirectUrl("/login", request));
   }
 
   return htmlResponse(
@@ -97,7 +98,7 @@ function clearOAuthCookies(response: NextResponse) {
 }
 
 function redirectWithPendingCookie(request: NextRequest, token: string) {
-  const response = NextResponse.redirect(new URL("/zalo/pending", request.url));
+  const response = NextResponse.redirect(buildInternalRedirectUrl("/zalo/pending", request));
   response.cookies.set(ZALO_PENDING_COOKIE, token, zaloPendingCookieOptions());
   response.cookies.delete(ZALO_LINK_CONTEXT_COOKIE);
   response.cookies.delete(ZALO_14019_RETRY_COOKIE);
@@ -133,7 +134,7 @@ function clearAndroidZaloReady(response: NextResponse) {
 }
 
 function recoverAndroidZalo14019(request: NextRequest) {
-  const response = NextResponse.redirect(new URL("/login?zaloRetry=14019", request.url));
+  const response = NextResponse.redirect(buildInternalRedirectUrl("/login?zaloRetry=14019", request));
   response.cookies.set(ZALO_14019_RETRY_COOKIE, "1", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -235,6 +236,7 @@ export async function GET(request: NextRequest) {
         return clearOAuthCookies(handoffCompleteResponse(request, "Tài khoản FCFUND đã được nhận diện thành công."));
       }
 
+      const dashboardUrl = buildInternalRedirectUrl("/dashboard", request);
       await createSession({
         sub: linked.userId,
         clubId: linked.clubId,
@@ -242,7 +244,7 @@ export async function GET(request: NextRequest) {
         role: linked.role,
       });
 
-      const response = NextResponse.redirect(new URL("/dashboard", request.url));
+      const response = NextResponse.redirect(dashboardUrl);
       response.cookies.delete(ZALO_LINK_CONTEXT_COOKIE);
       response.cookies.delete(ZALO_PENDING_COOKIE);
       clearZalo14019RetryCookie(response);
@@ -296,7 +298,7 @@ export async function GET(request: NextRequest) {
         clubId,
         candidateUserId: candidate.userId,
       });
-      const response = NextResponse.redirect(new URL("/zalo/link", request.url));
+      const response = NextResponse.redirect(buildInternalRedirectUrl("/zalo/link", request));
       response.cookies.set(ZALO_LINK_CONTEXT_COOKIE, token, zaloLinkCookieOptions());
       response.cookies.delete(ZALO_PENDING_COOKIE);
       clearZalo14019RetryCookie(response);
