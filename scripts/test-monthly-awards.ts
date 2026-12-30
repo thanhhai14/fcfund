@@ -23,6 +23,24 @@ const manual = monthlyAwards([], [mark, mark, {...mark,typeId:"b",quantity:1}]);
 assert.equal(manual.contribution[0].value, 5);
 assert.deepEqual(manual.contribution[0].marks.map(m=>m.quantity), [4,1]);
 assert.equal(manual.played.length, 0);
+const tiedRows = [
+  ...games("A", "WWLLLLLL"), ...games("C", "WWLLL"), ...games("B", "WWLLL"), ...games("D", "WLL"),
+].map(p => ({ ...p, score: p.id === "D" ? 0 : 5000 }));
+const tiedMarks = ["A", "C", "B", "D"].map(id => ({...mark, id, name:id, quantity:id === "D" ? 1 : 2}));
+const tied = monthlyAwards(tiedRows, tiedMarks);
+for (const key of ["first", "form", "contribution"] as const) {
+  assert.deepEqual(tied[key].map(p => [p.id, p.rank, p.played]),
+    [["B",1,5],["C",1,5],["A",3,8],["D",4,3]], key);
+}
+assert.deepEqual(tied.best.map(p => p.rank), [1,1,1,4]);
+assert.deepEqual(tied.played.map(p => p.rank), [1,2,2,4]);
+assert.deepEqual(monthlyAwards(tiedRows, [...tiedMarks, mark]).contribution.map(p => [p.id,p.rank]),
+  [["z",1],["B",2],["C",2],["A",4],["D",5]]);
+assert.equal(monthlyAwards(games("short","WW")).form.length,0);
+const edge = monthlyAwards([...Array.from({length:9},(_,i)=>games("top"+i,"WW")).flat(),
+  ...games("x","W"),...games("y","W"),...games("z","WL")]).first;
+assert.equal(awardPlaces(edge,"z").top.length,11);
+assert.equal(awardPlaces(edge,"z").own?.rank,12);
 const list = monthlyAwards(Array.from({length:13}, (_,i) => games(String(i),"W".repeat(i===10 || i===11 ? 4 : 13-i))).flat()).first;
 assert.equal(awardPlaces(list,"11").top.length,12);
 assert.equal(awardPlaces(list,"11").showOwn,false);

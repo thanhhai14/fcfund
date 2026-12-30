@@ -69,13 +69,17 @@ export function monthlyAwards(rows: Appearance[], penalties: Penalty[] = []) {
       ? calculateAdjustedFormScore(scores).formScore / 100 : null,
   }));
   function rankAll(key: "first" | "played" | "best" | "form" | "contribution") {
+    const fewerGames = key === "first" || key === "form" || key === "contribution";
+    type Result = { value: number; played: number };
+    const compare = (a: Result, b: Result) =>
+      b.value - a.value || (fewerGames ? a.played - b.played : 0);
     const sorted = entries.flatMap(player => {
       const value = player[key];
       return value === null || (key !== "form" && !value) ? [] : [{ ...player, value }];
-    }).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, "vi"));
+    }).sort((a, b) => compare(a, b) || a.name.localeCompare(b.name, "vi"));
     let rank = 0;
     return sorted.map((player, index) => {
-      if (player.value !== sorted[index - 1]?.value) rank = index + 1;
+      if (index === 0 || compare(sorted[index - 1], player) !== 0) rank = index + 1;
       return { ...player, rank };
     });
   }

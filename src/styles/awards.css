@@ -176,3 +176,13 @@
 .sheet-copy .award-grid > .award-card:last-child .honor-list { columns: 2; }
 .sheet-copy:has(> .award-card) { display: grid; justify-items: center; }
 .sheet-copy > .award-card { width: 100%; max-width: 760px; margin-block: 18px; }
+
+/* Center the occupied slots directly, including in the offscreen PNG clone. */
+.sheet-copy .honor-stage .honor-podium {
+  display: flex;
+  justify-content: center;
+  max-width: none;
+  margin-inline: 0;
+}
+.sheet-copy .honor-winner { flex: 0 1 calc(530px / 3); }
+.sheet-copy .honor-winner:nth-child(2):not(:last-child) { order: -1; }
