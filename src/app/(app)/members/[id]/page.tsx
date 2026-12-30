@@ -1,4 +1,7 @@
 import { PagePin } from "@/components/page-pin";
+import { DebtReminderButton } from "@/components/debt-reminder-button";
+import { currentMemberBalances } from "@/lib/current-member-balance";
+import { hasDebtBank } from "@/lib/vietqr";
 import { MoneyInput } from "@/components/money-input";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
@@ -6,6 +9,7 @@ import Link from "next/link";
 import { db } from "@/db";
 import {
   chargeTypes,
+  clubs,
   avatars,
   fundTransactions,
   memberChargeAssignments,
@@ -70,24 +74,35 @@ export default async function MemberDetailPage({
   const mayViewPayments = canViewAllPayments || (isOwnProfile && canViewOwnPayments);
   const mayViewBalance = canViewOtherBalances || (isOwnProfile && mayViewCharges && mayViewPayments);
   const mayViewPhone = canManage || isOwnProfile;
+  const canCreateQr = member.status === "ACTIVE" && ["ADMIN", "TREASURER"].includes(currentUser.role)
+    && await can(PERMISSIONS.DEBT_REMINDERS_SEND);
+  const [[avatar], [club]] = await Promise.all([
+    db.select({ updatedAt: avatars.updatedAt }).from(avatars).where(eq(avatars.memberId, id)).limit(1),
+    canCreateQr ? db.select({ timezone: clubs.timezone, bankCode: clubs.bankCode, bankBin: clubs.bankBin,
+      bankAccountNumber: clubs.bankAccountNumber, bankAccountHolder: clubs.bankAccountHolder })
+      .from(clubs).where(eq(clubs.id, currentUser.clubId)).limit(1) : [],
+  ]);
+  const currentBalance = club ? (await currentMemberBalances(currentUser.clubId, club.timezone, id)).get(id) ?? 0 : 0;
+  const headerActions = <div className="profile-header-actions">
+    {club && <DebtReminderButton key={id + ":" + currentBalance} memberId={id} name={member.fullName}
+      avatar={avatar?.updatedAt.getTime() ?? null} balance={currentBalance} paymentReady={hasDebtBank(club)}
+      demo={process.env.FCFUND_REHEARSAL === "1"} />}
+    <Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>
+  </div>;
   if (canViewMatchForm && (await searchParams).tab === "stats") {
-    const [image] = await db.select({ version: avatars.updatedAt }).from(avatars).where(eq(avatars.memberId, id)).limit(1);
     return <>
       <PagePin>
         <PageHeader eyebrow="Thống kê cầu thủ" title={<span className="stats-player">
-          <MemberAvatar memberId={id} name={member.fullName} avatarVersion={image?.version} />{member.fullName}
+          <MemberAvatar memberId={id} name={member.fullName} avatarVersion={avatar?.updatedAt} />{member.fullName}
         </span>}
-          action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>} />
+          action={headerActions} />
         <ProfileTabs id={id} stats />
       </PagePin>
       <Performance memberId={id} clubId={currentUser.clubId} mayViewCharges={mayViewCharges} />
     </>;
   }
   const [account] = canManageUsers ? await db.select().from(users).where(eq(users.memberId, id)).limit(1) : [];
-  const [[profile], [avatar]] = await Promise.all([
-    db.select().from(memberProfiles).where(eq(memberProfiles.memberId, id)).limit(1),
-    db.select().from(avatars).where(eq(avatars.memberId, id)).limit(1),
-  ]);
+  const [profile] = await db.select().from(memberProfiles).where(eq(memberProfiles.memberId, id)).limit(1);
   const assignments = mayViewCharges ? await db
     .select({
       id: memberChargeAssignments.id,
@@ -147,7 +162,7 @@ export default async function MemberDetailPage({
           eyebrow="Thành viên"
           title="Hồ sơ cầu thủ"
           description="Thông tin cá nhân và hoạt động quỹ của thành viên"
-          action={<Link href={canViewMembers ? "/members" : "/dashboard"} className="button secondary">{canViewMembers ? "← Danh sách" : "← Tổng quan"}</Link>}
+          action={headerActions}
         />
         {canViewMatchForm && <ProfileTabs id={id} />}
       </PagePin>

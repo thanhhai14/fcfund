@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { prepareDebtReminder, prepareDebtSlip, sendDebtReminder } from "@/app/(app)/notifications/actions";
@@ -12,17 +12,18 @@ import { MoneyInput } from "./money-input";
 import { Icon } from "./icon";
 
 type Props = {
-  memberId: string; name: string; avatar: number | null; debt: number;
-  fromMonth: string; toMonth: string; blocked?: string; cooldown?: string | null;
+  memberId: string; name: string; avatar: number | null; balance: number;
+  period?: { fromMonth: string; toMonth: string; current: boolean }; cooldown?: string | null;
   demo: boolean; paymentReady: boolean;
 };
 
 type Preview = { data: NonNullable<Awaited<ReturnType<typeof prepareDebtSlip>>["slip"]>; file: File; url: string };
 
-function Actions({ memberId, name, avatar, debt, fromMonth, toMonth, demo, paymentReady, cooldown, close, notify }:
+function Actions({ memberId, name, avatar, balance, period, demo, paymentReady, cooldown, close, notify }:
   Props & { close: () => void; notify: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const [editing, setEditing] = useState(false);
+  const debt = Math.max(0, -balance);
+  const [editing, setEditing] = useState(!period);
   const [pending, start] = useTransition();
   const shareReady = useRef<{ file: File; until: number } | null>(null);
   const [preview, setPreview] = useState<Preview>();
@@ -36,12 +37,11 @@ function Actions({ memberId, name, avatar, debt, fromMonth, toMonth, demo, payme
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   function generate(value: string) {
-    setEditing(true);
     setNotice("");
     setPreview(undefined);
     start(async () => {
       try {
-        const result = await prepareDebtSlip(memberId, fromMonth, toMonth, value, debt);
+        const result = await prepareDebtSlip(memberId, value, balance);
         if (!result.slip) {
           setNotice(result.error);
           router.refresh();
@@ -53,6 +53,13 @@ function Actions({ memberId, name, avatar, debt, fromMonth, toMonth, demo, payme
     });
   }
 
+  const previewDebt = useEffectEvent(() => generate(String(debt)));
+  useEffect(() => {
+    if (!editing || !debt) return;
+    const timer = setTimeout(previewDebt, 0);
+    return () => clearTimeout(timer);
+  }, [editing, debt]);
+
   function exportSlip(share: boolean) {
     if (!preview || pending) return;
     setNotice("");
@@ -63,7 +70,7 @@ function Actions({ memberId, name, avatar, debt, fromMonth, toMonth, demo, payme
       try {
         const { file, data } = preview;
         if (!verified) {
-          const latest = await prepareDebtSlip(memberId, fromMonth, toMonth, String(data.amount), debt, true);
+          const latest = await prepareDebtSlip(memberId, String(data.amount), balance, true);
           if (!modal.current) return;
           if (!latest.slip || latest.slip.revision !== data.revision || latest.slip.memberName !== data.memberName ||
             latest.slip.transferContent !== data.transferContent || latest.slip.demo !== data.demo) {
@@ -103,27 +110,29 @@ function Actions({ memberId, name, avatar, debt, fromMonth, toMonth, demo, payme
       }
     });
   }
-  const blocked = !paymentReady ? "Chưa cấu hình ngân hàng nhận tiền" : cooldown ? "Nhắc lại sau " + cooldown : "";
+  const blocked = !period?.current ? "Chọn kỳ kết thúc trong tháng hiện tại" :
+    !debt ? "Thành viên hiện không nợ" :
+    !paymentReady ? "Chưa cấu hình ngân hàng nhận tiền" : cooldown ? "Nhắc lại sau " + cooldown : "";
   return <dialog className="fund-actions" ref={modal} aria-label={editing ? "Phiếu đóng quỹ" : "Thao tác đóng quỹ"}
     onCancel={close} onClick={e => { if (e.target === e.currentTarget) close(); }}>
     <div>
       <header>
         <MemberIdentity name={name} memberId={memberId} avatarVersion={avatar}
-          secondary={"Còn phải đóng: " + formatMoney(debt)} />
+          secondary={"Số dư hiện tại: " + (balance > 0 ? "+" : "") + formatMoney(balance)} />
         <button type="button" className="ui-dismiss" aria-label="Đóng" onClick={close}>×</button>
       </header>
       {!editing ? <div className="fund-options">
         <button type="button" disabled={!!blocked} onClick={notify}>
           <Icon name="bell" /><span>Gửi thông báo đóng quỹ<small>{blocked || "Lưu vào Hộp thư và gửi Push nếu đã bật"}</small></span>›
         </button>
-        <button type="button" onClick={() => generate(String(debt))}>
+        <button type="button" onClick={() => setEditing(true)}>
           <Icon name="qr" /><span>Mã QR chuyển khoản<small>{demo ? "UAT · Mô phỏng phiếu đóng quỹ" : "Tạo phiếu, tải ảnh hoặc chia sẻ"}</small></span>›
         </button>
       </div> : <div className="fund-slip">
         <form onSubmit={e => { e.preventDefault(); generate(String(new FormData(e.currentTarget).get("amount") ?? "")); }}>
           <fieldset disabled={pending}>
             <label>Số tiền đóng (₫)
-              <MoneyInput name="amount" defaultValue={debt} max={debt} onAmountChange={() => { setPreview(undefined); setNotice(""); }} />
+              <MoneyInput name="amount" defaultValue={debt || null} onAmountChange={() => { setPreview(undefined); setNotice(""); }} />
             </label>
             <button className="button secondary" type="submit" disabled={!!preview}>Tạo phiếu</button>
           </fieldset>
@@ -151,8 +160,11 @@ export function DebtReminderButton(props: Props) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
-  const { memberId, fromMonth, toMonth, blocked, name } = props;
+  const { memberId, period, name } = props;
+  const blocked = !props.paymentReady && !props.demo ? "Cần cấu hình ngân hàng nhận tiền" : "";
   function notify() {
+    if (!period) return;
+    const { fromMonth, toMonth } = period;
     setOpen(false);
     start(async () => {
       const prepared = await prepareDebtReminder(memberId, fromMonth, toMonth);
@@ -163,9 +175,14 @@ export function DebtReminderButton(props: Props) {
       router.refresh();
     });
   }
-  return <span className="debt-reminder-control">
-    <button type="button" className="fund-more" disabled={!!blocked || pending} title={blocked || "Thao tác đóng quỹ"}
-      aria-label={"Thao tác đóng quỹ · " + name} aria-haspopup="dialog" onClick={() => setOpen(true)}>•••</button>
+  return <>
+    {period ? <span className="debt-reminder-control">
+      <button type="button" className="fund-more" disabled={!!blocked || pending} title={blocked || "Thao tác đóng quỹ"}
+        aria-label={"Thao tác đóng quỹ · " + name} aria-haspopup="dialog" onClick={() => setOpen(true)}>•••</button>
+    </span> : <button type="button" className="button primary member-qr" disabled={!!blocked}
+      aria-label={"Tạo QR · " + name} title={blocked || "Tạo QR đóng quỹ"} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Icon name="qr" /><span>Tạo QR</span>
+    </button>}
     {open && !blocked && createPortal(<Actions {...props} close={() => setOpen(false)} notify={notify} />, document.body)}
-  </span>;
+  </>;
 }

@@ -183,12 +183,9 @@ export type BalanceRow = { id: string; name: string; code: string; avatarVersion
 type FundPeriod = { fromMonth: string; toMonth: string; current: boolean; paymentReady: boolean; demo: boolean };
 
 function FundActions({ row, period }: { row: BalanceRow; period: FundPeriod }) {
-  const debt = Math.max(0, -(row.currentBalance ?? 0));
-  const blocked = !period.current ? "Chọn kỳ kết thúc trong tháng hiện tại" :
-    !debt ? "Thành viên hiện không nợ" :
-    !period.paymentReady && !period.demo ? "Cần cấu hình ngân hàng nhận tiền" : undefined;
-  return <DebtReminderButton key={debt} memberId={row.id} name={row.name} avatar={row.avatarVersion}
-    debt={debt} blocked={blocked} cooldown={row.reminderAvailableAt} {...period} />;
+  return <DebtReminderButton key={row.currentBalance} memberId={row.id} name={row.name} avatar={row.avatarVersion}
+    balance={row.currentBalance ?? 0} period={period} cooldown={row.reminderAvailableAt}
+    demo={period.demo} paymentReady={period.paymentReady} />;
 }
 
 function BalanceReportTable({ rows, groups, isColumnVisible, snapshot = false, reminder }: {

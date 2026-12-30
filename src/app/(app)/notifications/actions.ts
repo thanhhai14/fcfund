@@ -45,11 +45,14 @@ async function eligibility(memberId: string, fromMonth: string, toMonth: string)
 }
 
 // No linked user or reminder cooldown required: this action only reads the latest balance.
-export async function prepareDebtSlip(memberId: string, fromMonth: string, toMonth: string,
-  amountText: string, expectedDebt: number, checkOnly = false) {
-  const invalid = await checkReminderInput(memberId, fromMonth, toMonth);
-  if (invalid) return { error: invalid.message };
+export async function prepareDebtSlip(memberId: string, amountText: string, expectedBalance: number, checkOnly = false) {
   const actor = await requireUser();
+  if (!["ADMIN", "TREASURER"].includes(actor.role) || !(await can(PERMISSIONS.DEBT_REMINDERS_SEND)))
+    return { error: "Bạn không có quyền tạo phiếu đóng quỹ." };
+  if (typeof memberId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(memberId))
+    return { error: "Thành viên không hợp lệ." };
+  const amount = parsePositiveVnd(amountText, Number.MAX_SAFE_INTEGER);
+  if (!amount) return { error: "Số tiền phải là số nguyên dương." };
   const [row] = await db.select({
     memberName: members.fullName, paymentReference: members.paymentReference,
     clubName: clubs.name, timezone: clubs.timezone, bankCode: clubs.bankCode, bankBin: clubs.bankBin,
@@ -59,10 +62,8 @@ export async function prepareDebtSlip(memberId: string, fromMonth: string, toMon
     eq(members.id, memberId), eq(members.clubId, actor.clubId), eq(members.status, "ACTIVE"),
   )).limit(1);
   if (!row) return { error: "Không tìm thấy thành viên đang hoạt động." };
-  const debt = -((await currentMemberBalances(actor.clubId, row.timezone, memberId)).get(memberId) ?? 0);
-  if (debt <= 0 || debt !== expectedDebt) return { error: "Số dư đã thay đổi. Hãy đóng phiếu và tải lại báo cáo." };
-  const amount = parsePositiveVnd(amountText, debt);
-  if (!amount) return { error: "Số tiền phải là số nguyên dương và không vượt số còn nợ." };
+  const balance = (await currentMemberBalances(actor.clubId, row.timezone, memberId)).get(memberId) ?? 0;
+  if (balance !== expectedBalance) return { error: "Số dư đã thay đổi. Hãy đóng phiếu và tải lại trang." };
   const demo = process.env.FCFUND_REHEARSAL === "1";
   if (!demo && !hasDebtBank(row)) return { error: "Chưa cấu hình đầy đủ ngân hàng nhận tiền." };
   try {
