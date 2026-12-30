@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
+import { finishOverdue } from "@/lib/seed-poll-close";
 import { activityLogs, avatars, memberDefaultSeeds, members, tournaments, tournamentLinks } from "@/db/schema";
 import { newTournamentCode } from "@/lib/tournament-code";
 import { tournamentView } from "@/lib/tournament-profiles";
@@ -36,6 +37,8 @@ async function manager() {
 
 export async function createTournament(form: FormData) {
   const actor = await manager();
+  if ((await finishOverdue(actor.clubId))?.ok)
+    return error("Hạt giống vừa được tổng kết. Hãy tải lại để kiểm tra Tier trước khi tạo giải.");
   const title = String(form.get("title") ?? "").trim();
   const date = z.iso.date().safeParse(form.get("date"));
   const fees = readFees(form);

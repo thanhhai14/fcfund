@@ -6,6 +6,8 @@ import { db } from "@/db";
 import { zaloLinkRequests } from "@/db/schema";
 import { requireAnonymous } from "@/lib/auth";
 import { LoginForm } from "./login-form";
+import { SeedVoteReturn } from "@/components/seed-vote-return";
+import { seedVoteLink } from "@/lib/seed-vote-link";
 import { APP_NAME } from "@/lib/constants";
 import {
   isZaloLoginEnabled,
@@ -71,6 +73,7 @@ export default async function LoginPage({
 
   return (
     <main className="login-page">
+      <SeedVoteReturn remember={seedVoteLink(params.next) ? params.next : undefined} clear />
       <section className="login-visual">
         <div className="visual-content">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -93,7 +96,7 @@ export default async function LoginPage({
             <h2>Đăng nhập tài khoản</h2>
             <p>Sử dụng số điện thoại đã được Admin cấp.</p>
           </div>
-          <LoginForm next={typeof params.next === "string" && /^\/notifications\/(?:demo\/)?[0-9a-f-]{36}$/i.test(params.next) ? params.next : undefined} />
+          <LoginForm next={typeof params.next === "string" && (seedVoteLink(params.next) || /^\/notifications\/(?:demo\/)?[0-9a-f-]{36}$/i.test(params.next)) ? params.next : undefined} />
           {isZaloLoginEnabled() && (
             <div className="zalo-login-poc">
               <div className="zalo-login-divider"><span>hoặc</span></div>

@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { seedVoteLink } from "@/lib/seed-vote-link";
 import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -50,5 +51,5 @@ export async function loginAction(
     role: user.role,
   });
   const next = String(formData.get("next") ?? "");
-  redirect(/^\/notifications\/(?:demo\/)?[0-9a-f-]{36}$/i.test(next) ? next : "/dashboard");
+  redirect(seedVoteLink(next) || /^\/notifications\/(?:demo\/)?[0-9a-f-]{36}$/i.test(next) ? next : "/dashboard");
 }

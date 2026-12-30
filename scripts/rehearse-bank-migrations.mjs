@@ -14,7 +14,7 @@ const scripts = entries.map(({idx,tag,when},i) => {
   if(i>=28) console.log(tag,createHash("sha256").update(body).digest("hex"));
   return body;
 });
-assert.equal(scripts.length,32);
+assert.equal(entries[31].tag, "0031_direct_receipts");
 const snapshot = `select
   (select count(*) from fund_transactions) ledger_rows,
   (select count(*) from member_charges) charges,
@@ -50,7 +50,7 @@ set local lock_timeout='2s';
 ${setup}
 ${fixture}
 create temp table pre as ${snapshot};
-${scripts.slice(28).join("\n")}
+${scripts.slice(28, 32).join("\n")}
 create temp table post as ${snapshot};
 select (select row_to_json(pre)::text from pre)=(select row_to_json(post)::text from post);
 select count(*) from acb_email_settings s join clubs c on c.id=s.club_id

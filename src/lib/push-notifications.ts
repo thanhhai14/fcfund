@@ -15,6 +15,9 @@ import {
 import type { NotificationPresentationData } from "@/lib/notification-presentation";
 
 export type PushEventType =
+  | "SEED_POLL_OPEN"
+  | "SEED_POLL_REMINDER"
+  | "SEED_POLL_RESULT"
   | "MATCH_CREATED"
   | "MATCH_UPDATED"
   | "MATCH_CANCELLED"

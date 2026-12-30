@@ -14,7 +14,8 @@ import { SeedTierSelect } from "./seed-tier-select";
 
 type Row = DefaultSeedReviewRow & { avatarVersion: number | null; suggestedOn: string | null; updatedBy: string | null };
 
-export function MemberDefaultSeedsTable({ rows, action }: {
+export function MemberDefaultSeedsTable({ rows, action, locked }: {
+  locked: boolean;
   rows: Row[];
   action: (formData: FormData) => Promise<{ ok: boolean; message: string }>;
 }) {
@@ -31,7 +32,7 @@ export function MemberDefaultSeedsTable({ rows, action }: {
   const changes = defaultSeedPendingChanges(rows, edits);
 
   return <section className="panel">
-    <p className="panel-note">Gợi ý từ trận gần nhất chưa có hiệu lực cho đến khi lưu. Lưu áp dụng cho cả thay đổi đang bị ẩn bởi bộ lọc.</p>
+    <p className="panel-note">{locked ? "Hạt giống đang khóa đến khi tổng kết bình chọn." : "Gợi ý từ trận gần nhất chưa có hiệu lực cho đến khi lưu. Lưu áp dụng cho cả thay đổi đang bị ẩn bởi bộ lọc."}</p>
     <MutationForm action={action} className="form-stack">
       <CollectionToolbar photo={<ReportImageExporter source="table" title="Seed mặc định" disabled={!visible.length} subtitle={(changes.length > 0 || visible.some(row => !row.tier) ? "Bản nháp · " : "") + visible.length + " thành viên"} />} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visible.length}>
         <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Lọc Seed mặc định">
@@ -47,7 +48,7 @@ export function MemberDefaultSeedsTable({ rows, action }: {
             const tier = picked(row);
             return <tr key={row.id} data-seed-tier={tier ? 8 - SEED_WEIGHT[tier] : undefined} className={tier ? undefined : "missing-seed"}>
               <td><MemberIdentity memberId={row.id} name={row.name} avatarVersion={row.avatarVersion} compact secondary={<span className="seed-update">{row.updatedAt ? <>{row.updatedBy ?? "Đã lưu"}<br />{formatDateTime(row.updatedAt)}</> : row.suggestedOn ? <>Gợi ý · chưa lưu<br />Trận {formatDate(row.suggestedOn)}</> : "Chưa có Seed"}</span>} /></td>
-              <td><SeedTierSelect allowEmpty emptyLabel="Chưa có Seed" value={tier ?? ""} aria-label={`Seed mặc định của ${row.name}`}
+              <td><SeedTierSelect disabled={locked} allowEmpty emptyLabel="Chưa có Seed" value={tier ?? ""} aria-label={`Seed mặc định của ${row.name}`}
                 onChange={(event) => {
                   const value = event.target.value;
                   setEdits((current) => ({ ...current, [row.id]: { tier: isActiveSeedTier(value) ? value : null, revision: row.updatedAt } }));
@@ -61,7 +62,7 @@ export function MemberDefaultSeedsTable({ rows, action }: {
           })}</tbody>
         </table>
       </ListViewport> : <p className="collection-empty">Không tìm thấy thành viên phù hợp.</p>}
-      <div className="form-actions"><SubmitButton disabled={!changes.length} pendingLabel="Đang lưu…">
+      <div className="form-actions"><SubmitButton disabled={locked || !changes.length} pendingLabel="Đang lưu…">
         Lưu thay đổi{changes.length ? ` (${changes.length})` : ""}
       </SubmitButton></div>
     </MutationForm>

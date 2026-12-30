@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { Icon } from "@/components/icon";
 import { PageHeader } from "@/components/page-header";
+import { SeedVoteReturn } from "@/components/seed-vote-return";
 import { can, canViewMyFund } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatLongDate, formatMoney, monthStart, todayInTimezone } from "@/lib/format";
@@ -212,6 +213,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <SeedVoteReturn />
       <PageHeader
         eyebrow={formatLongDate()}
         action={myFund ? <Link className="button secondary" href="/my-fund"><Icon name="wallet" /> Quỹ của tôi</Link> : undefined}

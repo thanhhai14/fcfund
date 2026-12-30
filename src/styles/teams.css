@@ -178,37 +178,54 @@
   background: #fffaf1;
 }
 
-.seed-table tbody tr[data-seed-tier], .tier-history [data-seed-tier] {
+.seed-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 72px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--seed-row-accent, var(--muted)) 58%, var(--surface));
+  border-radius: 99px;
+  background: var(--seed-row-background, var(--bg));
+  color: color-mix(in srgb, var(--seed-row-accent, var(--muted)) 48%, var(--ink));
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.seed-table tbody tr[data-seed-tier], :is(.tier-history *, .seed-tier-badge)[data-seed-tier] {
   --seed-row-accent: var(--brand-primary);
   --seed-row-background: #fff3f7;
 }
 
-.seed-table tbody tr[data-seed-tier="2"], .tier-history [data-seed-tier="2"] {
+.seed-table tbody tr[data-seed-tier="2"], :is(.tier-history *, .seed-tier-badge)[data-seed-tier="2"] {
   --seed-row-accent: #df6c2f;
   --seed-row-background: #fff5ee;
 }
 
-.seed-table tbody tr[data-seed-tier="3"], .tier-history [data-seed-tier="3"] {
+.seed-table tbody tr[data-seed-tier="3"], :is(.tier-history *, .seed-tier-badge)[data-seed-tier="3"] {
   --seed-row-accent: #b58a13;
   --seed-row-background: #fff9e8;
 }
 
-.seed-table tbody tr[data-seed-tier="4"], .tier-history [data-seed-tier="4"] {
+.seed-table tbody tr[data-seed-tier="4"], :is(.tier-history *, .seed-tier-badge)[data-seed-tier="4"] {
   --seed-row-accent: #2d8a60;
   --seed-row-background: #eef9f3;
 }
 
-.seed-table tbody tr[data-seed-tier="5"], .tier-history [data-seed-tier="5"] {
+.seed-table tbody tr[data-seed-tier="5"], :is(.tier-history *, .seed-tier-badge)[data-seed-tier="5"] {
   --seed-row-accent: #25869b;
   --seed-row-background: #eef9fb;
 }
 
-.seed-table tbody tr[data-seed-tier="6"], .tier-history [data-seed-tier="6"] {
+.seed-table tbody tr[data-seed-tier="6"], :is(.tier-history *, .seed-tier-badge)[data-seed-tier="6"] {
   --seed-row-accent: #4166b5;
   --seed-row-background: #f0f4ff;
 }
 
-.seed-table tbody tr[data-seed-tier="7"], .tier-history [data-seed-tier="7"] {
+.seed-table tbody tr[data-seed-tier="7"], :is(.tier-history *, .seed-tier-badge)[data-seed-tier="7"] {
   --seed-row-accent: #7655a4;
   --seed-row-background: #f6f1fc;
 }

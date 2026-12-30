@@ -225,6 +225,13 @@
       "when": 1798790400000,
       "tag": "0031_direct_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798876800000,
+      "tag": "0032_seed_polls",
+      "breakpoints": true
     }
   ]
 }

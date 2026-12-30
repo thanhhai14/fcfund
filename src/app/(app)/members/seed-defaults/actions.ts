@@ -8,6 +8,7 @@ import { activityLogs, memberDefaultSeeds, members } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { canManageDefaultSeeds } from "@/lib/permissions";
 import { ACTIVE_SEED_TIERS } from "@/lib/seed-tier";
+import { lockPollClub, seedEditingLocked } from "@/lib/seed-polls";
 
 const changesSchema = z.array(z.object({
   memberId: z.uuid(),
@@ -28,6 +29,9 @@ export async function saveMemberDefaultSeeds(formData: FormData) {
   const ids = parsed.data.map((row) => row.memberId);
   if (new Set(ids).size !== ids.length) return { ok: false, message: "Danh sách có thành viên trùng." };
   const result = await db.transaction(async (tx) => {
+    await lockPollClub(tx, actor.clubId);
+    if (await seedEditingLocked(tx, actor.clubId))
+      return { ok: false, message: "Hạt giống đang khóa đến khi tổng kết bình chọn." };
     // Lock existing members in a stable order, including those without a default row yet.
     const valid = await tx.select({ id: members.id }).from(members)
       .where(and(eq(members.clubId, actor.clubId), eq(members.status, "ACTIVE"), inArray(members.id, ids)))
@@ -45,7 +49,7 @@ export async function saveMemberDefaultSeeds(formData: FormData) {
       await tx.insert(memberDefaultSeeds).values({ memberId, seedTier: tier, updatedAt, updatedBy: actor.id })
         .onConflictDoUpdate({
           target: memberDefaultSeeds.memberId,
-          set: { seedTier: tier, updatedAt, updatedBy: actor.id },
+          set: { seedTier: tier, updatedAt, updatedBy: actor.id, sourcePollId: null },
         });
       await tx.insert(activityLogs).values({
         clubId: actor.clubId, entityType: "member_default_seed", entityId: memberId,

@@ -15,6 +15,7 @@ import { PERMISSIONS } from "@/lib/constants";
 import { requirePermission } from "@/lib/permissions";
 import { getMatchLifecycle, isMatchRsvpClosed } from "@/lib/match-lifecycle";
 import { getMemberDefaultSeeds } from "@/lib/member-default-seeds";
+import { finishOverdue } from "@/lib/seed-poll-close";
 import type { SeedTier } from "@/lib/seed-tier";
 import { activeMemberUserIdsForClub, notifyUsers, userIdsWithoutMatchResponse } from "@/lib/push-notifications";
 import { softDeleteAutomaticMatchCharges } from "@/lib/automatic-match-charges";
@@ -68,6 +69,7 @@ function rsvpCountText(counts: { going: number; notGoing: number; pending: numbe
 
 export async function setMyMatchRsvpAction(formData: FormData): Promise<MatchRsvpResult> {
   const actor = await requirePermission(PERMISSIONS.MATCHES_VIEW);
+  await finishOverdue(actor.clubId);
   if (!actor.memberId) {
     return { ok: false, message: "Tài khoản của bạn chưa được liên kết với thành viên." };
   }

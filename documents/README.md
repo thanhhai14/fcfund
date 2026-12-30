@@ -33,5 +33,6 @@ Thư mục này là nguồn mô tả nghiệp vụ và cấu trúc dữ liệu t
 
 - [21-giai-dau.md](./21-giai-dau.md): Giải đấu nội bộ, chia đội, nhánh đấu, bảng điểm và kỷ luật.
 - [22-ui-design-system.md](./22-ui-design-system.md): Quy chuẩn FCFund UI 2.0 và các mốc nghiệm thu UAT.
+- [23-binh-chon-hat-giong.md](./23-binh-chon-hat-giong.md): Đợt bình chọn, phiếu, quy tắc tính và cập nhật Hạt giống.
 
 > Nghiệp vụ lõi và phần lớn schema vật lý đã được triển khai bằng Drizzle migration. Tài liệu trong thư mục này phải được đồng bộ theo source/migration hiện hành khi nghiệp vụ thay đổi.

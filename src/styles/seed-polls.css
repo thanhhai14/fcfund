@@ -1,0 +1,93 @@
+.poll-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; background: white; border: 1px solid var(--line); }
+.poll-tabs a { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; font-weight: 750; }
+.poll-tabs [aria-current] { background: var(--brand-primary); color: white; box-shadow: inset 0 -3px var(--forest-900); }
+.poll-panel, .poll-roster { display: grid; gap: 12px; min-width: 0; }
+.poll-panel > .poll-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: clamp(12px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+.poll-summary header { display: grid; gap: 8px; }
+.poll-summary h2, .poll-summary p { margin: 0; }
+.poll-summary header p { white-space: pre-line; color: var(--muted); }
+.poll-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: var(--font-secondary); }
+.poll-dates span { white-space: nowrap; }
+.poll-share { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 8px; margin-block: 4px 8px; }
+.poll-share .button { min-width: 0; min-height: 44px; padding-inline: 4px; }
+.poll-status-list > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; }
+.poll-status-list > div + div { border-top: 1px solid var(--line); }
+.poll-status-list > div > strong { flex: none; }
+.poll-status-list > div > span > small { display: block; color: var(--muted); }
+.poll-status-list .member-identity strong { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 1025px) {
+  .poll-summary .poll-share { width: 310px; margin: 0; }
+  .poll-panel > .poll-summary { grid-template-columns: minmax(0,1fr) auto; }
+  .poll-summary > :not(header, .poll-share) { grid-column: 1 / -1; }
+  .poll-summary .poll-share { align-self: center; }
+  .poll-summary .submit-button { justify-self: end; }
+}
+.poll-roster .check-field { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); min-height: 44px; }
+.poll-panel .action-disclosure { justify-self: end; }
+.poll-page { max-width: 980px; margin: auto; padding: 16px 12px 64px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.poll-page > .panel { padding: clamp(12px, 2vw, 24px); }
+.poll-page h1, .poll-page p { margin: 0; }
+.poll-page .seed-badges { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.seed-badges .settings-subgroup > summary > .member-identity-avatar {
+  width: 36px;
+  height: 36px;
+  flex-basis: 36px;
+}
+.poll-reviews .collection-toolbar {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.poll-reviews .collection-search { width: 100%; max-width: none; }
+.poll-reviews .collection-filters, .poll-reviews .collection-count { display: none; }
+.poll-reviews .member-name-badged, .poll-change { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.poll-change { margin-block: 2px 4px; }
+.poll-change b { white-space: nowrap; }
+.poll-gk {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--forest-900);
+  color: var(--surface);
+  border-radius: var(--control-radius);
+  padding: 2px 5px;
+  margin-inline-start: 3px;
+}
+.poll-distribution { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px,1fr)); gap: 8px; }
+.poll-reviews .info-tooltip-trigger.poll-excluded {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: auto;
+  min-height: 26px;
+  border: none;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--danger);
+  font-weight: 700;
+}
+.poll-reviews .poll-excluded:focus-visible { outline: 2px solid currentColor; }
+.poll-reviews .poll-excluded svg { flex: none; }
+.poll-tools, .poll-submit { position: sticky; z-index: 3; background: white; padding: 10px 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.poll-tools { top: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 34%); }
+.poll-tools progress { width: 100%; accent-color: var(--brand-primary); }
+.poll-submit { bottom: 0; border-top: 1px solid var(--line); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.poll-submit .button { flex: none; }
+.poll-player { display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(400px, 55%); padding: 14px 0; gap: 10px; border-top: 1px solid var(--line); }
+.poll-player > div, .poll-player .member-identity { min-width: 0; max-width: 100%; }
+.poll-player .member-identity strong { white-space: normal; overflow-wrap: anywhere; }
+.poll-player > div > small { display: block; margin-top: 6px; color: var(--muted); }
+.poll-page .poll-ballot { max-height: none; overflow: visible; }
+.poll-options { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)) 1.8fr; gap: 4px; }
+.poll-options button { padding: 0; min-height: 44px; border: 1px solid var(--seed-row-accent); border-radius: 6px; font-weight: 700; color: var(--forest-900); background: var(--seed-row-background); cursor: pointer; }
+.poll-options button[aria-pressed=true] { background: var(--seed-row-accent); color: white; box-shadow: inset 0 0 0 2px var(--forest-900); text-shadow: 0 1px 2px #0009; }
+@media(max-width:740px) { .poll-player { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:400px) { .poll-options { grid-template-columns: repeat(4,minmax(0,1fr)); } }

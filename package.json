@@ -13,6 +13,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test:teams": "tsx scripts/test-team-balancer.ts",
+    "test:seed-polls": "node --import tsx scripts/test-seed-polls.ts",
     "test:tournaments": "node --import tsx scripts/test-tournaments.ts",
     "test:matches": "tsx scripts/test-match-lifecycle.ts",
     "report:trio": "tsx --env-file=.env.local scripts/report-trio-teammates.ts",

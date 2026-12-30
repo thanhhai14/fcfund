@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -274,7 +275,60 @@ export const memberProfiles = pgTable("member_profiles", {
   check("member_profiles_shirt_number_range", sql`${table.shirtNumber} IS NULL OR (${table.shirtNumber} >= 0 AND ${table.shirtNumber} <= 99)`),
 ]);
 
+export const seedPolls = pgTable("seed_polls", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  clubId: uuid("club_id").notNull().references(() => clubs.id),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  instructions: text("instructions").default("").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  closedBy: uuid("closed_by").references(() => users.id),
+  cancelReason: text("cancel_reason"),
+  ...auditColumns,
+}, t => [
+  uniqueIndex("seed_polls_one_pending").on(t.clubId).where(sql`${t.closedAt} is null`),
+  check("seed_polls_check", sql`${t.endsAt} > ${t.startsAt}`),
+  check("seed_polls_check1", sql`${t.cancelReason} is null or ${t.closedAt} is not null`),
+]);
+
+export const seedPollMembers = pgTable("seed_poll_members", {
+  pollId: uuid("poll_id").notNull().references(() => seedPolls.id),
+  memberId: uuid("member_id").notNull().references(() => members.id),
+  name: text("name").notNull(),
+  goalkeeper: boolean("goalkeeper").notNull(),
+  previousTier: memberSeedTier("previous_tier"),
+  result: jsonb("result").$type<ReturnType<typeof import("../lib/seed-poll-score").scoreSeed> & {
+    reason: string | null; previous: string | null;
+  }>(),
+}, t => [primaryKey({ columns: [t.pollId, t.memberId] })]);
+
+export const seedPollBallots = pgTable("seed_poll_ballots", {
+  pollId: uuid("poll_id").notNull(),
+  voterId: uuid("voter_id").notNull(),
+  revision: integer("revision").notNull().default(1),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.pollId, t.voterId] }),
+  foreignKey({ columns: [t.pollId, t.voterId], foreignColumns: [seedPollMembers.pollId, seedPollMembers.memberId] }),
+]);
+
+export const seedPollRatings = pgTable("seed_poll_ratings", {
+  pollId: uuid("poll_id").notNull(),
+  voterId: uuid("voter_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  tier: integer("tier").notNull(), // 0 = Chưa rõ; missing row = chưa chọn
+}, t => [
+  primaryKey({ columns: [t.pollId, t.voterId, t.memberId] }),
+  foreignKey({ columns: [t.pollId, t.voterId], foreignColumns: [seedPollBallots.pollId, seedPollBallots.voterId] }),
+  foreignKey({ columns: [t.pollId, t.memberId], foreignColumns: [seedPollMembers.pollId, seedPollMembers.memberId] }),
+  check("seed_poll_ratings_tier_check", sql`${t.tier} between 0 and 7`),
+]);
+
 export const memberDefaultSeeds = pgTable("member_default_seeds", {
+  sourcePollId: uuid("source_poll_id").references(() => seedPolls.id),
   memberId: uuid("member_id").primaryKey().references(() => members.id, { onDelete: "cascade" }),
   seedTier: memberSeedTier("seed_tier"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),

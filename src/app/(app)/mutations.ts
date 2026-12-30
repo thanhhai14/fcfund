@@ -40,6 +40,7 @@ import {
 import { normalizePhone, todayInTimezone } from "@/lib/format";
 import { getBalanceReportMonth } from "@/lib/balance-report";
 import { getMemberDefaultSeeds } from "@/lib/member-default-seeds";
+import { finishOverdue } from "@/lib/seed-poll-close";
 import { hashPassword, requireUser, verifyPassword } from "@/lib/auth";
 import { can, requirePermission } from "@/lib/permissions";
 import { canCancelMatch, getMatchLifecycle } from "@/lib/match-lifecycle";
@@ -1127,6 +1128,7 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<Mut
 
 export async function createMatchAction(formData: FormData): Promise<MutationResult> {
   const actor = await requirePermission(PERMISSIONS.MATCHES_MANAGE);
+  await finishOverdue(actor.clubId);
   const playedOn = str(formData, "playedOn") || todayInTimezone();
   const participantIds = [...new Set(formData.getAll("participants").map(String))];
   const parsedQuantities = parseMatchChargeQuantities(formData);
@@ -1263,6 +1265,7 @@ export async function createMatchAction(formData: FormData): Promise<MutationRes
 
 export async function updateMatchAction(formData: FormData): Promise<MutationResult> {
   const actor = await requirePermission(PERMISSIONS.MATCHES_MANAGE);
+  await finishOverdue(actor.clubId);
   const id = str(formData, "id");
   const [before] = await db.select().from(matches)
     .where(and(eq(matches.id, id), eq(matches.clubId, actor.clubId), isNull(matches.deletedAt))).limit(1);
