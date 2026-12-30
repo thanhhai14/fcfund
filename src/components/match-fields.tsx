@@ -74,7 +74,7 @@ export function MatchFields({
               if (automaticCharges.has(key)) return <div className="quantity-field automatic-charge-field" key={type.id}>
                 <input type="hidden" name={`matchChargeQuantity:${member.id}:${type.id}`} value="0" />
                 <small className="matrix-mobile-label"><Icon name={type.iconName} color={type.color ?? undefined} />{type.name}<em>{formatMoney(type.defaultAmount)}</em></small>
-                <span>Tự động sau khi ghi nhận kết quả</span>
+                <span>Tự động</span>
               </div>;
               return <label
                 className="quantity-field"

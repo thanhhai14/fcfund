@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import type { db } from "@/db";
-import { acbEmailImports as imports, activityLogs, fundTransactions as fund, members } from "@/db/schema";
+import { bankReceipts as imports, activityLogs, fundTransactions as fund, members } from "@/db/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export function pendingPayment(clubId: string) {
-  return and(eq(imports.clubId, clubId), inArray(imports.source, ["ACB_IOS", "BANK_API"]),
+  return and(eq(imports.clubId, clubId), inArray(imports.source, ["ACB_IOS", "BANK_NOTIFICATION", "BANK_API"]),
     eq(imports.status, "REVIEW_REQUIRED"), isNull(imports.transactionId));
 }
 

@@ -2,7 +2,7 @@
 
 import { useState, useActionState } from "react";
 import { operators, type Rules } from "@/lib/banking/rules";
-import { saveBankRules, previewBankNotification } from "@/app/(app)/settings/acb-actions";
+import { saveBankRules, previewBankNotification } from "@/app/(app)/settings/bank-actions";
 import { MutationForm, SubmitButton } from "./mutation-form";
 import { SettingsSubgroup } from "./settings-group";
 import { Icon } from "./icon";

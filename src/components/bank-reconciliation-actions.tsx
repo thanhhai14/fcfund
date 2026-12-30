@@ -1,12 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { cancelAcbReconciliation, confirmAcbReconciliation, linkBankPayment } from "@/app/(app)/transactions/reconciliation/actions";
+import { cancelBankReconciliation, confirmBankReconciliation, linkBankPayment } from "@/app/(app)/transactions/reconciliation/actions";
 import { formatDate, formatMoney } from "@/lib/format";
 import { MutationForm, SubmitButton } from "./mutation-form";
 import { SearchableMemberSelect, type MemberSelectOption } from "./searchable-member-select";
 
-export function AcbReconciliationActions({ id, initialMember, candidates, memberOptions, amount, date }: {
+export function BankReconciliationActions({ id, initialMember, candidates, memberOptions, amount, date }: {
   initialMember: string; candidates: { id: string; memberId: string | null; date: string; note: string | null }[];
   id: string; amount: number | null; date: string | null; memberOptions: MemberSelectOption[] }) {
   const [showCancellation, setShowCancellation] = useState(false);
@@ -17,7 +17,7 @@ export function AcbReconciliationActions({ id, initialMember, candidates, member
   const target = matches.find(c => c.id === choice);
   const payment = amount && date ? `${formatMoney(amount)} · ${formatDate(date)}` : null;
   return <>
-    <MutationForm action={target ? linkBankPayment : confirmAcbReconciliation} className="reconciliation-form"
+    <MutationForm action={target ? linkBankPayment : confirmBankReconciliation} className="reconciliation-form"
       confirmLabel={target ? "Liên kết" : "Ghi nhận vào quỹ"} confirmMessage={data => {
         const member = memberOptions.find(option => option.id === data.get("memberId"));
         if (target) return `Liên kết khoản nộp của ${member?.name} với giao dịch nhập tay ngày ${formatDate(target.date)} (#${target.id.slice(0,8)})?\n${payment}\nKhông cộng tiền hoặc gửi lại thông báo.`;
@@ -54,7 +54,7 @@ function CancellationDialog({ id, payment, onClose }: { id: string; payment: str
   const descriptionId = useId();
   const [reason, setReason] = useState("");
   const [result, action, pending] = useActionState(
-    (_previous: Awaited<ReturnType<typeof cancelAcbReconciliation>> | null, data: FormData) => cancelAcbReconciliation(data),
+    (_previous: Awaited<ReturnType<typeof cancelBankReconciliation>> | null, data: FormData) => cancelBankReconciliation(data),
     null,
   );
 

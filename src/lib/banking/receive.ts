@@ -3,14 +3,14 @@ import { and, eq, count, gte } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { acbEmailImports, acbEmailSettings, members, clubs, users, fundTransactions } from "@/db/schema";
+import { bankReceipts, bankReceiptSettings, members, clubs, users, fundTransactions } from "@/db/schema";
 import { accountNumber, bankReader, notificationReady } from "@/lib/banking/registry";
 import { hashBankKey, legacyClub } from "@/lib/banking/keys";
-import { afterAcbIosPayment, recordAcbIosPayment } from "@/lib/acb-ios-payment";
+import { afterBankPayment, recordBankPayment } from "@/lib/banking/payment";
 import { availablePayment } from "@/lib/banking/reconciliation";
 import { analyzeNotification, errors } from "@/lib/banking/analyze";
 import { notifyUsers } from "@/lib/push-notifications";
-import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
+import { BANK_HISTORY_PATH } from "@/lib/banking/history";
 
 import { directSchema, analyzeDirect } from "./direct";
 
@@ -24,8 +24,8 @@ export async function receive(request: Request, allowDirect: boolean) {
   const direct = key.startsWith("fcf_direct_");
   if (direct && !allowDirect) return Response.json({ status: "DISABLED" }, { status: 403 });
   const legacyId = direct ? null : legacyClub(key);
-  const [owner] = await db.select({ id: acbEmailSettings.clubId }).from(acbEmailSettings)
-    .where(eq(direct ? acbEmailSettings.directKeyHash : acbEmailSettings.notificationKeyHash, hash)).limit(1);
+  const [owner] = await db.select({ id: bankReceiptSettings.clubId }).from(bankReceiptSettings)
+    .where(eq(direct ? bankReceiptSettings.directKeyHash : bankReceiptSettings.notificationKeyHash, hash)).limit(1);
   const clubId = z.uuid().safeParse(owner?.id ?? legacyId);
   if (!clubId.success) {
     return Response.json({ status: "UNAUTHORIZED" }, { status: 401 });
@@ -56,8 +56,8 @@ export async function receive(request: Request, allowDirect: boolean) {
   const data = input.data;
   const result = await db.transaction(async (tx) => {
     const [club] = await tx.select().from(clubs).where(eq(clubs.id, clubId.data)).for("share");
-    const [settings] = await tx.select().from(acbEmailSettings)
-      .where(eq(acbEmailSettings.clubId, clubId.data)).for("update");
+    const [settings] = await tx.select().from(bankReceiptSettings)
+      .where(eq(bankReceiptSettings.clubId, clubId.data)).for("update");
     const authorized = settings && (direct ? settings.directKeyHash === hash :
       settings.notificationKeyHash === hash || (settings.legacyIosEnabled && legacyId === clubId.data));
     if (!authorized) return { status: 401, body: { status: "UNAUTHORIZED" } };
@@ -75,15 +75,15 @@ export async function receive(request: Request, allowDirect: boolean) {
     const now = new Date();
     const live = settings.mode === "LIVE";
     const analysis = "notification" in data
-      ? analyzeNotification(club, data.notification, settings.exclusionRules, live ? { activatedAt: settings.iosActivatedAt, now } : undefined)
+      ? analyzeNotification(club, data.notification, settings.exclusionRules, live ? { activatedAt: settings.receiptActivatedAt, now } : undefined)
       : analyzeDirect(club, data, settings.exclusionRules);
     const history = { accountSuffix: expectedAccount.slice(-4), bankCode: club.bankCode, clubId: clubId.data,
-      messageId: randomUUID() as string, mailbox: "ios", source: direct ? "BANK_API" : "ACB_IOS",
+      messageId: randomUUID() as string, mailbox: "notification", source: direct ? "BANK_API" : "BANK_NOTIFICATION",
       receivedAt: now, fingerprint: null as string | null };
     if (analysis.error) {
       const reason = analysis.error;
       if (!direct && reason !== "PAYROLL_EXCLUDED" && reason !== "RULE_EXCLUDED" && reason !== "MISSING_DESCRIPTION") {
-        await tx.insert(acbEmailImports).values({ ...history, status: "IGNORED", reason: errors[reason] });
+        await tx.insert(bankReceipts).values({ ...history, status: "IGNORED", reason: errors[reason] });
       }
       return { status: 200, warn: live && reason === "MISSING_DESCRIPTION", body: { status: "IGNORED", reason } };
     }
@@ -92,27 +92,27 @@ export async function receive(request: Request, allowDirect: boolean) {
       history.mailbox = "direct:" + settings.mode + ":" + hashBankKey(JSON.stringify([data.bankCode, expectedAccount]));
       history.messageId = data.eventId;
       history.fingerprint = hashBankKey(JSON.stringify(data));
-      const [previous] = await tx.select().from(acbEmailImports).where(and(
-        eq(acbEmailImports.clubId, clubId.data), eq(acbEmailImports.mailbox, history.mailbox),
-        eq(acbEmailImports.messageId, data.eventId))).limit(1);
+      const [previous] = await tx.select().from(bankReceipts).where(and(
+        eq(bankReceipts.clubId, clubId.data), eq(bankReceipts.mailbox, history.mailbox),
+        eq(bankReceipts.messageId, data.eventId))).limit(1);
       if (previous) {
         if (previous.fingerprint !== history.fingerprint) return { status: 409, body: { status: "EVENT_CONFLICT" } };
         return { status: 200, body: { status: previous.status, replayed: true,
           ...(previous.status === "REVIEW_REQUIRED" || previous.status === "SIMULATED" && previous.content ? { reviewRequired: true } : {}) } };
       }
       const date = new Date(data.occurredAt);
-      if (live && (!settings.iosActivatedAt || date < settings.iosActivatedAt)) {
+      if (live && (!settings.receiptActivatedAt || date < settings.receiptActivatedAt)) {
         return { status: 200, body: { status: "IGNORED", reason: "BEFORE_ACTIVATION" } };
       }
       if (date.getTime() > now.getTime() + 300000) {
         return { status: 200, body: { status: "IGNORED", reason: "INVALID_TRANSACTION_TIME" } };
       }
-      const [recent] = await tx.select({ n: count() }).from(acbEmailImports).where(and(
-        eq(acbEmailImports.clubId, clubId.data), eq(acbEmailImports.source, "BANK_API"),
-        gte(acbEmailImports.createdAt, new Date(now.getTime() - 60000))));
+      const [recent] = await tx.select({ n: count() }).from(bankReceipts).where(and(
+        eq(bankReceipts.clubId, clubId.data), eq(bankReceipts.source, "BANK_API"),
+        gte(bankReceipts.createdAt, new Date(now.getTime() - 60000))));
       if (recent.n >= 30) return { status: 429, body: { status: "RATE_LIMITED" } };
     }
-    await tx.update(acbEmailSettings).set({ lastReceivedAt: now }).where(eq(acbEmailSettings.clubId, clubId.data));
+    await tx.update(bankReceiptSettings).set({ lastReceivedAt: now }).where(eq(bankReceiptSettings.clubId, clubId.data));
     const { payment } = analysis;
     const [member] = payment.reference ? await tx.select({ id: members.id, name: members.fullName }).from(members).where(and(
       eq(members.clubId, clubId.data), eq(members.status, "ACTIVE"), eq(members.paymentReference, payment.reference),
@@ -126,7 +126,7 @@ export async function receive(request: Request, allowDirect: boolean) {
       const status = live ? "REVIEW_REQUIRED" : "SIMULATED";
       const reason = candidate ? "Đã có khoản nhập tay cùng ngày và số tiền. Kiểm tra trước khi ghi thêm."
         : payment.reference ? "Mã không khớp thành viên đang hoạt động" : "Thiếu mã hoặc mã thanh toán không hợp lệ";
-      await tx.insert(acbEmailImports).values({
+      await tx.insert(bankReceipts).values({
         ...history, memberId: member?.id, status, reason: live ? reason : "Mô phỏng sẽ chờ đối chiếu: " + reason,
         amount: payment.amount, transactionDate: payment.transactionDate,
         content: [payment.transactionTime, payment.reconciliationMemo].filter(Boolean).join(" · "),
@@ -134,11 +134,11 @@ export async function receive(request: Request, allowDirect: boolean) {
       return { status: 200, pendingReview: live, body: { status, ...details, reviewRequired: true } };
     }
 
-    const transactionId = live ? await recordAcbIosPayment(tx, {
+    const transactionId = live ? await recordBankPayment(tx, {
       source: history.source, clubId: clubId.data, memberId: member.id, amount: payment.amount, transactionDate: payment.transactionDate,
     }) : undefined;
     const status = live ? "RECORDED" : "SIMULATED";
-    await tx.insert(acbEmailImports).values({
+    await tx.insert(bankReceipts).values({
       ...history, status, reason: live ? "Đã ghi nhận tiền nộp" : "Mô phỏng, chưa cộng tiền",
       memberId: member.id, amount: payment.amount, transactionDate: payment.transactionDate, transactionId,
     });
@@ -158,10 +158,10 @@ export async function receive(request: Request, allowDirect: boolean) {
     });
   }
   if (result.transactionId && result.memberId) {
-    await afterAcbIosPayment(clubId.data, result.memberId, result.transactionId);
+    await afterBankPayment(clubId.data, result.memberId, result.transactionId);
   } else {
     revalidatePath("/settings");
-    revalidatePath(ACB_HISTORY_PATH);
+    revalidatePath(BANK_HISTORY_PATH);
     if (result.pendingReview) {
       revalidatePath("/transactions");
       revalidatePath("/transactions/reconciliation");

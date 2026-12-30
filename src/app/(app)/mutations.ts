@@ -2,7 +2,7 @@
 
 import { parseMoneyVnd } from "@/lib/positive-vnd";
 import { bankSource } from "@/lib/banking/source";
-import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
+import { BANK_HISTORY_PATH } from "@/lib/banking/history";
 
 import { deleteAvatar, uploadAvatar } from "@/lib/avatar-assets";
 import { put } from "@/lib/asset-storage";
@@ -13,8 +13,8 @@ import { z } from "zod";
 import { db } from "@/db";
 import {
   activityLogs,
-  acbEmailImports,
-  acbEmailSettings,
+  bankReceipts,
+  bankReceiptSettings,
   avatars,
   chargeTypes,
   clubs,
@@ -1082,7 +1082,7 @@ export async function updateFundTransactionAction(formData: FormData): Promise<M
       action: "UPDATE", actorId: actor.id, beforeData: before, afterData: after, message: "Điều chỉnh giao dịch",
     });
   });
-  revalidatePath(ACB_HISTORY_PATH); revalidatePath("/transactions/reconciliation");
+  revalidatePath(BANK_HISTORY_PATH); revalidatePath("/transactions/reconciliation");
   revalidatePath("/transactions"); revalidatePath("/dashboard"); revalidatePath("/reports");
   return { ok: true, message: "Đã cập nhật giao dịch." };
 }
@@ -1113,7 +1113,7 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<Mut
     if (automatic && !reason) return { ok: false, message: "Nhập lý do hủy giao dịch API." };
     await db.transaction(async (tx) => {
       await tx.update(fundTransactions).set({ deletedAt: new Date(), deletedBy: actor.id }).where(eq(fundTransactions.id, id));
-      await tx.update(acbEmailImports).set({ status: "REVERSED", reason: reason ? `Đã hủy giao dịch: ${reason}` : "Khoản nhập tay đã bị hủy", updatedAt: new Date() }).where(and(eq(acbEmailImports.transactionId, id), eq(acbEmailImports.clubId, actor.clubId)));
+      await tx.update(bankReceipts).set({ status: "REVERSED", reason: reason ? `Đã hủy giao dịch: ${reason}` : "Khoản nhập tay đã bị hủy", updatedAt: new Date() }).where(and(eq(bankReceipts.transactionId, id), eq(bankReceipts.clubId, actor.clubId)));
       await track(tx, {
         clubId: actor.clubId, entityType: "fund_transaction", entityId: id,
         action: "DELETE", actorId: actor.id, beforeData: before, message: reason ? `Xóa giao dịch · ${reason}` : "Xóa giao dịch",
@@ -1121,7 +1121,7 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<Mut
     });
   }
   revalidatePath("/transactions"); revalidatePath("/charges"); revalidatePath("/dashboard"); revalidatePath("/reports");
-  revalidatePath(ACB_HISTORY_PATH); revalidatePath("/transactions/reconciliation"); revalidatePath("/settings");
+  revalidatePath(BANK_HISTORY_PATH); revalidatePath("/transactions/reconciliation"); revalidatePath("/settings");
   return { ok: true, message: entity === "charge" ? "Đã xóa khoản phải thu." : "Đã xóa giao dịch." };
 }
 
@@ -1601,10 +1601,10 @@ export async function updateClubAction(formData: FormData): Promise<MutationResu
     if (locked.updatedAt.getTime() !== before.updatedAt.getTime() ||
         formData.get("clubVersion") !== locked.updatedAt.toISOString()) return false;
     if (changed) {
-      await tx.update(acbEmailSettings).set({
-        mode: "OFF", notificationKeyHash: null, directKeyHash: null, legacyIosEnabled: false, iosActivatedAt: null,
+      await tx.update(bankReceiptSettings).set({
+        mode: "OFF", notificationKeyHash: null, directKeyHash: null, legacyIosEnabled: false, receiptActivatedAt: null,
         emailEnabled: false, accountPattern: bankAccountNumber ?? "", updatedAt: new Date(),
-      }).where(eq(acbEmailSettings.clubId, actor.clubId));
+      }).where(eq(bankReceiptSettings.clubId, actor.clubId));
     }
     const [after] = await tx.update(clubs).set({
       name: str(formData, "name") || before.name,

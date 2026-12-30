@@ -3,11 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { availablePayment } from "@/lib/banking/reconciliation";
-import { acbEmailImports, members, fundTransactions as fund } from "@/db/schema";
-import { AcbReconciliationActions } from "@/components/acb-reconciliation-actions";
+import { bankReceipts, members, fundTransactions as fund } from "@/db/schema";
+import { BankReconciliationActions } from "@/components/bank-reconciliation-actions";
 import { PageHeader } from "@/components/page-header";
-import { pendingAcbIosPayment } from "@/lib/acb-ios-payment";
-import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
+import { pendingPayment } from "@/lib/banking/reconciliation";
+import { BANK_HISTORY_PATH } from "@/lib/banking/history";
 import { requireUser } from "@/lib/auth";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -21,10 +21,10 @@ export default async function ReconciliationPage() {
 
   const [rows, memberOptions] = await Promise.all([
     db.select({
-      id: acbEmailImports.id, amount: acbEmailImports.amount, date: acbEmailImports.transactionDate,
-      memberId: acbEmailImports.memberId, memo: acbEmailImports.content, reason: acbEmailImports.reason,
-    }).from(acbEmailImports).where(pendingAcbIosPayment(user.clubId))
-      .orderBy(desc(acbEmailImports.transactionDate), desc(acbEmailImports.receivedAt), desc(acbEmailImports.id)),
+      id: bankReceipts.id, amount: bankReceipts.amount, date: bankReceipts.transactionDate,
+      memberId: bankReceipts.memberId, memo: bankReceipts.content, reason: bankReceipts.reason,
+    }).from(bankReceipts).where(pendingPayment(user.clubId))
+      .orderBy(desc(bankReceipts.transactionDate), desc(bankReceipts.receivedAt), desc(bankReceipts.id)),
     db.select({ id: members.id, name: members.fullName, code: members.code }).from(members)
       .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"))).orderBy(members.fullName),
   ]);
@@ -37,7 +37,7 @@ export default async function ReconciliationPage() {
     <PageHeader eyebrow="Thu & chi · Ngân hàng" title="Chờ đối chiếu"
       description="Nếu đã nhập tay, hãy liên kết khoản có sẵn để không cộng tiền lần nữa."
       action={<div className="transaction-header-actions">
-        <Link href={ACB_HISTORY_PATH} className="button secondary">Lịch sử nhận tiền</Link>
+        <Link href={BANK_HISTORY_PATH} className="button secondary">Lịch sử nhận tiền</Link>
         <Link href="/transactions" className="button secondary">Về Thu & chi</Link>
       </div>} />
     <section className="panel reconciliation-panel" aria-label="Danh sách khoản tiền chờ đối chiếu">
@@ -50,7 +50,7 @@ export default async function ReconciliationPage() {
           <td>{row.date ? formatDate(row.date) : "—"}{time && <small>{time}</small>}</td>
           <td><strong>{row.amount != null ? formatMoney(row.amount) : "—"}</strong></td>
           <td data-label="Nội dung chuyển khoản"><span className="reconciliation-memo">{memo.join(" · ") || "Không có nội dung"}</span><small>{row.reason}</small></td>
-          <td data-label="Đối chiếu"><AcbReconciliationActions id={row.id} initialMember={row.memberId ?? ""} candidates={candidates.filter(c => c.amount === row.amount)} memberOptions={memberOptions} amount={row.amount} date={row.date} /></td>
+          <td data-label="Đối chiếu"><BankReconciliationActions id={row.id} initialMember={row.memberId ?? ""} candidates={candidates.filter(c => c.amount === row.amount)} memberOptions={memberOptions} amount={row.amount} date={row.date} /></td>
           </tr>;
         })}</tbody>
       </table> : <p>Không có khoản tiền nào đang chờ đối chiếu.</p>}

@@ -1,10 +1,11 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { receiptLabel, receiptSources as sources } from "@/lib/banking/source";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { db } from "@/db";
-import { acbEmailImports, activityLogs, fundTransactions, members, users } from "@/db/schema";
-import { ACB_HISTORY_PATH, ACB_IMPORT_STATUSES, ACB_RECONCILIATION_CANCEL_EVENT, acbImportStatusLabel } from "@/lib/acb-import-history";
+import { bankReceipts, activityLogs, fundTransactions, members, users } from "@/db/schema";
+import { BANK_HISTORY_PATH, BANK_IMPORT_STATUSES, BANK_RECONCILIATION_CANCEL_EVENT, bankImportStatusLabel } from "@/lib/banking/history";
 import { requireUser } from "@/lib/auth";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
@@ -12,47 +13,48 @@ import { can } from "@/lib/permissions";
 
 export const metadata = { title: "Lịch sử nhận tiền" };
 const PAGE_SIZE = 30;
-const sources = { BANK_API: "API trực tiếp", ACB_IOS: "ACB · iOS", ACB_EMAIL: "ACB · Email" };
 
-export default async function AcbHistoryPage({ searchParams }: {
+export default async function BankHistoryPage({ searchParams }: {
   searchParams: Promise<{ source?: string; status?: string; page?: string }>;
 }) {
   const user = await requireUser();
   if (!(await can(PERMISSIONS.PAYMENTS_MANAGE))) redirect("/dashboard");
 
   const params = await searchParams;
-  const source = typeof params.source === "string" && Object.hasOwn(sources, params.source) ? params.source : "";
-  const status = typeof params.status === "string" && Object.hasOwn(ACB_IMPORT_STATUSES, params.status) ? params.status : "";
+  const filter = params.source === "ACB_IOS" ? "BANK_NOTIFICATION" : params.source;
+  const source = typeof filter === "string" && Object.hasOwn(sources, filter) ? filter : "";
+  const status = typeof params.status === "string" && Object.hasOwn(BANK_IMPORT_STATUSES, params.status) ? params.status : "";
   const requestedPage = Number(params.page);
-  const where = and(eq(acbEmailImports.clubId, user.clubId),
-    source ? eq(acbEmailImports.source, source) : undefined, status ? eq(acbEmailImports.status, status) : undefined);
-  const [{ total }] = await db.select({ total: count() }).from(acbEmailImports).where(where);
+  const where = and(eq(bankReceipts.clubId, user.clubId),
+    source ? inArray(bankReceipts.source, source === "BANK_NOTIFICATION" ? [source, "ACB_IOS"] : [source]) : undefined,
+    status ? eq(bankReceipts.status, status) : undefined);
+  const [{ total }] = await db.select({ total: count() }).from(bankReceipts).where(where);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const rows = await db.select({
-    id: acbEmailImports.id, bankCode: acbEmailImports.bankCode, eventId: acbEmailImports.messageId, source: acbEmailImports.source, status: acbEmailImports.status, reason: acbEmailImports.reason,
-    amount: acbEmailImports.amount, date: acbEmailImports.transactionDate, receivedAt: acbEmailImports.receivedAt,
+    id: bankReceipts.id, bankCode: bankReceipts.bankCode, eventId: bankReceipts.messageId, source: bankReceipts.source, status: bankReceipts.status, reason: bankReceipts.reason,
+    amount: bankReceipts.amount, date: bankReceipts.transactionDate, receivedAt: bankReceipts.receivedAt,
     memberName: members.fullName, confirmedBy: users.displayName,
-    account: acbEmailImports.accountSuffix, linked: acbEmailImports.linkedManual,
-    reviewedAt: acbEmailImports.reviewedAt, transactionId: acbEmailImports.transactionId,
+    account: bankReceipts.accountSuffix, linked: bankReceipts.linkedManual,
+    reviewedAt: bankReceipts.reviewedAt, transactionId: bankReceipts.transactionId,
     postedAmount: fundTransactions.amount, postedDate: fundTransactions.transactionDate,
-    postedMember: fundTransactions.memberId, memberId: acbEmailImports.memberId,
+    postedMember: fundTransactions.memberId, memberId: bankReceipts.memberId,
     cancelledBy: sql<string | null>`${activityLogs.afterData}->>'actorName'`,
     cancelledAt: activityLogs.createdAt,
-  }).from(acbEmailImports)
-    .leftJoin(members, and(eq(members.id, acbEmailImports.memberId), eq(members.clubId, user.clubId)))
-    .leftJoin(fundTransactions, and(eq(fundTransactions.id, acbEmailImports.transactionId), eq(fundTransactions.clubId, user.clubId)))
-    .leftJoin(users, and(eq(users.id, sql`coalesce(${acbEmailImports.reviewedBy}, ${fundTransactions.createdBy})`), eq(users.clubId, user.clubId)))
-    .leftJoin(activityLogs, and(eq(activityLogs.entityType, ACB_RECONCILIATION_CANCEL_EVENT),
-      eq(activityLogs.entityId, acbEmailImports.id), eq(activityLogs.clubId, user.clubId)))
-    .where(where).orderBy(desc(acbEmailImports.receivedAt), desc(acbEmailImports.id))
+  }).from(bankReceipts)
+    .leftJoin(members, and(eq(members.id, bankReceipts.memberId), eq(members.clubId, user.clubId)))
+    .leftJoin(fundTransactions, and(eq(fundTransactions.id, bankReceipts.transactionId), eq(fundTransactions.clubId, user.clubId)))
+    .leftJoin(users, and(eq(users.id, sql`coalesce(${bankReceipts.reviewedBy}, ${fundTransactions.createdBy})`), eq(users.clubId, user.clubId)))
+    .leftJoin(activityLogs, and(eq(activityLogs.entityType, BANK_RECONCILIATION_CANCEL_EVENT),
+      eq(activityLogs.entityId, bankReceipts.id), eq(activityLogs.clubId, user.clubId)))
+    .where(where).orderBy(desc(bankReceipts.receivedAt), desc(bankReceipts.id))
     .limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
 
   function pageLink(target: number) {
     const query = new URLSearchParams({ page: String(target) });
     if (source) query.set("source", source);
     if (status) query.set("status", status);
-    return ACB_HISTORY_PATH + "?" + query.toString();
+    return BANK_HISTORY_PATH + "?" + query.toString();
   }
 
   return <>
@@ -60,12 +62,12 @@ export default async function AcbHistoryPage({ searchParams }: {
       description="Tra cứu toàn bộ lượt xử lý từ thông báo và email ngân hàng. Chỉ các khoản đã ghi nhận mới được tính vào sổ quỹ."
       action={<Link href="/transactions/reconciliation" className="button secondary">Về Chờ đối chiếu</Link>} />
     <section className="panel reconciliation-panel" aria-label="Lịch sử xử lý giao dịch ngân hàng">
-      <form action={ACB_HISTORY_PATH} method="get" className="acb-history-controls">
+      <form action={BANK_HISTORY_PATH} method="get" className="acb-history-controls">
         <label>Nguồn<select name="source" defaultValue={source}><option value="">Mọi nguồn</option>
           {Object.entries(sources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <label>Trạng thái<select name="status" defaultValue={status}><option value="">Mọi trạng thái</option>
-          {Object.entries(ACB_IMPORT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(BANK_IMPORT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <button type="submit" className="button primary">Lọc</button>
       </form>
@@ -75,7 +77,7 @@ export default async function AcbHistoryPage({ searchParams }: {
         <tbody>{rows.map((row) => <tr key={row.id}>
           <td>{formatDateTime(row.receivedAt)}{row.date && <small>Ngày giao dịch: {formatDate(row.date)}</small>}</td>
           <td><strong>{row.amount != null ? formatMoney(row.amount) : "—"}</strong></td>
-          <td data-label="Nguồn và trạng thái"><strong>{acbImportStatusLabel(row.status, row.source)}</strong><small>{row.source === "BANK_API" && row.bankCode + " · "}{sources[row.source as keyof typeof sources] ?? row.source}{row.account && " · •••• " + row.account}</small></td>
+          <td data-label="Nguồn và trạng thái"><strong>{bankImportStatusLabel(row.status, row.source)}</strong><small>{receiptLabel(row.source, row.bankCode)}{row.account && " · •••• " + row.account}</small></td>
           <td data-label="Chi tiết xử lý">
             {row.source === "BANK_API" && <small className="reconciliation-memo">Mã sự kiện: {row.eventId}</small>}
             <span className="reconciliation-memo">{row.reason}</span>

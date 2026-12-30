@@ -3,9 +3,9 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { acbEmailImports, acbEmailSettings, activityLogs, fundCategories, fundTransactions, members } from "@/db/schema";
+import { bankReceipts, bankReceiptSettings, activityLogs, fundCategories, fundTransactions, members } from "@/db/schema";
 import { emailHash, hasAcbAuthentication, normalizeSubject, parseAcbEmail } from "@/lib/acb-email-parser";
-import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
+import { BANK_HISTORY_PATH } from "@/lib/banking/history";
 import { notifyUsers, userIdsForMembers } from "@/lib/push-notifications";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ async function archivedGmailImport(request: Request) {
   if (process.env.FCFUND_PRE_CUTOVER === "1") return new Response(null, { status: 404 });
   const key = request.headers.get("authorization")?.match(/^Bearer (fcf_acb_[a-f0-9]{64})$/)?.[1];
   if (!key) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const [setting] = await db.select().from(acbEmailSettings).where(eq(acbEmailSettings.keyHash, emailHash(key))).limit(1);
+  const [setting] = await db.select().from(bankReceiptSettings).where(eq(bankReceiptSettings.keyHash, emailHash(key))).limit(1);
   if (!setting) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!setting.emailEnabled || setting.mode === "OFF") return NextResponse.json({ error: "Integration disabled" }, { status: 403 });
   const raw = await request.text();
@@ -38,13 +38,13 @@ async function archivedGmailImport(request: Request) {
   const receivedAt = new Date(data.receivedAt);
   const result = await db.transaction(async (tx) => {
     // Serialize all imports/config changes for this club: duplicates and rotation are atomic.
-    const [current] = await tx.select().from(acbEmailSettings).where(eq(acbEmailSettings.clubId, setting.clubId)).for("update");
+    const [current] = await tx.select().from(bankReceiptSettings).where(eq(bankReceiptSettings.clubId, setting.clubId)).for("update");
     if (!current || !current.emailEnabled || current.keyHash !== emailHash(key) || current.mode === "OFF") return { status: "DISABLED", code: 403 };
-    const [existing] = await tx.select().from(acbEmailImports).where(and(
-      eq(acbEmailImports.clubId, current.clubId), eq(acbEmailImports.mailbox, data.mailbox.toLowerCase()), eq(acbEmailImports.messageId, data.messageId),
+    const [existing] = await tx.select().from(bankReceipts).where(and(
+      eq(bankReceipts.clubId, current.clubId), eq(bankReceipts.mailbox, data.mailbox.toLowerCase()), eq(bankReceipts.messageId, data.messageId),
     )).limit(1);
     if (existing) return { status: existing.status, code: 200 };
-    const [rate] = await tx.select({ count: sql<number>`count(*)::int` }).from(acbEmailImports).where(and(eq(acbEmailImports.clubId, current.clubId), gte(acbEmailImports.createdAt, new Date(Date.now() - 60000))));
+    const [rate] = await tx.select({ count: sql<number>`count(*)::int` }).from(bankReceipts).where(and(eq(bankReceipts.clubId, current.clubId), gte(bankReceipts.createdAt, new Date(Date.now() - 60000))));
     if (rate.count >= 30) return { status: "RATE_LIMITED", code: 429 };
     const parsed = parseAcbEmail(data.body);
     const sender = data.sender.match(/<([^<>]+)>/)?.[1] ?? data.sender.trim();
@@ -60,7 +60,7 @@ async function archivedGmailImport(request: Request) {
     const [member] = !reason && parsed ? await tx.select().from(members).where(and(eq(members.clubId, current.clubId), eq(members.paymentReference, parsed.reference), eq(members.status, "ACTIVE"))).limit(1) : [];
     if (!reason && !member) reason = "Không tìm thấy thành viên hoạt động của CLB";
     const fingerprint = parsed ? emailHash(`${current.clubId}|${parsed.account}|${parsed.transactionDate}|${parsed.amount}|${parsed.content.toUpperCase().replace(/\s+/g, " ")}`) : null;
-    const [duplicate] = !reason && fingerprint ? await tx.select({ id: acbEmailImports.id }).from(acbEmailImports).where(and(eq(acbEmailImports.clubId, current.clubId), eq(acbEmailImports.fingerprint, fingerprint), ne(acbEmailImports.status, "IGNORED"))).limit(1) : [];
+    const [duplicate] = !reason && fingerprint ? await tx.select({ id: bankReceipts.id }).from(bankReceipts).where(and(eq(bankReceipts.clubId, current.clubId), eq(bankReceipts.fingerprint, fingerprint), ne(bankReceipts.status, "IGNORED"))).limit(1) : [];
     const [manual] = !reason && member && parsed ? await tx.select({ id: fundTransactions.id }).from(fundTransactions).where(and(eq(fundTransactions.clubId, current.clubId), eq(fundTransactions.memberId, member.id), eq(fundTransactions.kind, "MEMBER_PAYMENT"), eq(fundTransactions.amount, parsed.amount), eq(fundTransactions.transactionDate, parsed.transactionDate), isNull(fundTransactions.deletedAt))).limit(1) : [];
     const status = reason ? "IGNORED" : duplicate || manual ? "REVIEW_REQUIRED" : current.mode === "SIMULATE" ? "SIMULATED" : "RECORDED";
     reason ||= status === "REVIEW_REQUIRED" ? "Nghi trùng giao dịch đã có; đối chiếu thủ công" : status === "SIMULATED" ? "Mô phỏng, chưa cộng tiền" : "Đã ghi nhận tiền nộp";
@@ -71,11 +71,11 @@ async function archivedGmailImport(request: Request) {
       transactionId = record.id;
       await tx.insert(activityLogs).values({ clubId: current.clubId, entityType: "fund_transaction", entityId: record.id, action: "CREATE", afterData: record, message: "API ACB tự động ghi nhận tiền thành viên nộp" });
     }
-    await tx.insert(acbEmailImports).values({ clubId: current.clubId, messageId: data.messageId, mailbox: data.mailbox.toLowerCase(), receivedAt, status, reason, fingerprint, amount: parsed?.amount, transactionDate: parsed?.transactionDate, content: parsed?.content, memberId: member?.id, transactionId });
-    await tx.update(acbEmailSettings).set({ lastReceivedAt: new Date() }).where(eq(acbEmailSettings.clubId, current.clubId));
+    await tx.insert(bankReceipts).values({ clubId: current.clubId, messageId: data.messageId, mailbox: data.mailbox.toLowerCase(), receivedAt, status, reason, fingerprint, amount: parsed?.amount, transactionDate: parsed?.transactionDate, content: parsed?.content, memberId: member?.id, transactionId });
+    await tx.update(bankReceiptSettings).set({ lastReceivedAt: new Date() }).where(eq(bankReceiptSettings.clubId, current.clubId));
     return { status, code: 200, transactionId, memberId: member?.id, clubId: current.clubId };
   });
-  if (result.code === 200) revalidatePath(ACB_HISTORY_PATH);
+  if (result.code === 200) revalidatePath(BANK_HISTORY_PATH);
   if (result.transactionId && result.memberId && result.clubId) {
     try {
       await notifyUsers({ clubId: result.clubId, userIds: await userIdsForMembers(result.clubId, [result.memberId]), type: "MEMBER_PAYMENT_RECORDED", title: "Đã ghi nhận tiền nộp", body: "Khoản tiền bạn nộp đã được ghi nhận vào quỹ.", url: "/reports", entityType: "fund_transaction", entityId: result.transactionId, dedupeKey: `MEMBER_PAYMENT_RECORDED:${result.transactionId}` });

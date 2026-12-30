@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { saveBankSettings } from "@/app/(app)/settings/acb-actions";
+import { saveBankSettings } from "@/app/(app)/settings/bank-actions";
 import { confirmAction } from "./ui-feedback";
 import { SettingsSubgroup } from "./settings-group";
 import { Icon } from "./icon";

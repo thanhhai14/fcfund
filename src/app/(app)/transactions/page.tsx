@@ -3,7 +3,7 @@ import { and, isNotNull, count, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { acbEmailImports, avatars, fundCategories, fundTransactions, matches, members, users } from "@/db/schema";
+import { bankReceipts, avatars, fundCategories, fundTransactions, matches, members, users } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
 import { Disclosure } from "@/components/disclosure";
 import { Icon } from "@/components/icon";
@@ -12,7 +12,7 @@ import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, shiftDate, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { TransactionsCollection } from "@/components/transactions-collection";
-import { pendingAcbIosPayment } from "@/lib/acb-ios-payment";
+import { pendingPayment } from "@/lib/banking/reconciliation";
 
 export const metadata = { title: "Thu & chi" };
 
@@ -21,8 +21,8 @@ export default async function TransactionsPage() {
   if (!(await can(PERMISSIONS.EXPENSES_VIEW))) redirect("/dashboard");
   const canManage = await can(PERMISSIONS.EXPENSES_MANAGE);
   const canReconcile = await can(PERMISSIONS.PAYMENTS_MANAGE);
-  const [pending] = canReconcile ? await db.select({ total: count() }).from(acbEmailImports)
-    .where(pendingAcbIosPayment(user.clubId)) : [];
+  const [pending] = canReconcile ? await db.select({ total: count() }).from(bankReceipts)
+    .where(pendingPayment(user.clubId)) : [];
   const today = todayInTimezone();
   const defaultDateFrom = shiftDate(today, -30);
 
@@ -34,8 +34,8 @@ export default async function TransactionsPage() {
       source: fundTransactions.source,
       hasCreator: isNotNull(fundTransactions.createdBy).mapWith(Boolean),
       creatorName: users.displayName,
-      importedAt: acbEmailImports.createdAt,
-      emailReceivedAt: acbEmailImports.receivedAt,
+      importedAt: bankReceipts.createdAt,
+      emailReceivedAt: bankReceipts.receivedAt,
       amount: fundTransactions.amount,
       date: fundTransactions.transactionDate,
       note: fundTransactions.note,
@@ -47,7 +47,7 @@ export default async function TransactionsPage() {
       matchDate: matches.playedOn,
     })
     .from(fundTransactions)
-    .leftJoin(acbEmailImports, eq(acbEmailImports.transactionId, fundTransactions.id))
+    .leftJoin(bankReceipts, eq(bankReceipts.transactionId, fundTransactions.id))
     .leftJoin(users, eq(fundTransactions.createdBy, users.id))
     .leftJoin(members, eq(fundTransactions.memberId, members.id))
     .leftJoin(avatars, eq(members.id, avatars.memberId))

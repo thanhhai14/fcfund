@@ -1,4 +1,31 @@
 import assert from "node:assert/strict";
+import { displayTransactionNote, paymentDetails, paymentSource, receiptLabel } from "../src/lib/banking/source";
+
+const legacy = { kind: "MEMBER_PAYMENT", source: "ACB_IOS", hasCreator: false, note: null };
+for (const hasCreator of [false, true]) {
+  const old = hasCreator ? "Nộp qua ACB ONE (iOS) · Đã đối chiếu" : "Thành viên nộp qua ACB ONE (iOS)";
+  const expected = hasCreator ? "Chuyển khoản thủ công - Đã đối chiếu" : "Nộp qua QR tự động";
+  for (const note of [null, "", "  ", old]) {
+    assert.equal(displayTransactionNote({ ...legacy, hasCreator, note }), expected);
+  }
+  const custom = old + " · Quỹ tháng 12";
+  assert.equal(displayTransactionNote({ ...legacy, hasCreator, note: custom }), custom);
+}
+for (const source of ["MANUAL", "BANK_API", "ACB_EMAIL", "BANK_NOTIFICATION"]) {
+  assert.equal(displayTransactionNote({ ...legacy, source }), null);
+}
+assert.equal(displayTransactionNote({ ...legacy, kind: "OTHER_INCOME" }), null);
+
+for (const source of ["ACB_IOS", "BANK_NOTIFICATION"]) {
+  assert.equal(paymentDetails(source, false).note, "Nộp qua QR tự động");
+  assert.equal(paymentDetails(source, true).note, "Chuyển khoản thủ công - Đã đối chiếu");
+  assert.equal(paymentDetails(source, true).source, "BANK_NOTIFICATION");
+  assert.equal(paymentSource(source, true), "REVIEWED");
+  assert.equal(paymentSource(source, false), "AUTOMATIC");
+  assert.equal(receiptLabel(source, "ACB"), "ACB · Thông báo ngân hàng");
+}
+assert.equal(paymentDetails("BANK_API", false).note, "Thành viên nộp qua API trực tiếp");
+assert.throws(() => paymentDetails("MANUAL", true));
 import { ACB_SUBJECT, emailHash, hasAcbAuthentication, normalizeSubject, parseAcbEmail } from "../src/lib/acb-email-parser";
 import { analyzeNotification } from "../src/lib/banking/analyze";
 import { defaultRules } from "../src/lib/banking/rules";

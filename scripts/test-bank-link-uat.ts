@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { eq, and } from "drizzle-orm";
 import { linkManual, pendingPayment } from "../src/lib/banking/reconciliation";
 import { paymentSource } from "../src/lib/banking/source";
-import { acbEmailImports } from "../src/db/schema";
+import { bankReceipts } from "../src/db/schema";
 import * as schema from "../src/db/schema";
 
 const inspect = (name: string) => JSON.parse(execFileSync("docker", ["inspect", name], {encoding:"utf8"}))[0];
@@ -39,7 +39,7 @@ async function run(){
         body:JSON.stringify({notification:"ACB: TK 00123456(VND) + 200,000 luc 10:00 01/01/2021. So du 300,000. GD: "+memo})});
       assert.equal((await res.json()).status,"REVIEW_REQUIRED");
     }
-    const entries=await db.select().from(acbEmailImports).where(pendingPayment(id));
+    const entries=await db.select().from(bankReceipts).where(pendingPayment(id));
     assert.equal(entries.length,3);
     assert.ok(entries.some(e=>e.memberId===memberId));
     const link=(receipt:string, member=memberId)=>db.transaction(tx=>linkManual(tx,{id:actorId,clubId:id},{id:receipt,memberId:member,transactionId}));
@@ -47,7 +47,7 @@ async function run(){
     const result=await Promise.all([link(entries[0].id),link(entries[1].id),link(entries[0].id)]);
     assert.equal(result.filter(Boolean).length,1);
     const remaining=entries[2].id;
-    const cancel=()=>db.update(acbEmailImports).set({status:"REVIEW_CANCELLED"}).where(and(eq(acbEmailImports.id,remaining),pendingPayment(id))).returning();
+    const cancel=()=>db.update(bankReceipts).set({status:"REVIEW_CANCELLED"}).where(and(eq(bankReceipts.id,remaining),pendingPayment(id))).returning();
     const attempts=await Promise.all([cancel(),cancel()]);
     assert.equal(attempts.flat().length,1);
     const ledger=await sql`select amount::int,source from fund_transactions where club_id=${id}`;

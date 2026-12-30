@@ -1,5 +1,5 @@
 "use client";
-import { bankSource, paymentSource, sourceLabels } from "@/lib/banking/source";
+import { bankSource, displayTransactionNote, paymentSource, sourceLabels } from "@/lib/banking/source";
 import { PagePin } from "@/components/page-pin";
 import { ListPhoto } from "./list-photo";
 import { ListViewport } from "@/components/list-viewport";
@@ -64,7 +64,7 @@ function TransactionCard({ row, canManage, memberOptions }: {
   const { memberName, memberId } = row;
   const hasMember = !!memberName && !!memberId;
   const summaryLabel = !income ? "Chi tiền" : row.kind === "MEMBER_PAYMENT" ? "Nộp tiền" : "Thu tiền";
-  const title = row.note?.trim() || KIND_LABELS[row.kind] || (income ? "Khoản thu" : "Khoản chi");
+  const title = displayTransactionNote(row)?.trim() || KIND_LABELS[row.kind] || (income ? "Khoản thu" : "Khoản chi");
   const category = row.categoryName?.trim();
 
   return <article className={`financial-card transaction-card ${row.direction.toLowerCase()}`}>
@@ -116,7 +116,7 @@ export function TransactionsCollection({ header, rows, canManage, memberOptions,
   const visible = useMemo(() => {
     const search = normalizeSearch(query);
     const result = rows.filter((row) => {
-      if (search && !normalizeSearch(`${row.note ?? ""} ${row.memberName ?? ""} ${row.categoryName ?? ""}`).includes(search)) return false;
+      if (search && !normalizeSearch(`${displayTransactionNote(row) ?? ""} ${row.memberName ?? ""} ${row.categoryName ?? ""}`).includes(search)) return false;
       if (direction !== "ALL" && row.direction !== direction) return false;
       if (kind !== "ALL" && row.kind !== kind) return false;
       if (source !== "ALL" && paymentSource(row.source, row.hasCreator) !== source) return false;
@@ -151,7 +151,7 @@ export function TransactionsCollection({ header, rows, canManage, memberOptions,
       <CollectionToolbar photo={<ListPhoto rows={visible} isVisible={columns.isVisible} columns={TRANSACTION_COLUMNS} title="Thu & chi" period={[dateFrom && "Từ " + formatDate(dateFrom), dateTo && "Đến " + formatDate(dateTo)].filter(Boolean).join(" · ")}
         summary={columns.isVisible("amount") ? `Thu: ${formatMoney(totals.income)} · Chi: ${formatMoney(totals.expense)} · Chênh lệch: ${formatMoney(totals.income-totals.expense)}` : undefined}
         fields={{
-          content: r => <>{r.note || (r.direction === "IN" ? "Khoản thu" : "Khoản chi")}{r.matchDate && <small>Trận ngày {formatDate(r.matchDate)}</small>}</>,
+          content: r => <>{displayTransactionNote(r) || (r.direction === "IN" ? "Khoản thu" : "Khoản chi")}{r.matchDate && <small>Trận ngày {formatDate(r.matchDate)}</small>}</>,
           category: r => (r.direction === "IN" ? "Thu · " : "Chi · ") + (r.categoryName ?? KIND_LABELS[r.kind] ?? r.kind),
           source: r => <TransactionSource row={r} />, date: r => formatDate(r.date),
           member: r => r.memberName && r.memberId ? <MemberIdentity memberId={r.memberId} name={r.memberName} avatarVersion={r.avatarUpdatedAt} compact /> : "—",
@@ -178,7 +178,7 @@ export function TransactionsCollection({ header, rows, canManage, memberOptions,
         {view === "list" && <ColumnVisibilityMenu columns={TRANSACTION_COLUMNS} hidden={columns.hidden} onToggle={columns.toggle} onReset={columns.reset} />}
       </CollectionToolbar>
     </PagePin>
-    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><ListViewport className="data-table-wrap" followPage><table className="data-table ledger-list"><thead><tr><th>{columns.compact ? "Giao dịch" : "Nội dung"}</th>{!columns.compact && columns.isVisible("category") && <th>Danh mục</th>}{columns.isVisible("source") && <th>Nguồn</th>}{!columns.compact && columns.isVisible("date") && <th>Ngày</th>}{!columns.compact && columns.isVisible("member") && <th>Thành viên</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th aria-label="Thao tác" />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td>{columns.compact && columns.isVisible("member") && row.memberName && <MemberIdentity compact name={row.memberName} memberId={row.memberId} avatarVersion={row.avatarUpdatedAt} />}<strong>{row.note || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</strong>{columns.compact && <small>{[columns.isVisible("date") && formatDate(row.date), columns.isVisible("category") && (row.categoryName || KIND_LABELS[row.kind] || row.kind)].filter(Boolean).join(" · ")}</small>}{row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}</td>{!columns.compact && columns.isVisible("category") && <td><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span></td>}{columns.isVisible("source") && <td><TransactionSource row={row} /></td>}{!columns.compact && columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{!columns.compact && columns.isVisible("member") && <td>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /> : "—"}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></td>}{canManage && <td><TransactionActions row={row} memberOptions={memberOptions} /></td>}</tr>)}</tbody></table></ListViewport></article> : (
+    {!view ? <CollectionPlaceholder /> : view === "list" ? <article className="panel table-panel"><ListViewport className="data-table-wrap" followPage><table className="data-table ledger-list"><thead><tr><th>{columns.compact ? "Giao dịch" : "Nội dung"}</th>{!columns.compact && columns.isVisible("category") && <th>Danh mục</th>}{columns.isVisible("source") && <th>Nguồn</th>}{!columns.compact && columns.isVisible("date") && <th>Ngày</th>}{!columns.compact && columns.isVisible("member") && <th>Thành viên</th>}{columns.isVisible("amount") && <th className="align-right">Số tiền</th>}{canManage && <th aria-label="Thao tác" />}</tr></thead><tbody>{visible.map((row) => <tr key={row.id}><td>{columns.compact && columns.isVisible("member") && row.memberName && <MemberIdentity compact name={row.memberName} memberId={row.memberId} avatarVersion={row.avatarUpdatedAt} />}<strong>{displayTransactionNote(row) || (row.direction === "IN" ? "Khoản thu" : "Khoản chi")}</strong>{columns.compact && <small>{[columns.isVisible("date") && formatDate(row.date), columns.isVisible("category") && (row.categoryName || KIND_LABELS[row.kind] || row.kind)].filter(Boolean).join(" · ")}</small>}{row.matchDate && <small>Trận ngày {formatDate(row.matchDate)}</small>}</td>{!columns.compact && columns.isVisible("category") && <td><span className={`direction-pill ${row.direction.toLowerCase()}`}>{row.direction === "IN" ? "Thu" : "Chi"} · {row.categoryName ?? KIND_LABELS[row.kind] ?? row.kind}</span></td>}{columns.isVisible("source") && <td><TransactionSource row={row} /></td>}{!columns.compact && columns.isVisible("date") && <td>{formatDate(row.date)}</td>}{!columns.compact && columns.isVisible("member") && <td>{row.memberName && row.memberId ? <MemberIdentity memberId={row.memberId} name={row.memberName} avatarVersion={row.avatarUpdatedAt} compact /> : "—"}</td>}{columns.isVisible("amount") && <td className="align-right"><strong className={row.direction === "IN" ? "money-in" : "money-out"}>{row.direction === "IN" ? "+" : "-"}{formatMoney(row.amount)}</strong></td>}{canManage && <td><TransactionActions row={row} memberOptions={memberOptions} /></td>}</tr>)}</tbody></table></ListViewport></article> : (
       <div className="financial-card-grid">{visible.map((row) => (
         <TransactionCard key={row.id} row={row} canManage={canManage} memberOptions={memberOptions} />
       ))}</div>

@@ -645,7 +645,7 @@ export const fundTransactions = pgTable(
 
 import { defaultRules, type Rules } from "../lib/banking/rules";
 
-export const acbEmailSettings = pgTable("acb_email_settings", {
+export const bankReceiptSettings = pgTable("acb_email_settings", {
   exclusionRules: jsonb("exclusion_rules").$type<Rules>().default(defaultRules).notNull(),
   clubId: uuid("club_id").primaryKey().references(() => clubs.id, { onDelete: "cascade" }),
   mode: varchar("mode", { length: 16 }).default("OFF").notNull(),
@@ -654,7 +654,7 @@ export const acbEmailSettings = pgTable("acb_email_settings", {
   receiptChannel: varchar("receipt_channel", { length: 16 }).default("NOTIFICATION").notNull(),
   directKeyHash: text("direct_key_hash").unique(),
   legacyIosEnabled: boolean("legacy_ios_enabled").default(false).notNull(),
-  iosActivatedAt: timestamp("ios_activated_at", { withTimezone: true }),
+  receiptActivatedAt: timestamp("ios_activated_at", { withTimezone: true }),
   mailbox: text("mailbox").notNull(),
   sender: text("sender").default("mailalert@acb.com.vn").notNull(),
   subject: text("subject").default("ACB-Dich vu bao so du tu dong").notNull(),
@@ -665,7 +665,7 @@ export const acbEmailSettings = pgTable("acb_email_settings", {
   ...auditColumns,
 });
 
-export const acbEmailImports = pgTable("acb_email_imports", {
+export const bankReceipts = pgTable("acb_email_imports", {
   id: uuid("id").defaultRandom().primaryKey(),
   clubId: uuid("club_id").notNull().references(() => clubs.id, { onDelete: "cascade" }),
   messageId: text("message_id").notNull(),

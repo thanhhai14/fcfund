@@ -48,7 +48,7 @@ import { DebtReminderTest } from "@/components/debt-reminder-test";
 import { getVietQrBanks } from "@/lib/vietqr";
 import { SettingsGroup } from "@/components/settings-group";
 import { bankReader } from "@/lib/banking/registry";
-import { BankSettings } from "@/components/acb-email-settings";
+import { BankSettings } from "@/components/bank-settings";
 
 export const metadata = { title: "Cài đặt" };
 

@@ -13,7 +13,7 @@
 | Tài khoản | Một tài khoản nhận quỹ duy nhất cho mỗi CLB. Không có danh sách quỹ phụ, tài khoản dự phòng hoặc chọn ngân hàng khi đóng tiền. |
 | QR | Dùng chính tài khoản này cho VietQR, phiếu đóng quỹ và nhắc nợ. Tắt tự động vẫn tạo được QR nếu thông tin hợp lệ. |
 | Tiếp nhận | Một API với nhiều kênh. Tối đa một kênh được ghi thật. Kênh khác chỉ được mô phỏng khi được cho phép. |
-| Hai kênh | **Thông báo ngân hàng** (văn bản gốc) và **API trực tiếp** (JSON đã có cấu trúc). iOS/Android là thông tin nguồn thiết bị, không phải lựa chọn kênh. |
+| Hai kênh | **Thông báo ngân hàng** (văn bản gốc) và **API trực tiếp** (JSON đã có cấu trúc). Không lưu hệ điều hành của thiết bị gửi. |
 | Gmail | Ngừng tiếp nhận và ẩn cấu hình. Giữ mã nguồn, Apps Script và lịch sử cũ. |
 | Chưa làm | Webhook ngân hàng, tích hợp nhà cung cấp cụ thể, đọc mẫu thông báo của ngân hàng thứ hai khi chưa có mẫu. |
 | Thu & chi | Bộ lọc nguồn chỉ có **Nhập tay**, **Tự động**, **Đã đối chiếu**. |
@@ -27,9 +27,9 @@
 |---|---|
 | [Cấu hình CLB và ACB](../../src/db/schema.ts) lưu riêng tài khoản QR và tài khoản nhận ACB. | Dùng thông tin ngân hàng của CLB làm nguồn duy nhất. Không tự chọn khi hai giá trị cũ khác nhau. |
 | [API iOS](../../src/app/api/integrations/acb-ios/route.ts) dùng khóa và CLB trong biến môi trường, tạo mã ngẫu nhiên cho từng lượt nhận. | Đưa quyền quản lý khóa về Admin; giữ đường dẫn cũ cho Phím tắt. Mã lượt nhận không phải mã giao dịch ngân hàng. |
-| [Cài đặt](../../src/app/(app)/settings/acb-actions.ts) dùng chung chế độ cho ACB, có tùy chọn nhận thêm Gmail. | Tách việc tắt Gmail khỏi tắt API. Không để endpoint Gmail cũ tiếp tục nhận chỉ vì còn khóa. |
-| [Bộ đọc iOS](../../src/lib/acb-notification-parser.ts) nhận diện ACB và loại lương theo chuỗi cố định. | Tách đọc thông báo khỏi xét quy tắc riêng tư, mã thành viên và ghi quỹ. |
-| [Đối chiếu](../../src/lib/acb-ios-payment.ts) chỉ chọn nguồn ACB_IOS; [sửa/hủy giao dịch](../../src/app/(app)/mutations.ts) nhận biết hai nguồn ACB. | Xét cách tạo khoản thu và liên kết lịch sử thay vì so sánh tên ngân hàng. |
+| [Cài đặt](../../src/app/(app)/settings/bank-actions.ts) dùng chung chế độ cho ACB, có tùy chọn nhận thêm Gmail. | Tách việc tắt Gmail khỏi tắt API. Không để endpoint Gmail cũ tiếp tục nhận chỉ vì còn khóa. |
+| [Bộ đọc ACB](../../src/lib/banking/parsers/acb.ts) | Tách đọc thông báo khỏi xét quy tắc riêng tư, mã thành viên và ghi quỹ. |
+| [Đối chiếu](../../src/lib/banking/reconciliation.ts) và [ghi quỹ](../../src/lib/banking/payment.ts) | Ghi mới bằng BANK_NOTIFICATION hoặc BANK_API. Lịch sử và đối chiếu vẫn nhận ACB_IOS cũ. Giữ nguyên tên bảng và cột SQL để không phải chuyển dữ liệu. |
 | [Thu & chi](../../src/components/transactions-collection.tsx) và [Quỹ cá nhân](../../src/app/(app)/my-fund/page.tsx) gắn nhãn theo mã ACB. | Dùng chung ba nhãn, không mặc định nguồn mới là nhập tay. |
 
 ### 2.1. Phạm vi hỗ trợ ngân hàng
