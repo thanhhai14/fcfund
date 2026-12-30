@@ -1,25 +1,43 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { cancelAcbReconciliation, confirmAcbReconciliation } from "@/app/(app)/transactions/reconciliation/actions";
+import { cancelAcbReconciliation, confirmAcbReconciliation, linkBankPayment } from "@/app/(app)/transactions/reconciliation/actions";
 import { formatDate, formatMoney } from "@/lib/format";
 import { MutationForm, SubmitButton } from "./mutation-form";
 import { SearchableMemberSelect, type MemberSelectOption } from "./searchable-member-select";
 
-export function AcbReconciliationActions({ id, memberOptions, amount, date }: { id: string; amount: number | null; date: string | null; memberOptions: MemberSelectOption[] }) {
+export function AcbReconciliationActions({ id, initialMember, candidates, memberOptions, amount, date }: {
+  initialMember: string; candidates: { id: string; memberId: string | null; date: string; note: string | null }[];
+  id: string; amount: number | null; date: string | null; memberOptions: MemberSelectOption[] }) {
   const [showCancellation, setShowCancellation] = useState(false);
 
+  const [selected, selectMember] = useState(initialMember);
+  const [choice, setChoice] = useState("");
+  const matches = candidates.filter(c => c.memberId === selected).sort((a,b) => Number(b.date === date) - Number(a.date === date));
+  const target = matches.find(c => c.id === choice);
   const payment = amount && date ? `${formatMoney(amount)} · ${formatDate(date)}` : null;
   return <>
-    <MutationForm action={confirmAcbReconciliation} className="reconciliation-form"
-      confirmLabel="Ghi nhận vào quỹ" confirmMessage={data => {
+    <MutationForm action={target ? linkBankPayment : confirmAcbReconciliation} className="reconciliation-form"
+      confirmLabel={target ? "Liên kết" : "Ghi nhận vào quỹ"} confirmMessage={data => {
         const member = memberOptions.find(option => option.id === data.get("memberId"));
+        if (target) return `Liên kết khoản nộp của ${member?.name} với giao dịch nhập tay ngày ${formatDate(target.date)} (#${target.id.slice(0,8)})?\n${payment}\nKhông cộng tiền hoặc gửi lại thông báo.`;
         return `Ghi nhận tiền nộp của ${member?.name}${member?.code ? " (" + member.code + ")" : ""}?\n${payment}\nKhoản này sẽ được cộng vào sổ quỹ.`;
       }}>
       <input type="hidden" name="id" value={id} />
-      <SearchableMemberSelect name="memberId" options={memberOptions} required />
+      <SearchableMemberSelect name="memberId" options={memberOptions} required defaultValue={initialMember}
+        onSelectionChange={value => { selectMember(value); setChoice(""); }} />
+      {matches.length > 0 && <label>Khoản nhập tay cùng số tiền
+        <select name="transactionId" required value={choice} onChange={e => setChoice(e.target.value)}>
+          <option value="">Chọn khoản để liên kết hoặc ghi mới</option>
+          {matches.map(item => <option key={item.id} value={item.id}>
+            {item.date === date ? "Cùng ngày · " : ""}{formatDate(item.date)} · {item.note?.slice(0,50) || "Nộp tiền"} · #{item.id.slice(0,8)}
+          </option>)}
+          <option value="new">Đây là khoản nộp mới</option>
+        </select>
+        {target && <small>Giữ nguồn Nhập tay. Không cộng thêm tiền.</small>}
+      </label>}
       <div className="reconciliation-actions">
-        <SubmitButton disabled={!payment}>Ghi nhận vào quỹ</SubmitButton>
+        <SubmitButton disabled={!payment || (!!matches.length && !target && choice !== "new")}>{target ? "Liên kết" : "Ghi nhận vào quỹ"}</SubmitButton>
         <button type="button" className="button danger" aria-haspopup="dialog" onClick={() => setShowCancellation(true)}>
           Không thuộc quỹ
         </button>

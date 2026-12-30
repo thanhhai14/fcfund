@@ -1,4 +1,5 @@
 "use client";
+import { bankSource, paymentSource, sourceLabels } from "@/lib/banking/source";
 import { PagePin } from "@/components/page-pin";
 import { ListPhoto } from "./list-photo";
 import { ListViewport } from "@/components/list-viewport";
@@ -20,6 +21,7 @@ export type TransactionCollectionRow = {
   direction: "IN" | "OUT";
   kind: string;
   source: string;
+  hasCreator: boolean;
   creatorName: string | null;
   importedAt: Date | null;
   emailReceivedAt: Date | null;
@@ -42,15 +44,14 @@ const TRANSACTION_COLUMNS: CollectionColumn[] = [
 ];
 
 function TransactionSource({ row }: { row: TransactionCollectionRow }) {
-  const label = row.source === "ACB_IOS" ? "ACB · iOS" : row.source === "ACB_EMAIL" ? "ACB · Email" : "Nhập tay";
-  const attributedTo = row.source === "ACB_IOS" && row.creatorName
-    ? `Đối chiếu: ${row.creatorName}`
-    : row.source === "ACB_EMAIL" || row.source === "ACB_IOS" ? "Hệ thống" : row.creatorName ?? "—";
+  const source = paymentSource(row.source, row.hasCreator);
+  const label = sourceLabels[source];
+  const attributedTo = source === "AUTOMATIC" ? "Hệ thống" : row.creatorName ?? "—";
   return <span className="transaction-source"><strong>{label}</strong><small>{attributedTo}</small></span>;
 }
 
 function TransactionActions({ row, memberOptions }: { row: TransactionCollectionRow; memberOptions: Array<{ id: string; name: string }> }) {
-  const automatic = row.source === "ACB_EMAIL" || row.source === "ACB_IOS";
+  const automatic = bankSource(row.source);
   return <Disclosure label="•••" triggerTooltip="Thao tác giao dịch" className="row-disclosure">{automatic && <p className="panel-note">Nguồn: <TransactionSource row={row} /><br />Nhận: {row.emailReceivedAt ? new Date(row.emailReceivedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}<br />Ghi nhận: {row.importedAt ? new Date(row.importedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}</p>}<MutationForm action={updateFundTransactionAction} className="form-stack compact"><input type="hidden" name="id" value={row.id} />{automatic && <label>Thành viên<select name="memberId" defaultValue={row.memberId ?? ""}>{memberOptions.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>}<label>Số tiền<MoneyInput name="amount" defaultValue={row.amount} /></label><label>Ngày<input name="transactionDate" type="date" defaultValue={row.date} /></label><label>{row.kind === "ADJUSTMENT" ? "Lý do điều chỉnh" : "Ghi chú"}<input name="note" required={row.kind === "ADJUSTMENT"} defaultValue={row.note ?? ""} /></label><SubmitButton>Lưu thay đổi</SubmitButton></MutationForm><MutationForm action={softDeleteFinancialAction} confirmLabel="Xóa giao dịch" confirmMessage={`Xóa giao dịch ${row.direction === "IN" ? "thu" : "chi"} · ${row.memberName ?? row.categoryName ?? KIND_LABELS[row.kind]} · ${formatMoney(row.amount)} ngày ${formatDate(row.date)}? Số dư quỹ sẽ được tính lại.`}><input type="hidden" name="id" value={row.id} /><input type="hidden" name="entity" value="transaction" />{automatic && <label>Lý do hủy<input name="reason" required maxLength={500} /></label>}<PendingButton className="button danger wide small" pendingLabel="Đang xóa…">Xóa giao dịch</PendingButton></MutationForm></Disclosure>;
 }
 
@@ -118,7 +119,7 @@ export function TransactionsCollection({ header, rows, canManage, memberOptions,
       if (search && !normalizeSearch(`${row.note ?? ""} ${row.memberName ?? ""} ${row.categoryName ?? ""}`).includes(search)) return false;
       if (direction !== "ALL" && row.direction !== direction) return false;
       if (kind !== "ALL" && row.kind !== kind) return false;
-      if (source !== "ALL" && row.source !== source) return false;
+      if (source !== "ALL" && paymentSource(row.source, row.hasCreator) !== source) return false;
       if (category !== "ALL" && row.categoryName !== category) return false;
       if (member && row.memberId !== member) return false;
       if (dateFrom && row.date < dateFrom) return false;
@@ -161,7 +162,7 @@ export function TransactionsCollection({ header, rows, canManage, memberOptions,
           <div className="form-stack">
             <label>Thu / Chi<select value={direction} aria-label="Thu / Chi" onChange={(event) => setDirection(event.target.value)}><option value="ALL">Tất cả Thu/Chi</option><option value="IN">Khoản thu</option><option value="OUT">Khoản chi</option></select></label>
             <label>Loại giao dịch<select value={kind} aria-label="Loại giao dịch" onChange={(event) => setKind(event.target.value)}><option value="ALL">Mọi loại giao dịch</option>{kinds.map((value) => <option value={value} key={value}>{KIND_LABELS[value] ?? value}</option>)}</select></label>
-            <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option><option value="MANUAL">Nhập tay</option><option value="ACB_EMAIL">ACB · Email</option><option value="ACB_IOS">ACB · iOS</option></select></label>
+            <label>Nguồn<select value={source} aria-label="Nguồn" onChange={(event) => setSource(event.target.value)}><option value="ALL">Mọi nguồn</option>{Object.entries(sourceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label>Danh mục<select value={category} onChange={(event) => setCategory(event.target.value)}><option value="ALL">Mọi danh mục</option>{categories.map((value) => <option key={value}>{value}</option>)}</select></label>
             <SearchableMemberSelect key={resetKey} name="filterMember" options={filterMembers}
               emptyLabel="Mọi thành viên" placeholder="Tìm tên hoặc mã…" defaultValue={member} onSelectionChange={setMember} />

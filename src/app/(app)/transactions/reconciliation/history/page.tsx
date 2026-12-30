@@ -12,7 +12,7 @@ import { can } from "@/lib/permissions";
 
 export const metadata = { title: "Lịch sử nhận tiền" };
 const PAGE_SIZE = 30;
-const sources = { ACB_IOS: "ACB · iOS", ACB_EMAIL: "ACB · Email" };
+const sources = { BANK_API: "API trực tiếp", ACB_IOS: "ACB · iOS", ACB_EMAIL: "ACB · Email" };
 
 export default async function AcbHistoryPage({ searchParams }: {
   searchParams: Promise<{ source?: string; status?: string; page?: string }>;
@@ -30,15 +30,19 @@ export default async function AcbHistoryPage({ searchParams }: {
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const rows = await db.select({
-    id: acbEmailImports.id, source: acbEmailImports.source, status: acbEmailImports.status, reason: acbEmailImports.reason,
+    id: acbEmailImports.id, bankCode: acbEmailImports.bankCode, eventId: acbEmailImports.messageId, source: acbEmailImports.source, status: acbEmailImports.status, reason: acbEmailImports.reason,
     amount: acbEmailImports.amount, date: acbEmailImports.transactionDate, receivedAt: acbEmailImports.receivedAt,
     memberName: members.fullName, confirmedBy: users.displayName,
+    account: acbEmailImports.accountSuffix, linked: acbEmailImports.linkedManual,
+    reviewedAt: acbEmailImports.reviewedAt, transactionId: acbEmailImports.transactionId,
+    postedAmount: fundTransactions.amount, postedDate: fundTransactions.transactionDate,
+    postedMember: fundTransactions.memberId, memberId: acbEmailImports.memberId,
     cancelledBy: sql<string | null>`${activityLogs.afterData}->>'actorName'`,
     cancelledAt: activityLogs.createdAt,
   }).from(acbEmailImports)
     .leftJoin(members, and(eq(members.id, acbEmailImports.memberId), eq(members.clubId, user.clubId)))
     .leftJoin(fundTransactions, and(eq(fundTransactions.id, acbEmailImports.transactionId), eq(fundTransactions.clubId, user.clubId)))
-    .leftJoin(users, and(eq(users.id, fundTransactions.createdBy), eq(users.clubId, user.clubId)))
+    .leftJoin(users, and(eq(users.id, sql`coalesce(${acbEmailImports.reviewedBy}, ${fundTransactions.createdBy})`), eq(users.clubId, user.clubId)))
     .leftJoin(activityLogs, and(eq(activityLogs.entityType, ACB_RECONCILIATION_CANCEL_EVENT),
       eq(activityLogs.entityId, acbEmailImports.id), eq(activityLogs.clubId, user.clubId)))
     .where(where).orderBy(desc(acbEmailImports.receivedAt), desc(acbEmailImports.id))
@@ -71,12 +75,16 @@ export default async function AcbHistoryPage({ searchParams }: {
         <tbody>{rows.map((row) => <tr key={row.id}>
           <td>{formatDateTime(row.receivedAt)}{row.date && <small>Ngày giao dịch: {formatDate(row.date)}</small>}</td>
           <td><strong>{row.amount != null ? formatMoney(row.amount) : "—"}</strong></td>
-          <td data-label="Nguồn và trạng thái"><strong>{acbImportStatusLabel(row.status, row.source)}</strong><small>{sources[row.source as keyof typeof sources] ?? row.source}</small></td>
+          <td data-label="Nguồn và trạng thái"><strong>{acbImportStatusLabel(row.status, row.source)}</strong><small>{row.source === "BANK_API" && row.bankCode + " · "}{sources[row.source as keyof typeof sources] ?? row.source}{row.account && " · •••• " + row.account}</small></td>
           <td data-label="Chi tiết xử lý">
+            {row.source === "BANK_API" && <small className="reconciliation-memo">Mã sự kiện: {row.eventId}</small>}
             <span className="reconciliation-memo">{row.reason}</span>
             {row.memberName && <small>Thành viên: {row.memberName}</small>}
             {row.cancelledBy && <small>Hủy bởi: {row.cancelledBy}{row.cancelledAt && ` · ${formatDateTime(row.cancelledAt)}`}</small>}
-            {row.confirmedBy && <small>Xác nhận bởi: {row.confirmedBy}</small>}
+            {row.confirmedBy && !row.cancelledBy && <small>{row.linked ? "Liên kết" : "Xác nhận"} bởi: {row.confirmedBy}{row.reviewedAt && " · " + formatDateTime(row.reviewedAt)}</small>}
+            {row.transactionId && <small>Giao dịch #{row.transactionId.slice(0,8)}{row.linked && " · Nhập tay"}</small>}
+            {row.transactionId && row.status !== "REVERSED" && (row.postedAmount !== row.amount || row.postedMember !== row.memberId || row.postedDate !== row.date) &&
+              <small>Khác dữ liệu ngân hàng: {row.postedDate && formatDate(row.postedDate)} · {row.postedAmount && formatMoney(row.postedAmount)}{row.postedMember !== row.memberId && " · Khác thành viên"}</small>}
           </td>
         </tr>)}</tbody>
       </table> : <p>Không tìm thấy bản ghi phù hợp.</p>}

@@ -47,7 +47,8 @@ import { PushDeviceManager } from "@/components/push-device-manager";
 import { DebtReminderTest } from "@/components/debt-reminder-test";
 import { getVietQrBanks } from "@/lib/vietqr";
 import { SettingsGroup } from "@/components/settings-group";
-import { AcbEmailSettings } from "@/components/acb-email-settings";
+import { bankReader } from "@/lib/banking/registry";
+import { BankSettings } from "@/components/acb-email-settings";
 
 export const metadata = { title: "Cài đặt" };
 
@@ -96,7 +97,7 @@ export default async function SettingsPage() {
     <>
       <PageHeader eyebrow="Hệ thống" title="Cài đặt" description="Đội bóng, loại thu, tài khoản và phân quyền" />
       <section className="settings-layout settings-page-layout">
-        {currentUser.role === "ADMIN" && <SettingsGroup title="Tích hợp ngân hàng" description="Thông báo iOS, email và lịch sử nhận tiền" icon="transactions"><AcbEmailSettings clubId={currentUser.clubId} /></SettingsGroup>}
+        {currentUser.role === "ADMIN" && <SettingsGroup title="API nhận tiền" description="Khóa truy cập, chế độ ghi nhận và lịch sử" icon="transactions"><BankSettings clubId={currentUser.clubId} /></SettingsGroup>}
         {manageSettings && <SettingsGroup
           title="Đội bóng & quỹ"
           description="Nhận diện đội, các loại khoản thu và danh mục thu chi"
@@ -105,20 +106,21 @@ export default async function SettingsPage() {
         <div className="stack">
           {manageSettings && club && <article className="panel">
             <div className="panel-heading"><div><span className="eyebrow">Nhận diện</span><h2>Thông tin đội bóng</h2></div></div>
-            <MutationForm action={updateClubAction} className="form-stack">
+            <MutationForm key={club.updatedAt.toISOString()} action={updateClubAction} className="form-stack">
+              <input type="hidden" name="clubVersion" value={club.updatedAt.toISOString()} />
               <label>Tên đội bóng<input name="name" defaultValue={club.name} required /></label>
-              <div className="form-row"><label>Logo đội<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label><label>Ảnh QR<input name="qr" type="file" accept="image/png,image/jpeg,image/webp" /></label></div>
+              <div className="form-row"><label>Logo đội<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label><label>Ảnh QR<input name="qr" disabled={currentUser.role !== "ADMIN"} type="file" accept="image/png,image/jpeg,image/webp" /></label></div>
               <div className="form-row">
                 {bankOptions.length ? (
                   <label>Ngân hàng nhận tiền
-                    <select name="bankCode" defaultValue={club.bankCode ?? ""}>
+                    <select name="bankCode" disabled={currentUser.role !== "ADMIN"} defaultValue={club.bankCode ?? ""}>
                       <option value="">Chưa cấu hình</option>
                       {club.bankCode && !bankOptions.some((bank) => bank.code === club.bankCode) && (
                         <option value={club.bankCode}>{club.bankName ?? club.bankCode} · cấu hình hiện tại</option>
                       )}
                       {bankOptions.map((bank) => (
                         <option key={bank.code} value={bank.code}>
-                          {bank.shortName} · {bank.name}
+                          {bank.shortName} · {bank.name} · Thông báo: {bankReader(bank.code, bank.bin).label}
                         </option>
                       ))}
                     </select>
@@ -132,9 +134,10 @@ export default async function SettingsPage() {
                     <small>Chưa tải được danh sách VietQR. Cấu hình ngân hàng hiện tại được giữ nguyên.</small>
                   </label>
                 )}
-                <label>Số tài khoản<input name="bankAccountNumber" defaultValue={club.bankAccountNumber ?? ""} /></label>
+                <label>Số tài khoản<input disabled={currentUser.role !== "ADMIN"} name="bankAccountNumber" defaultValue={club.bankAccountNumber ?? ""} /></label>
               </div>
-              <label>Chủ tài khoản<input name="bankAccountHolder" defaultValue={club.bankAccountHolder ?? ""} /></label>
+              <label>Chủ tài khoản<input disabled={currentUser.role !== "ADMIN"} name="bankAccountHolder" defaultValue={club.bankAccountHolder ?? ""} /></label>
+              {currentUser.role === "ADMIN" && club.bankAccountNumber && <label className="check-field"><input type="checkbox" name="confirmBankChange" />Khi đổi tài khoản, tôi đồng ý tắt API, thu hồi khóa và bỏ ảnh QR cũ. Cần gửi lại các phiếu QR.</label>}
               <SubmitButton>Lưu thông tin đội</SubmitButton>
             </MutationForm>
             {(club.logoUrl || club.qrUrl) && <div className="asset-preview">{club.logoUrl && <div><small>Logo</small><img src={`/api/club-assets/logo?v=${club.updatedAt.getTime()}`} alt="Logo đội" /></div>}{club.qrUrl && <div><small>QR chuyển khoản</small><img src={`/api/club-assets/qr?v=${club.updatedAt.getTime()}`} alt="QR chuyển khoản" /></div>}</div>}

@@ -1,5 +1,5 @@
 import { NewTransactionForm } from "@/components/new-transaction-form";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, isNotNull, count, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
@@ -32,6 +32,7 @@ export default async function TransactionsPage() {
       direction: fundTransactions.direction,
       kind: fundTransactions.kind,
       source: fundTransactions.source,
+      hasCreator: isNotNull(fundTransactions.createdBy).mapWith(Boolean),
       creatorName: users.displayName,
       importedAt: acbEmailImports.createdAt,
       emailReceivedAt: acbEmailImports.receivedAt,

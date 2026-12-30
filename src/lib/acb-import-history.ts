@@ -4,6 +4,8 @@ export const ACB_RECONCILIATION_CANCEL_EVENT = "acb_reconciliation_cancelled";
 
 export const ACB_IMPORT_STATUSES = {
   RECORDED: "Đã ghi nhận",
+  REVIEWED: "Đã đối chiếu",
+  LINKED: "Đã liên kết khoản nhập tay",
   REVIEW_REQUIRED: "Chờ đối chiếu",
   [ACB_RECONCILIATION_CANCELLED]: "Đã hủy đối chiếu",
   SIMULATED: "Mô phỏng",

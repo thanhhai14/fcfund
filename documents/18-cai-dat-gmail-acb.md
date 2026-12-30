@@ -1,5 +1,7 @@
 # Cài đặt nhận tiền qua Gmail ACB
 
+> **Tài liệu cũ, không thực hiện cho bản đa ngân hàng.** Gmail đã ngừng tiếp nhận trong bản mới. Chủ Gmail vào Apps Script → Triggers để tắt lịch cũ khi chuyển đổi. Lịch sử đã xử lý vẫn được giữ. Dùng [Phím tắt ACB ONE](19-ket-noi-acb-one-ios.md) hoặc [API trực tiếp](api-nhan-tien-truc-tiep.md).
+
 ## 1. Chuẩn bị ứng dụng
 
 - Deploy source có tích hợp ACB và áp dụng migration `0023_unusual_edwin_jarvis` theo quy trình migration hiện tại. Không chạy migration từ Apps Script.

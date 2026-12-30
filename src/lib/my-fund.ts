@@ -12,7 +12,7 @@ export function fundPeriod(today: string, from?: string, to?: string) {
 }
 
 type Charge = PriorPeriodCharge & { id: string; name: string; quantity: number };
-type Payment = { amount: number; date: string; source: string; id: string };
+type Payment = { amount: number; date: string; source: string; id: string; creator?: string | null };
 
 export function personalPeriod<T extends Charge>(memberId: string, start: string, end: string, charges: T[], payments: Payment[]) {
   const opening = calculateOpeningBalances(start, charges,

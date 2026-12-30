@@ -7,15 +7,10 @@ export function parseAcbNotification(notification: string) {
   if (matches.length !== 1) return null;
 
   const [header, account, amountText, hour, minute, day, month, year] = matches[0];
-  // A preview can end before GD. The exact credit header is sufficient for manual review.
+  // Keep absent GD distinct from a complete transfer without a member code.
   const tail = text.slice(matches[0].index + header.length);
   const content = /\bGD\s*:\s*([\s\S]*)/iu.exec(tail)?.[1].trim() ?? "";
-  const isPayroll = /^HB\s+LUONG\s+THANG(?![\p{L}\p{N}_])/iu.test(content);
   const transferMemo = content.split(/\bCT\s+t[uừ]\s+(?:\d|[X*])/iu, 1)[0];
-  const markers = [...transferMemo.matchAll(/\bFCF\b/gi)];
-  const reference = markers.length === 1
-    ? /^FCF\s+([A-HJ-NP-Z2-9]{6})(?![\p{L}\p{N}_])/iu.exec(transferMemo.slice(markers[0].index))?.[1].toUpperCase() ?? null
-    : null;
 
   const amount = Number(amountText.replaceAll(",", ""));
   const transactionDate = [year, month, day].join("-");
@@ -25,5 +20,6 @@ export function parseAcbNotification(notification: string) {
 
   const reconciliationMemo = content.replace(/\d{7,}/g, (digits) => "••••" + digits.slice(-4))
     .replace(/\s+/g, " ").trim().slice(0, 500);
-  return { account, amount, transactionDate, transactionTime: hour + ":" + minute, reference, reconciliationMemo, isPayroll };
+  const incomplete = !transferMemo.trim() || /(?:…|\.{3})$/.test(transferMemo.trim());
+  return { account, amount, transactionDate, transactionTime: hour + ":" + minute, transferMemo, content, reconciliationMemo, incomplete };
 }

@@ -1,6 +1,8 @@
 "use server";
 
 import { parseMoneyVnd } from "@/lib/positive-vnd";
+import { bankSource } from "@/lib/banking/source";
+import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
 
 import { deleteAvatar, uploadAvatar } from "@/lib/avatar-assets";
 import { put } from "@/lib/asset-storage";
@@ -12,6 +14,7 @@ import { db } from "@/db";
 import {
   activityLogs,
   acbEmailImports,
+  acbEmailSettings,
   avatars,
   chargeTypes,
   clubs,
@@ -1056,7 +1059,7 @@ export async function updateFundTransactionAction(formData: FormData): Promise<M
     .where(and(eq(fundTransactions.id, id), eq(fundTransactions.clubId, actor.clubId), isNull(fundTransactions.deletedAt))).limit(1);
   if (!before) return { ok: false, message: "Không tìm thấy giao dịch." };
   const nextMemberId = str(formData, "memberId") || before.memberId;
-  const automatic = before.source === "ACB_EMAIL" || before.source === "ACB_IOS";
+  const automatic = bankSource(before.source);
   if (automatic) {
     const [member] = nextMemberId ? await db.select({ id: members.id }).from(members).where(and(eq(members.id, nextMemberId), eq(members.clubId, actor.clubId))).limit(1) : [];
     if (!member) return { ok: false, message: "Thành viên nhận tiền không hợp lệ." };
@@ -1079,6 +1082,7 @@ export async function updateFundTransactionAction(formData: FormData): Promise<M
       action: "UPDATE", actorId: actor.id, beforeData: before, afterData: after, message: "Điều chỉnh giao dịch",
     });
   });
+  revalidatePath(ACB_HISTORY_PATH); revalidatePath("/transactions/reconciliation");
   revalidatePath("/transactions"); revalidatePath("/dashboard"); revalidatePath("/reports");
   return { ok: true, message: "Đã cập nhật giao dịch." };
 }
@@ -1104,12 +1108,12 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<Mut
     const [before] = await db.select().from(fundTransactions)
       .where(and(eq(fundTransactions.id, id), eq(fundTransactions.clubId, actor.clubId))).limit(1);
     const reason = str(formData, "reason");
-    const automatic = before?.source === "ACB_EMAIL" || before?.source === "ACB_IOS";
+    const automatic = before && bankSource(before.source);
     if (!before || before.deletedAt) return { ok: false, message: "Giao dịch không còn tồn tại." };
     if (automatic && !reason) return { ok: false, message: "Nhập lý do hủy giao dịch API." };
     await db.transaction(async (tx) => {
       await tx.update(fundTransactions).set({ deletedAt: new Date(), deletedBy: actor.id }).where(eq(fundTransactions.id, id));
-      if (automatic) await tx.update(acbEmailImports).set({ status: "REVERSED", reason: `Đã hủy giao dịch: ${reason}`, updatedAt: new Date() }).where(and(eq(acbEmailImports.transactionId, id), eq(acbEmailImports.clubId, actor.clubId)));
+      await tx.update(acbEmailImports).set({ status: "REVERSED", reason: reason ? `Đã hủy giao dịch: ${reason}` : "Khoản nhập tay đã bị hủy", updatedAt: new Date() }).where(and(eq(acbEmailImports.transactionId, id), eq(acbEmailImports.clubId, actor.clubId)));
       await track(tx, {
         clubId: actor.clubId, entityType: "fund_transaction", entityId: id,
         action: "DELETE", actorId: actor.id, beforeData: before, message: reason ? `Xóa giao dịch · ${reason}` : "Xóa giao dịch",
@@ -1117,6 +1121,7 @@ export async function softDeleteFinancialAction(formData: FormData): Promise<Mut
     });
   }
   revalidatePath("/transactions"); revalidatePath("/charges"); revalidatePath("/dashboard"); revalidatePath("/reports");
+  revalidatePath(ACB_HISTORY_PATH); revalidatePath("/transactions/reconciliation"); revalidatePath("/settings");
   return { ok: true, message: entity === "charge" ? "Đã xóa khoản phải thu." : "Đã xóa giao dịch." };
 }
 
@@ -1552,6 +1557,18 @@ export async function updateClubAction(formData: FormData): Promise<MutationResu
 
   const logo = formData.get("logo");
   const qr = formData.get("qr");
+  const bankAccountNumber = formData.has("bankAccountNumber") ? str(formData, "bankAccountNumber").replace(/\s/g, "") || null : before.bankAccountNumber;
+  const bankAccountHolder = formData.has("bankAccountHolder") ? str(formData, "bankAccountHolder") || null : before.bankAccountHolder;
+  const changed = bankCode !== before.bankCode || bankBin !== before.bankBin ||
+    (bankAccountNumber ?? "") !== (before.bankAccountNumber ?? "").replace(/\s/g, "");
+  const newQr = qr instanceof File && qr.size > 0;
+  if ((changed || newQr || bankAccountHolder !== before.bankAccountHolder) && actor.role !== "ADMIN") {
+    return { ok: false, message: "Chỉ Admin được thay đổi thông tin nhận tiền." };
+  }
+  if (changed && before.bankAccountNumber && !formData.has("confirmBankChange")) {
+    return { ok: false, message: "Hãy xác nhận đổi tài khoản để tắt API và thu hồi khóa cũ." };
+  }
+  if (changed && !newQr) qrUrl = null;
   const images = [logo, qr].filter((file): file is File => file instanceof File && file.size > 0);
   const invalidImage = images.find((file) => !["image/png", "image/jpeg", "image/webp"].includes(file.type));
   const oversizedImage = images.find((file) => file.size > 4 * 1024 * 1024);
@@ -1579,24 +1596,34 @@ export async function updateClubAction(formData: FormData): Promise<MutationResu
     return { ok: false, message: "Không thể tải ảnh lên kho lưu trữ. Vui lòng thử lại." };
   }
 
-  await db.transaction(async (tx) => {
+  const saved = await db.transaction(async (tx) => {
+    const [locked] = await tx.select().from(clubs).where(eq(clubs.id, actor.clubId)).for("update");
+    if (locked.updatedAt.getTime() !== before.updatedAt.getTime() ||
+        formData.get("clubVersion") !== locked.updatedAt.toISOString()) return false;
+    if (changed) {
+      await tx.update(acbEmailSettings).set({
+        mode: "OFF", notificationKeyHash: null, directKeyHash: null, legacyIosEnabled: false, iosActivatedAt: null,
+        emailEnabled: false, accountPattern: bankAccountNumber ?? "", updatedAt: new Date(),
+      }).where(eq(acbEmailSettings.clubId, actor.clubId));
+    }
     const [after] = await tx.update(clubs).set({
       name: str(formData, "name") || before.name,
       logoUrl, qrUrl,
       bankName,
       bankCode,
       bankBin,
-      bankAccountNumber: str(formData, "bankAccountNumber") || null,
-      bankAccountHolder: str(formData, "bankAccountHolder") || null,
+      bankAccountNumber, bankAccountHolder,
       updatedAt: new Date(),
     }).where(eq(clubs.id, actor.clubId)).returning();
     await track(tx, {
       clubId: actor.clubId, entityType: "club", entityId: actor.clubId,
       action: "UPDATE", actorId: actor.id, beforeData: before, afterData: after, message: "Cập nhật cấu hình đội bóng",
     });
+    return true;
   });
+  if (!saved) return { ok: false, message: "Thông tin đã thay đổi, hãy tải lại trang." };
   revalidatePath("/", "layout");
-  return { ok: true, message: "Đã lưu cài đặt." };
+  return { ok: true, message: changed ? "Đã đổi tài khoản. Tạo khóa mới để thử API." : "Đã lưu cài đặt." };
 }
 
 export async function resetPasswordAction(formData: FormData): Promise<MutationResult> {

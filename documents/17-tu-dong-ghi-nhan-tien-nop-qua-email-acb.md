@@ -1,6 +1,7 @@
 # Tự động ghi nhận tiền nộp qua email ACB
 
-**Trạng thái:** Đã triển khai trong source; migration 0023 đã áp dụng production ngày 17/11/2026. Cần deploy và cài Apps Script; chưa bật ghi nhận thật. Xem [hướng dẫn cài đặt](./18-cai-dat-gmail-acb.md).
+> **Lưu trữ từ bản đa ngân hàng.** Endpoint Gmail trả 403, không nhận khoản mới. Giữ mã nguồn và lịch sử để tham khảo. Chủ Gmail cần tắt trigger Apps Script cũ khi chuyển đổi. Các bước dưới đây mô tả phiên bản cũ, không dùng để bật lại. Xem [API nhận tiền](api-nhan-tien-truc-tiep.md).
+
 **Ngày:** 17/11/2026.
 **Phạm vi:** Gmail → Google Apps Script → API FCFund; khoảng 30 email/tháng.
 

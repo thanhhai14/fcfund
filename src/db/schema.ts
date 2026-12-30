@@ -643,10 +643,17 @@ export const fundTransactions = pgTable(
   ],
 );
 
+import { defaultRules, type Rules } from "../lib/banking/rules";
+
 export const acbEmailSettings = pgTable("acb_email_settings", {
+  exclusionRules: jsonb("exclusion_rules").$type<Rules>().default(defaultRules).notNull(),
   clubId: uuid("club_id").primaryKey().references(() => clubs.id, { onDelete: "cascade" }),
   mode: varchar("mode", { length: 16 }).default("OFF").notNull(),
   emailEnabled: boolean("email_enabled").default(false).notNull(),
+  notificationKeyHash: text("notification_key_hash").unique(),
+  receiptChannel: varchar("receipt_channel", { length: 16 }).default("NOTIFICATION").notNull(),
+  directKeyHash: text("direct_key_hash").unique(),
+  legacyIosEnabled: boolean("legacy_ios_enabled").default(false).notNull(),
   iosActivatedAt: timestamp("ios_activated_at", { withTimezone: true }),
   mailbox: text("mailbox").notNull(),
   sender: text("sender").default("mailalert@acb.com.vn").notNull(),
@@ -673,9 +680,15 @@ export const acbEmailImports = pgTable("acb_email_imports", {
   content: text("content"),
   memberId: uuid("member_id").references(() => members.id),
   transactionId: uuid("transaction_id").references(() => fundTransactions.id),
+  accountSuffix: varchar("account_suffix", { length: 4 }),
+  bankCode: varchar("bank_code", { length: 24 }),
+  reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  linkedManual: boolean("linked_manual").default(false).notNull(),
   ...auditColumns,
 }, (table) => [
   unique("acb_email_message_unique").on(table.clubId, table.mailbox, table.messageId),
+  uniqueIndex("bank_manual_link_unique").on(table.transactionId).where(sql`${table.linkedManual}`),
   index("acb_email_fingerprint_idx").on(table.clubId, table.fingerprint),
 ]);
 

@@ -1,18 +1,15 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { acbEmailImports, activityLogs, fundCategories, fundTransactions } from "@/db/schema";
+import { activityLogs, fundCategories, fundTransactions } from "@/db/schema";
 import { notifyUsers, userIdsForMembers } from "@/lib/push-notifications";
 import { ACB_HISTORY_PATH } from "@/lib/acb-import-history";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export function pendingAcbIosPayment(clubId: string) {
-  return and(eq(acbEmailImports.clubId, clubId), eq(acbEmailImports.source, "ACB_IOS"),
-    eq(acbEmailImports.status, "REVIEW_REQUIRED"), isNull(acbEmailImports.transactionId));
-}
+export { pendingPayment as pendingAcbIosPayment } from "./banking/reconciliation";
 
 export async function recordAcbIosPayment(tx: Transaction, input: {
   clubId: string;
@@ -20,19 +17,22 @@ export async function recordAcbIosPayment(tx: Transaction, input: {
   amount: number;
   transactionDate: string;
   actorId?: string;
+  source?: string;
 }) {
   const { clubId, memberId, amount, transactionDate, actorId } = input;
   const [category] = await tx.select({ id: fundCategories.id }).from(fundCategories).where(and(
     eq(fundCategories.clubId, clubId), eq(fundCategories.isSystem, true), eq(fundCategories.direction, "IN"),
   )).limit(1);
-  const note = actorId ? "Nộp qua ACB ONE (iOS) · Đã đối chiếu" : "Thành viên nộp qua ACB ONE (iOS)";
+  const source = input.source === "BANK_API" ? "BANK_API" : "ACB_IOS";
+  const channel = source === "BANK_API" ? "API trực tiếp" : "ACB ONE (iOS)";
+  const note = actorId ? `Nộp qua ${channel} · Đã đối chiếu` : `Thành viên nộp qua ${channel}`;
   const [record] = await tx.insert(fundTransactions).values({
-    clubId, memberId, amount, transactionDate, direction: "IN", kind: "MEMBER_PAYMENT", source: "ACB_IOS",
+    clubId, memberId, amount, transactionDate, direction: "IN", kind: "MEMBER_PAYMENT", source,
     note, categoryId: category?.id, createdBy: actorId,
   }).returning();
   await tx.insert(activityLogs).values({
     clubId, entityType: "fund_transaction", entityId: record.id, action: "CREATE", actorId, afterData: record,
-    message: actorId ? "Xác nhận đối chiếu tiền nộp ACB ONE (iOS)" : "ACB ONE (iOS) tự động ghi nhận tiền thành viên nộp",
+    message: actorId ? "Xác nhận đối chiếu tiền nộp " + channel : channel + " tự động ghi nhận tiền thành viên nộp",
   });
   return record.id;
 }

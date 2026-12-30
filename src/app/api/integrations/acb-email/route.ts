@@ -15,7 +15,13 @@ const payloadSchema = z.object({
   body: z.string().max(20000), authenticationResults: z.array(z.string().max(8000)).max(10),
 });
 
-export async function POST(request: Request) {
+export async function POST() {
+  return NextResponse.json({ status: "DISABLED" }, { status: 403 });
+}
+
+// Archived Gmail adapter. No HTTP entry point until explicitly re-enabled.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function archivedGmailImport(request: Request) {
   if (process.env.FCFUND_PRE_CUTOVER === "1") return new Response(null, { status: 404 });
   const key = request.headers.get("authorization")?.match(/^Bearer (fcf_acb_[a-f0-9]{64})$/)?.[1];
   if (!key) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -1,4 +1,5 @@
 import "server-only";
+import { rehearsalBanks } from "./banking/registry";
 
 const VIETQR_BANKS_URL = "https://api.vietqr.io/v2/banks";
 const VIETQR_ANDROID_APPS_URL = "https://api.vietqr.io/v2/android-app-deeplinks";
@@ -72,6 +73,12 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 export async function getVietQrBanks(): Promise<VietQrBank[]> {
+  if (process.env.FCFUND_REHEARSAL === "1") {
+    return rehearsalBanks.map(([code, bin, shortName], index) => ({
+      id: index + 1, code, bin, shortName, name: "Mô phỏng UAT", logo: null,
+      transferSupported: false, lookupSupported: false,
+    }));
+  }
   const payload = await fetchJson<VietQrBanksResponse>(VIETQR_BANKS_URL);
   const rows = Array.isArray(payload.data) ? payload.data : [];
 

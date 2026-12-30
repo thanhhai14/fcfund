@@ -20,7 +20,7 @@ const filters = [
 ] as const;
 
 function groupOf(type: string) {
-  if (type === "ZALO_LINK_REQUEST") return "admin";
+  if (type === "ZALO_LINK_REQUEST" || type === "BANK_NOTIFICATION_WARNING") return "admin";
   if (type.startsWith("MATCH")) return "match";
   return "fund";
 }

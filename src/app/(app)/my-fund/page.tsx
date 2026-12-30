@@ -1,3 +1,4 @@
+import { paymentSource, sourceLabels } from "@/lib/banking/source";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import Form from "next/form";
@@ -42,7 +43,7 @@ export default async function MyFund({ searchParams }: {
     }).from(memberCharges).innerJoin(chargeTypes, and(eq(chargeTypes.id, memberCharges.chargeTypeId), eq(chargeTypes.clubId, user.clubId)))
       .where(and(eq(memberCharges.clubId, user.clubId), eq(memberCharges.memberId, memberId),
         isNull(memberCharges.deletedAt), lt(memberCharges.chargeDate, until))),
-    db.select({ id: fundTransactions.id, date: fundTransactions.transactionDate, amount: fundTransactions.amount, source: fundTransactions.source })
+    db.select({ id: fundTransactions.id, date: fundTransactions.transactionDate, amount: fundTransactions.amount, source: fundTransactions.source, creator: fundTransactions.createdBy })
       .from(fundTransactions).where(and(eq(fundTransactions.clubId, user.clubId), eq(fundTransactions.memberId, memberId),
         eq(fundTransactions.kind, "MEMBER_PAYMENT"), isNull(fundTransactions.deletedAt), lt(fundTransactions.transactionDate, until)))
       .orderBy(desc(fundTransactions.transactionDate), desc(fundTransactions.createdAt)),
@@ -94,7 +95,7 @@ export default async function MyFund({ searchParams }: {
         {!history.length && <p className="panel-note">Chưa ghi nhận khoản nộp trong kỳ.</p>}
         {history.map(payment => <div className="personal-line" key={payment.id}>
           <div><strong>{formatDate(payment.date)}</strong>
-            <small>{payment.source === "ACB_IOS" ? "ACB · iOS" : payment.source === "ACB_EMAIL" ? "ACB · Email" : "Nhập tay"}</small>
+            <small>{sourceLabels[paymentSource(payment.source, !!payment.creator)]}</small>
           </div>
           <b className="money-in">+{formatMoney(payment.amount)}</b>
         </div>)}
