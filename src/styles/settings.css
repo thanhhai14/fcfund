@@ -118,6 +118,102 @@
   box-shadow: none;
 }
 
+.settings-subgroup-inset {
+  border-radius: var(--radius);
+  container-type: inline-size;
+}
+
+.settings-subgroup-inset > summary {
+  min-height: 44px;
+  gap: 10px;
+  padding: 10px 14px;
+  color: var(--ink);
+}
+
+.settings-subgroup-inset > summary > svg {
+  flex: none;
+  width: 16px;
+  font-size: 16px;
+}
+
+.settings-subgroup-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.settings-subgroup-inset > summary strong { color: inherit; }
+.bank-mode-row { align-items: start; }
+.bank-mode-row small { color: var(--muted); font-weight: 400; line-height: 1.45; }
+
+.settings-subgroup-inset[open] > summary {
+  color: var(--brand-primary-strong);
+  background: var(--brand-surface);
+}
+
+.settings-subgroup-inset .settings-group-chevron {
+  border-color: currentColor;
+}
+
+.subgroup-badge {
+  flex: none;
+  border-radius: 20px;
+  background: var(--line);
+  color: var(--ink);
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.subgroup-badge.positive {
+  background: color-mix(in srgb, var(--success) 10%, white);
+  color: var(--success);
+}
+
+.settings-subgroup-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 12px 14px 14px 8px;
+  padding-inline-start: 16px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--brand-primary) 35%, white);
+  overflow-wrap: anywhere;
+}
+
+.settings-subgroup-content :is(.panel-note, pre) {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.settings-subgroup-content .form-stack {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-subgroup-content .settings-list > div {
+  flex-wrap: wrap;
+}
+
+.settings-subgroup-content .settings-list > div > span {
+  flex: 1 1 160px;
+}
+
+@container (max-width: 420px) {
+  .settings-subgroup-inset > summary {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .settings-subgroup-content {
+    margin-inline: 6px 10px;
+    padding-inline-start: 10px;
+  }
+  .settings-subgroup-content .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .stack {
   display: grid;
   gap: 16px;

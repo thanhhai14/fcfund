@@ -105,21 +105,22 @@ export function PendingButton({
   name?: string;
   value?: string;
 }) {
-  const { pending } = useFormStatus();
+  const { pending, data } = useFormStatus();
+  const busy = pending && (!name || value === undefined || data.get(name) === value);
 
   return (
     <button
       className={`${className} submit-button`}
       type="submit"
       disabled={disabled || pending}
-      aria-busy={pending}
+      aria-busy={busy}
       aria-label={ariaLabel}
       name={name}
       value={value}
       title={title}
     >
-      {pending && <span className="button-spinner" aria-hidden="true" />}
-      <span>{pending ? (pendingLabel ?? children) : children}</span>
+      {busy && <span className="button-spinner" aria-hidden="true" />}
+      <span>{busy ? (pendingLabel ?? children) : children}</span>
     </button>
   );
 }

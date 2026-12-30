@@ -1,6 +1,28 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Icon } from "@/components/icon";
 
+export function SettingsSubgroup({ title, description, icon, badge, positive, children }: {
+  title: string;
+  description?: string;
+  icon: string;
+  badge?: string;
+  positive?: boolean;
+  children: ReactNode;
+}) {
+  return <details className="settings-subgroup settings-subgroup-inset">
+    <summary>
+      <Icon name={icon} />
+      <span className="settings-subgroup-copy">
+        <strong>{title}</strong>
+        {description && <small>{description}</small>}
+      </span>
+      {badge && <span className={positive ? "subgroup-badge positive" : "subgroup-badge"}>{badge}</span>}
+      <span className="settings-group-chevron" aria-hidden="true" />
+    </summary>
+    <div className="settings-subgroup-content">{children}</div>
+  </details>;
+}
+
 export function SettingsGroup({
   title,
   description,
