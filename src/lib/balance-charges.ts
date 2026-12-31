@@ -6,7 +6,7 @@ import { chargeTypes, memberChargeAssignments as assignments, memberCharges, mon
 import { forecastCharges, forecastLimit, type BalanceCharge } from "./balance-forecast";
 
 export async function readBalanceCharges(clubId: string, memberIds: string[], currentMonth: string,
-  toMonth: string, rangeEnd: string | null): Promise<BalanceCharge[]> {
+  toMonth: string, rangeEnd: string | null, startDate?: string): Promise<BalanceCharge[]> {
   if (!memberIds.length) return [];
   // Read actual charges and job state from the same snapshot, including while the monthly job runs.
   return db.transaction(async tx => {
@@ -16,7 +16,8 @@ export async function readBalanceCharges(clubId: string, memberIds: string[], cu
       reportNextMonthSnapshot: memberCharges.reportNextMonthSnapshot, assignmentId: memberCharges.assignmentId,
       periodMonth: memberCharges.periodMonth,
     }).from(memberCharges).where(and(eq(memberCharges.clubId, clubId), isNull(memberCharges.deletedAt),
-      inArray(memberCharges.memberId, memberIds), rangeEnd ? lt(memberCharges.chargeDate, rangeEnd) : undefined));
+      inArray(memberCharges.memberId, memberIds), startDate ? gte(memberCharges.chargeDate, startDate) : undefined,
+      rangeEnd ? lt(memberCharges.chargeDate, rangeEnd) : undefined));
     if (!rangeEnd || toMonth < currentMonth) return actual;
     const first = currentMonth + "-01";
     const [job] = await tx.select({ status: monthlyJobRuns.status }).from(monthlyJobRuns)

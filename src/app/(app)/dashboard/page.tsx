@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { and, asc, gte, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, gte, desc, eq, isNull, lt, lte, sql } from "drizzle-orm";
+import { readBalanceCharges } from "@/lib/balance-charges";
+import { forecastLimit } from "@/lib/balance-forecast";
+import { getBalanceReportMonth, summarizeBalancePeriodPayments } from "@/lib/balance-report";
 import { db } from "@/db";
 import {
   chargeTypes,
@@ -54,7 +57,9 @@ export default async function DashboardPage() {
     can(PERMISSIONS.CHARGES_VIEW_ALL), can(PERMISSIONS.MATCH_TEAMS_VIEW), can(PERMISSIONS.MATCH_TEAMS_MANAGE),
   ]);
   const today = todayInTimezone();
-  const currentMonth = monthStart();
+  const currentMonth = monthStart(today);
+  const period = today.slice(0, 7);
+  const nextMonth = forecastLimit(period) + "-01";
 
   const [fundSummary] = showClubBalance || showTransactions ? await db
     .select({
@@ -66,13 +71,15 @@ export default async function DashboardPage() {
     .from(fundTransactions)
     .where(and(eq(fundTransactions.clubId, user.clubId), isNull(fundTransactions.deletedAt))) : [];
 
-  const chargeSums = await db
+  // Every earlier charge is due by this month, including those shifted one month.
+  const priorCharges = await db
     .select({
       memberId: memberCharges.memberId,
       amount: sql<string>`COALESCE(SUM(${memberCharges.totalAmount}), 0)`,
     })
     .from(memberCharges)
     .where(and(eq(memberCharges.clubId, user.clubId), isNull(memberCharges.deletedAt),
+      lt(memberCharges.chargeDate, currentMonth),
       showOtherBalances ? undefined : user.memberId ? eq(memberCharges.memberId, user.memberId) : sql`false`))
     .groupBy(memberCharges.memberId);
 
@@ -86,6 +93,7 @@ export default async function DashboardPage() {
       and(
         eq(fundTransactions.clubId, user.clubId),
         eq(fundTransactions.kind, "MEMBER_PAYMENT"),
+        lt(fundTransactions.transactionDate, nextMonth),
         showOtherBalances ? undefined : user.memberId ? eq(fundTransactions.memberId, user.memberId) : sql`false`,
         isNull(fundTransactions.deletedAt),
       ),
@@ -99,7 +107,15 @@ export default async function DashboardPage() {
     .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"),
       showOtherBalances ? undefined : user.memberId ? eq(members.id, user.memberId) : sql`false`));
 
-  const chargeMap = new Map(chargeSums.map((row) => [row.memberId, Number(row.amount)]));
+  const chargeMap = new Map(priorCharges.map((row) => [row.memberId, Number(row.amount)]));
+  const currentCharges = await readBalanceCharges(user.clubId, memberRows.map(m => m.id),
+    period, period, nextMonth, currentMonth);
+  const estimated = new Set<string>();
+  for (const charge of currentCharges) {
+    if (getBalanceReportMonth(charge.chargeDate, charge.reportNextMonthSnapshot) > period) continue;
+    chargeMap.set(charge.memberId, (chargeMap.get(charge.memberId) ?? 0) + charge.totalAmount);
+    if (charge.estimated) estimated.add(charge.memberId);
+  }
   const paymentMap = new Map(paymentSums.map((row) => [row.memberId, Number(row.amount)]));
   const balances = memberRows.map((member) => ({
     ...member,
@@ -107,7 +123,7 @@ export default async function DashboardPage() {
     charged: chargeMap.get(member.id) ?? 0,
     balance: (paymentMap.get(member.id) ?? 0) - (chargeMap.get(member.id) ?? 0),
   }));
-  const totalDebt = balances.reduce((sum, row) => sum + Math.max(-row.balance, 0), 0);
+  const { remaining: totalDebt } = summarizeBalancePeriodPayments(balances);
   const ownBalance = balances.find((row) => row.id === user.memberId);
 
   const recent = showTransactions ? await db
@@ -225,7 +241,7 @@ export default async function DashboardPage() {
         <div>
           <span>{showClubBalance ? "Số dư quỹ hiện tại" : "Số dư của bạn"}</span>
           <strong>{showClubBalance ? formatMoney(income - expense) : user.memberId ? formatMoney(ownBalance?.balance ?? 0) : "—"}</strong>
-          <small>Cập nhật đến {formatDate(todayInTimezone())}</small>
+          <small>Cập nhật đến {formatDate(today)}{!showClubBalance && ownBalance && estimated.has(ownBalance.id) && " · gồm dự kiến"}</small>
         </div>
         <div className="hero-mark"><Icon name="futbol" /></div>
         {showClubBalance && canReport ? (
@@ -251,7 +267,7 @@ export default async function DashboardPage() {
         </>}
         {showOtherBalances && <article className="stat-card">
           <span className="stat-icon red"><Icon name="triangle-exclamation" /></span>
-          <div><small>Công nợ toàn đội · lũy kế</small><strong>{formatMoney(totalDebt)}</strong><span>{balances.filter(row => row.balance < 0).length} người còn nợ</span></div>
+          <div><small>Công nợ đến hết kỳ hiện tại</small><strong>{formatMoney(totalDebt)}</strong><span>{balances.filter(row => row.balance < 0).length} người còn nợ{estimated.size > 0 && " · gồm dự kiến"}</span></div>
         </article>}
       </section>}
 
@@ -368,7 +384,7 @@ export default async function DashboardPage() {
               {balances.filter((row) => row.balance < 0).sort((a, b) => a.balance - b.balance).slice(0, 6).map((row) => (
                 <div key={row.id}>
                   <MemberIdentity memberId={row.id} name={row.name} avatarVersion={row.avatarUpdatedAt} compact />
-                  <b>{formatMoney(-row.balance)}</b>
+                  <b>{formatMoney(-row.balance)}{estimated.has(row.id) && " · Dự kiến"}</b>
                 </div>
               ))}
               {!balances.some((row) => row.balance < 0) && <p className="muted">Không có thành viên đang nợ.</p>}
@@ -379,6 +395,7 @@ export default async function DashboardPage() {
                 {(ownBalance?.balance ?? 0) < 0 ? "Còn nợ" : "Số dư"}
               </span>
               <strong>{formatMoney(Math.abs(ownBalance?.balance ?? 0))}</strong>
+              {ownBalance && estimated.has(ownBalance.id) && <small>Gồm khoản dự kiến</small>}
               <p>Bạn chỉ được xem công nợ cá nhân.</p>
             </div>
           )}
