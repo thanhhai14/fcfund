@@ -257,6 +257,29 @@
   text-transform: capitalize;
 }
 
+.balance-estimate-badge,
+.balance-estimate-note {
+  background: #fff2db;
+  color: #884006;
+  font-weight: 700;
+}
+
+.balance-estimate-badge {
+  display: inline-block;
+  border-radius: 1rem;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.balance-estimate-note {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #da8209;
+  font-size: 13px;
+}
+
 .balance-period-cell {
   display: inline-flex;
   align-items: center;

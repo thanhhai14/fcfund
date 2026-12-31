@@ -19,11 +19,11 @@ export function balanceSourceMonthLabel(month: string) {
   return `Tháng ${Number(month.slice(5, 7))}`;
 }
 
-export function summarizeBalancePeriodPayments(rows: ReadonlyArray<{ charged: number; paid: number }>) {
-  return rows.reduce((summary, { charged, paid }) => ({
+export function summarizeBalancePeriodPayments(rows: ReadonlyArray<{ balance: number; paid: number }>) {
+  return rows.reduce((summary, { balance, paid }) => ({
     paid: summary.paid + paid,
-    // Keep each member's deficit separate; opening balances and another member's surplus do not offset it.
-    remaining: summary.remaining + Math.max(0, charged - paid),
+    // Closing balances already include opening debt/credit and the selected charge types.
+    remaining: summary.remaining + Math.max(0, -balance),
   }), { paid: 0, remaining: 0 });
 }
 

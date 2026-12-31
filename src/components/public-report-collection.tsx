@@ -9,6 +9,7 @@ import { Icon } from "./icon";
 import { ReportImageExporter } from "./report-image-exporter";
 import { CollectionPlaceholder, CollectionToolbar, ColumnVisibilityMenu, CompactMonthInput, normalizeSearch, useResponsiveView, type CollectionColumn } from "./collection-controls";
 import { formatMoney, initials } from "@/lib/format";
+import { EstimateBadge, estimateNote } from "./balance-estimate";
 import { filterBalanceRow, balanceCellColumnId, balanceSourceMonthLabel } from "@/lib/balance-report";
 import type { OpeningBalance } from "@/lib/opening-balance";
 import { OpeningBalanceBadge } from "./opening-balance-badge";
@@ -16,8 +17,8 @@ import { PendingButton } from "./mutation-form";
 
 export type PublicReportType = { id: string; name: string; calculation: "MONTHLY" | "OCCURRENCE"; iconName: string; color: string | null; reportNextMonth: boolean; sourceMonth: string };
 export type PublicReportGroup = { month: string; label: string; types: PublicReportType[] };
-export type PublicReportCell = { memberId: string; month: string; sourceMonth: string; typeId: string; quantity: number; total: number };
-export type PublicReportRow = { id: string; name: string; avatarVersion: number | null; charged: number; paid: number; balance: number; openingBalance: OpeningBalance | null; cells: PublicReportCell[] };
+export type PublicReportCell = { memberId: string; month: string; sourceMonth: string; typeId: string; quantity: number; total: number; estimatedAmount?: number };
+export type PublicReportRow = { id: string; name: string; avatarVersion: number | null; charged: number; paid: number; balance: number; openingEstimate?: number; openingBalance: OpeningBalance | null; cells: PublicReportCell[] };
 
 
 export function PublicClubLogo({ name, src }: { name: string; src: string | null }) {
@@ -42,6 +43,7 @@ function PublicBalanceCell({ type, cell }: { type: PublicReportType; cell?: Publ
   if (!cell) return <span className="public-report-empty-cell">—</span>;
   return <span className="public-report-table-value" title={`${type.name} · ${cell.quantity} lần`}>
     <strong>{formatMoney(cell.total)}</strong>
+    {!!cell.estimatedAmount && <EstimateBadge />}
     <small style={{ color: type.color ?? undefined }}>(<Icon name={type.iconName} /> × {cell.quantity})</small>
   </span>;
 }
@@ -93,7 +95,8 @@ function PublicPeriodForm({ period, fromMonth, toMonth }: { period: "range" | "a
   return <Form action="/public/report" className="balance-period-controls"><input type="hidden" name="tab" value="balances" /><select name="period" value={selectedPeriod} onChange={(event) => setSelectedPeriod(event.target.value as "range" | "all")} aria-label="Phạm vi thời gian"><option value="range">Khoảng tháng</option><option value="all">Toàn bộ</option></select>{selectedPeriod === "range" && <><CompactMonthInput name="fromMonth" value={selectedFromMonth} onChange={setSelectedFromMonth} label="Từ tháng" /><span className="month-range-arrow" aria-hidden="true">→</span><CompactMonthInput name="toMonth" value={selectedToMonth} onChange={setSelectedToMonth} label="Đến tháng" /></>}<PendingButton className="button small report-view-button" pendingLabel="Đang tải…">Xem</PendingButton></Form>;
 }
 
-export function PublicReportCollection({ omitted, clubName, appName, logoUrl, rows, groups, period, fromMonth, toMonth, fromLabel, toLabel }: {
+export function PublicReportCollection({ currentMonth, omitted, clubName, appName, logoUrl, rows, groups, period, fromMonth, toMonth, fromLabel, toLabel }: {
+  currentMonth: string;
   omitted?: string;
   clubName: string;
   appName: string;
@@ -140,17 +143,19 @@ export function PublicReportCollection({ omitted, clubName, appName, logoUrl, ro
   }, [hidden, query, rows, sort]);
   const periodLabel = period === "all" ? "Toàn bộ thời gian" : fromMonth === toMonth ? fromLabel : `${fromLabel} – ${toLabel}`;
   const captureTitle = `Báo cáo theo kỳ · ${periodLabel}`;
+  const note = period === "range" ? estimateNote(visible, currentMonth, toMonth) : "";
   const visibleCellCount = displayGroups.reduce((sum, group) => sum + group.types.length, 0);
   const showOutside = visible.some((row) => row.openingBalance) && columns.isVisible("outside");
   const exportWidth = Math.max(1080, 330 + visibleCellCount * 145 + ["charged", "paid", "balance"].filter((id) => columns.isVisible(id)).length * 150 + (showOutside ? 150 : 0));
 
-  const photo = <ReportImageExporter disabled={!visible.length} title={captureTitle} subtitle={`${visible.length} thành viên · Theo bộ lọc và thứ tự đang hiển thị`} clubName={clubName} logoUrl={logoUrl} filename={`bao-cao-theo-ky-${period === "all" ? "toan-bo" : `${fromMonth}_${toMonth}`}.png`} width={exportWidth}><PublicReportSnapshot rows={visible} groups={displayGroups} isColumnVisible={columns.isVisible} /></ReportImageExporter>;
+  const photo = <ReportImageExporter disabled={!visible.length} title={captureTitle} subtitle={`${visible.length} thành viên · Theo bộ lọc và thứ tự đang hiển thị${note ? " · " + note : ""}`} clubName={clubName} logoUrl={logoUrl} filename={`bao-cao-theo-ky-${period === "all" ? "toan-bo" : `${fromMonth}_${toMonth}`}.png`} width={exportWidth}><PublicReportSnapshot rows={visible} groups={displayGroups} isColumnVisible={columns.isVisible} /></ReportImageExporter>;
   return <main className="public-report-page">
     <header className="public-report-hero">
       <div className="public-report-brand"><PublicClubLogo name={clubName} src={logoUrl} /><div><small>BÁO CÁO CÔNG KHAI</small><h1>{clubName}</h1><p>{appName} · Báo cáo theo kỳ</p></div></div>
       <div className="public-report-period"><small>KỲ BÁO CÁO</small><strong>{periodLabel}</strong><span>Cập nhật theo dữ liệu hiện tại</span></div>
       <div className="public-report-hero-actions">{view === "card" && photo}</div>
     </header>
+    {note && <p className="balance-estimate-note">{note}</p>}
     <section className="public-report-summary"><div><small>THÀNH VIÊN</small><strong>{visible.length}</strong></div><div><small>TỔNG PHÁT SINH</small><strong>{formatMoney(visible.reduce((sum, row) => sum + row.charged, 0))}</strong></div><div><small>ĐÃ ĐÓNG</small><strong>{formatMoney(visible.reduce((sum, row) => sum + row.paid, 0))}</strong></div><div><small>SỐ DƯ CUỐI KỲ</small><strong className={visible.reduce((sum, row) => sum + row.balance, 0) < 0 ? "money-out" : "money-in"}>{formatMoney(visible.reduce((sum, row) => sum + row.balance, 0))}</strong></div></section>
     <p className="public-report-note">{omittedIds.length > 0 && <strong>Đang lọc loại thu. </strong>}<Icon name="info" /> Số dư cuối kỳ = số dư trước kỳ + tiền đã đóng trong kỳ − phát sinh trong kỳ. Khoản chuyển kỳ được tổng kết vào tháng kế tiếp.</p>
     <div className="report-toolbar-pad"><CollectionToolbar photo={photo} query={query} onQueryChange={setQuery} placeholder="Tìm thành viên..." count={visible.length} view={view} onViewChange={setView}>

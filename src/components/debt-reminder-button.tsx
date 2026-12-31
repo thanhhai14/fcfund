@@ -12,6 +12,7 @@ import { MoneyInput } from "./money-input";
 import { Icon } from "./icon";
 
 type Props = {
+  projectedDebt?: number;
   memberId: string; name: string; avatar: number | null; balance: number;
   period?: { fromMonth: string; toMonth: string; current: boolean }; cooldown?: string | null;
   demo: boolean; paymentReady: boolean;
@@ -19,10 +20,11 @@ type Props = {
 
 type Preview = { data: NonNullable<Awaited<ReturnType<typeof prepareDebtSlip>>["slip"]>; file: File; url: string };
 
-function Actions({ memberId, name, avatar, balance, period, demo, paymentReady, cooldown, close, notify }:
+function Actions({ projectedDebt, memberId, name, avatar, balance, period, demo, paymentReady, cooldown, close, notify }:
   Props & { close: () => void; notify: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const debt = Math.max(0, -balance);
+  const suggested = projectedDebt ?? debt;
   const [editing, setEditing] = useState(!period);
   const [pending, start] = useTransition();
   const shareReady = useRef<{ file: File; until: number } | null>(null);
@@ -53,12 +55,12 @@ function Actions({ memberId, name, avatar, balance, period, demo, paymentReady, 
     });
   }
 
-  const previewDebt = useEffectEvent(() => generate(String(debt)));
+  const previewDebt = useEffectEvent(() => generate(String(suggested)));
   useEffect(() => {
-    if (!editing || !debt) return;
+    if (!editing || !suggested) return;
     const timer = setTimeout(previewDebt, 0);
     return () => clearTimeout(timer);
-  }, [editing, debt]);
+  }, [editing, suggested]);
 
   function exportSlip(share: boolean) {
     if (!preview || pending) return;
@@ -129,10 +131,11 @@ function Actions({ memberId, name, avatar, balance, period, demo, paymentReady, 
           <Icon name="qr" /><span>Mã QR chuyển khoản<small>{demo ? "UAT · Mô phỏng phiếu đóng quỹ" : "Tạo phiếu, tải ảnh hoặc chia sẻ"}</small></span>›
         </button>
       </div> : <div className="fund-slip">
+        {projectedDebt !== undefined && <p className="balance-estimate-note">Còn thiếu dự kiến theo bộ lọc báo cáo: {formatMoney(projectedDebt)}. Tạo QR không ghi sổ.</p>}
         <form onSubmit={e => { e.preventDefault(); generate(String(new FormData(e.currentTarget).get("amount") ?? "")); }}>
           <fieldset disabled={pending}>
             <label>Số tiền đóng (₫)
-              <MoneyInput name="amount" defaultValue={debt || null} onAmountChange={() => { setPreview(undefined); setNotice(""); }} />
+              <MoneyInput name="amount" defaultValue={suggested || null} onAmountChange={() => { setPreview(undefined); setNotice(""); }} />
             </label>
             <button className="button secondary" type="submit" disabled={!!preview}>Tạo phiếu</button>
           </fieldset>

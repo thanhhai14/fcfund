@@ -9,7 +9,8 @@ import { can } from "@/lib/permissions";
 import { PERMISSIONS } from "@/lib/constants";
 import { formatDate, formatMoney, todayInTimezone } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
-import { getBalanceReportMonth, isBalanceReportMonthInRange, compareBalanceTypes } from "@/lib/balance-report";
+import { balanceGrid } from "@/lib/balance-forecast";
+import { readBalanceCharges } from "@/lib/balance-charges";
 import { calculateOpeningBalances } from "@/lib/opening-balance";
 import { BalanceCollection, MonthlyReportCollection } from "@/components/report-collections";
 import { ReportTabs, type ReportTab } from "@/components/report-tabs";
@@ -56,7 +57,6 @@ export default async function ReportsPage({
   const monthStart = `${month}-01`;
   const nextMonthStart = `${shiftMonth(month, 1)}-01`;
   const balanceRangeStart = `${balanceFromMonth}-01`;
-  const balanceChargeQueryStart = `${shiftMonth(balanceFromMonth, -1)}-01`;
   const balanceRangeEnd = `${shiftMonth(balanceToMonth, 1)}-01`;
   const monthLabel = new Intl.DateTimeFormat("vi-VN", {
     month: "long",
@@ -110,20 +110,8 @@ export default async function ReportsPage({
   const visibleMembers = memberRows.filter((member) => viewAll || member.id === user.memberId);
   const visibleMemberIds = new Set(visibleMembers.map((member) => member.id));
 
-  const chargeRows = await db.select({
-    memberId: memberCharges.memberId,
-    chargeTypeId: memberCharges.chargeTypeId,
-    chargeDate: memberCharges.chargeDate,
-    quantity: memberCharges.quantity,
-    totalAmount: memberCharges.totalAmount,
-    reportNextMonthSnapshot: memberCharges.reportNextMonthSnapshot,
-  }).from(memberCharges)
-    .where(and(
-      eq(memberCharges.clubId, user.clubId),
-      isNull(memberCharges.deletedAt),
-      balancePeriod === "range" ? gte(memberCharges.chargeDate, balanceChargeQueryStart) : undefined,
-      balancePeriod === "range" ? lt(memberCharges.chargeDate, balanceRangeEnd) : undefined,
-    ));
+  const chargeRows = await readBalanceCharges(user.clubId, [...visibleMemberIds], currentMonth,
+    balanceToMonth, balancePeriod === "range" ? balanceRangeEnd : null);
   const paymentRows = await db.select({
     memberId: fundTransactions.memberId,
     amount: fundTransactions.amount,
@@ -152,29 +140,16 @@ export default async function ReportsPage({
     .groupBy(chargeTypes.id)
     .orderBy(chargeTypes.name);
 
-  const [priorChargeRows, priorPaymentRows] = balancePeriod === "range" ? await Promise.all([
-    db.select({
-      memberId: memberCharges.memberId,
-      chargeTypeId: memberCharges.chargeTypeId,
-      chargeDate: memberCharges.chargeDate,
-      totalAmount: memberCharges.totalAmount,
-      reportNextMonthSnapshot: memberCharges.reportNextMonthSnapshot,
-    }).from(memberCharges).where(and(
-      eq(memberCharges.clubId, user.clubId),
-      isNull(memberCharges.deletedAt),
-      lt(memberCharges.chargeDate, balanceRangeStart),
-    )),
-    db.select({ memberId: fundTransactions.memberId, amount: fundTransactions.amount })
+  const priorPaymentRows = balancePeriod === "range" ? await db.select({ memberId: fundTransactions.memberId, amount: fundTransactions.amount })
       .from(fundTransactions).where(and(
         eq(fundTransactions.clubId, user.clubId),
         eq(fundTransactions.kind, "MEMBER_PAYMENT"),
         isNull(fundTransactions.deletedAt),
         lt(fundTransactions.transactionDate, balanceRangeStart),
-      )),
-  ]) : [[], []];
+      )) : [];
   const openingBalances = calculateOpeningBalances(
     balanceFromMonth,
-    priorChargeRows.filter((row) => visibleMemberIds.has(row.memberId)),
+    balancePeriod === "range" ? chargeRows.filter(row => row.chargeDate < balanceRangeStart) : [],
     priorPaymentRows.filter((row) => row.memberId && visibleMemberIds.has(row.memberId)),
     typeRows,
   );
@@ -182,64 +157,21 @@ export default async function ReportsPage({
   const monthly = await monthlyReport(user.clubId, monthStart, nextMonthStart, visibleMembers, typeRows);
   const canShare = viewAll && ["ADMIN", "TREASURER"].includes(user.role);
 
-  const balanceCells = new Map<string, { quantity: number; total: number }>();
-  const balanceCharges = new Map<string, number>();
+  const { groups: balanceGroups, memberTotals } = balanceGrid(chargeRows,
+    typeRows.map(({ id, name, calculation, iconName, color, defaultAmount, reportAsIcon, reportNextMonth }) =>
+      ({ id, name, calculation, iconName, color, defaultAmount, reportAsIcon, reportNextMonth })),
+    balanceFromMonth, balanceToMonth, balancePeriod === "all");
   const balancePayments = new Map<string, number>();
-  const balanceMonthTypeIds = new Map<string, Map<string, Set<string>>>();
-  chargeRows.filter((row) => {
-    if (!visibleMemberIds.has(row.memberId)) return false;
-    if (balancePeriod === "all") return true;
-    return isBalanceReportMonthInRange(
-      getBalanceReportMonth(row.chargeDate, row.reportNextMonthSnapshot),
-      balanceFromMonth,
-      balanceToMonth,
-    );
-  }).forEach((row) => {
-    const rowMonth = getBalanceReportMonth(row.chargeDate, row.reportNextMonthSnapshot);
-    const sourceMonth = row.chargeDate.slice(0, 7);
-    const key = `${row.memberId}|${rowMonth}|${sourceMonth}|${row.chargeTypeId}`;
-    const current = balanceCells.get(key) ?? { quantity: 0, total: 0 };
-    balanceCells.set(key, { quantity: current.quantity + row.quantity, total: current.total + row.totalAmount });
-    balanceCharges.set(row.memberId, (balanceCharges.get(row.memberId) ?? 0) + row.totalAmount);
-    const monthSources = balanceMonthTypeIds.get(rowMonth) ?? new Map<string, Set<string>>();
-    const monthTypeIds = monthSources.get(sourceMonth) ?? new Set<string>();
-    monthTypeIds.add(row.chargeTypeId);
-    monthSources.set(sourceMonth, monthTypeIds);
-    balanceMonthTypeIds.set(rowMonth, monthSources);
+  for (const { memberId, amount } of paymentRows) {
+    if (memberId) balancePayments.set(memberId, (balancePayments.get(memberId) ?? 0) + amount);
+  }
+  const balances = visibleMembers.map(member => {
+    const totals = memberTotals(member.id);
+    const paid = balancePayments.get(member.id) ?? 0;
+    const openingBalance = openingBalances.get(member.id) ?? null;
+    return { ...member, ...totals, paid, openingBalance, balance: (openingBalance?.amount ?? 0) + paid - totals.charged };
   });
-  paymentRows.filter((row) => row.memberId && visibleMemberIds.has(row.memberId)).forEach((row) => {
-    balancePayments.set(row.memberId!, (balancePayments.get(row.memberId!) ?? 0) + row.amount);
-  });
-  const balanceGroups = [...balanceMonthTypeIds.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([groupMonth, sourceTypes]) => ({
-      month: groupMonth,
-      label: new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric", timeZone: "UTC" })
-        .format(new Date(`${groupMonth}-01T00:00:00Z`)),
-      types: [...sourceTypes.entries()].flatMap(([sourceMonth, typeIds]) => typeRows.filter((type) => typeIds.has(type.id)).map((type) => ({
-        id: type.id,
-        name: type.name,
-        calculation: type.calculation,
-        iconName: type.iconName,
-        color: type.color,
-        defaultAmount: type.defaultAmount,
-        reportAsIcon: type.reportAsIcon,
-        reportNextMonth: type.reportNextMonth,
-        sourceMonth,
-      }))).sort((left, right) => compareBalanceTypes(groupMonth, left, right)),
-    }));
-  const balances = visibleMembers
-    .map((member) => ({
-      ...member,
-      charged: balanceCharges.get(member.id) ?? 0,
-      paid: balancePayments.get(member.id) ?? 0,
-      balance: (openingBalances.get(member.id)?.amount ?? 0) + (balancePayments.get(member.id) ?? 0) - (balanceCharges.get(member.id) ?? 0),
-      openingBalance: openingBalances.get(member.id) ?? null,
-      cells: balanceGroups.flatMap((group) => group.types.flatMap((type) => {
-        const cell = balanceCells.get(`${member.id}|${group.month}|${type.sourceMonth}|${type.id}`);
-        return cell ? [{ month: group.month, sourceMonth: type.sourceMonth, typeId: type.id, ...cell }] : [];
-      })),
-    }));
+  const estimated = balances.some(row => row.openingEstimate || row.cells.some(cell => cell.estimatedAmount));
   const debt = balances.reduce((sum, row) => sum + Math.max(-row.balance, 0), 0);
   const latestBalances = canRemind ? await currentMemberBalances(user.clubId) : new Map<string, number>();
   const [databaseClock] = canRemind ? await db.select({ epochSeconds: sql<string>`extract(epoch from now())` }).from(clubs).where(eq(clubs.id, user.clubId)).limit(1) : [{ epochSeconds: "0" }];
@@ -258,9 +190,9 @@ export default async function ReportsPage({
           <strong>{showClubBalance ? formatMoney(currentFundBalance) : "Giới hạn quyền xem"}</strong>
           <span>{showClubBalance ? `Cập nhật đến ${formatDate(todayInTimezone())}` : "Bạn không có quyền xem số dư quỹ"}</span>
         </div>
-        <div><small>Còn phải đóng cuối kỳ · chưa lọc</small><strong>{formatMoney(debt)}</strong><span>{balancePeriod === "all" ? "Toàn bộ thời gian" : `${balanceFromLabel} – ${balanceToLabel}`} · {balances.filter((row) => row.balance < 0).length} người còn thiếu</span></div>
-        <div><small>Tổng đóng dư cuối kỳ · chưa lọc</small><strong>{formatMoney(credit)}</strong><span>{balances.filter((row) => row.balance > 0).length} người đóng dư</span></div>
-        <div><small>Tỷ lệ hoàn thành · chưa lọc</small><strong>{balances.length ? Math.round((balances.filter((row) => row.balance >= 0).length / balances.length) * 100) : 0}%</strong><span>thành viên không còn nợ</span></div>
+        <div><small>Còn phải đóng cuối kỳ · chưa lọc{estimated && " · gồm dự kiến"}</small><strong>{formatMoney(debt)}</strong><span>{balancePeriod === "all" ? "Toàn bộ thời gian" : `${balanceFromLabel} – ${balanceToLabel}`} · {balances.filter((row) => row.balance < 0).length} người còn thiếu</span></div>
+        <div><small>Tổng đóng dư cuối kỳ · chưa lọc{estimated && " · gồm dự kiến"}</small><strong>{formatMoney(credit)}</strong><span>{balances.filter((row) => row.balance > 0).length} người đóng dư</span></div>
+        <div><small>Tỷ lệ hoàn thành · chưa lọc{estimated && " · gồm dự kiến"}</small><strong>{balances.length ? Math.round((balances.filter((row) => row.balance >= 0).length / balances.length) * 100) : 0}%</strong><span>thành viên không còn nợ</span></div>
       </section>
       <ReportTabs
         initialTab={initialTab}
