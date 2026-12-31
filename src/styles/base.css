@@ -165,6 +165,7 @@ textarea {
 .stat-card strong, .mini-stat-grid strong, .debt-list b { font-variant-numeric: tabular-nums; }
 
 input[type="date"],
+input[type="datetime-local"],
 input[type="month"] {
   display: block;
   width: 100%;
@@ -174,12 +175,14 @@ input[type="month"] {
 }
 
 input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value,
 input[type="month"]::-webkit-date-and-time-value {
   min-width: 0;
   text-align: left;
 }
 
 input[type="date"]::-webkit-datetime-edit,
+input[type="datetime-local"]::-webkit-datetime-edit,
 input[type="month"]::-webkit-datetime-edit {
   min-width: 0;
   padding: 0;

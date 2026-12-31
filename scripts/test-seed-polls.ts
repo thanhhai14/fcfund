@@ -1,3 +1,4 @@
+import { previewResults, resultDisplay } from "../src/lib/seed-poll-preview";
 import assert from "node:assert/strict";
 import { roundedTier, scoreSeed } from "../src/lib/seed-poll-score";
 import { ballotInput, ballotIssue } from "../src/lib/seed-poll-ballot";
@@ -41,3 +42,15 @@ assert.deepEqual(test([1,1,2,2,2,2,3,3,7,7]).flagged,["8","9"]);
 assert.deepEqual(test([1,1,2,2,2,2,3,7,7,7]).flagged,[]);
 assert.deepEqual(test([...core,4]).flagged,[]);
 console.log("Seed polls: rounding, quorum, self, unknown, symmetric outliers and split groups passed.");
+const players = [{id:"p",active:true,previous:"TIER_3"},{id:"q",active:true,previous:null}];
+const ratings = [...core,7].map((tier,i)=>({tier,target:"p",voter:String(i)}));
+for (const n of [0,1,7,9,10,11]) {
+  const data=previewResults(players,ratings.slice(0,n));
+  const p=data.get("p")!;
+  assert.equal(resultDisplay(data.get("q")!,true).tier,null);
+  assert.equal(resultDisplay(p,true).tier,roundedTier(p.sum,p.count));
+  assert.equal(resultDisplay(p,false).tier,n<10?null:2);
+  assert.equal(resultDisplay(p,true).status,n<10?"Thiếu phiếu":"Tăng");
+}
+assert.equal(previewResults(players,ratings).get("p")!.flagged.length,1);
+console.log("Preview: no votes, provisional Tier, cutoff, outliers and final tiers passed.");

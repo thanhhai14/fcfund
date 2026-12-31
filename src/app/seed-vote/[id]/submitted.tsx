@@ -8,18 +8,33 @@ import { SettingsSubgroup } from "@/components/settings-group";
 import { SeedTierBadge } from "@/components/seed-tier-badge";
 import { Icon } from "@/components/icon";
 
-type Player = {
+export type Player = {
   id: string;
   name: string;
   avatar: number | null;
   goalkeeper: boolean;
-  excluded: string[];
-  median: number | null;
+  result: import("@/lib/seed-poll-preview").PollResult | null;
 };
 type Rating = { voter: string; target: string; tier: number };
 
-function SubmittedRow({ sender, mine, players, scores }: {
-  sender: Player; mine: boolean; players: Player[]; scores: Map<string, number>;
+export function RatingLine({player, senderId, target, tier, preview}: {
+  player: Player; senderId: string; target: Player; tier: number; preview: boolean;
+}) {
+  const secondary = target.id === senderId ? "Tự đánh giá · Không tính" :
+    target.result?.flagged.includes(senderId) ?
+    <InfoTooltip className="poll-excluded" label={"Lý do loại điểm của " + target.name}
+      content={`Điểm cách trung vị ${target.result.median} ít nhất 3 Tier, trong khi ít nhất 80% đánh giá nằm trong khoảng ±1 Tier quanh trung vị.`}>
+      <Icon name="info" /> Điểm lệch · {preview ? "Tạm không tính" : "Không tính"}
+    </InfoTooltip> : undefined;
+  return <div>
+    <MemberIdentity name={player.name} memberId={player.id} avatarVersion={player.avatar} compact
+      nameBadge={player.goalkeeper ? <span className="poll-gk">GK</span> : undefined} secondary={secondary} />
+    <SeedTierBadge tier={tier} />
+  </div>;
+}
+
+function SubmittedRow({ sender, mine, players, scores, preview }: {
+  preview: boolean; sender: Player; mine: boolean; players: Player[]; scores: Map<string, number>;
 }) {
   const [open, setOpen] = useState(false);
   const unknown = Array.from(scores.values()).filter(tier => tier === 0).length;
@@ -31,24 +46,14 @@ function SubmittedRow({ sender, mine, players, scores }: {
       {players.map(player => {
         const tier = scores.get(player.id);
         if (tier === undefined) return null;
-        const excluded = player.excluded.includes(sender.id);
-        const secondary = player.id === sender.id ? "Tự đánh giá · Không tính" : excluded ?
-          <InfoTooltip className="poll-excluded" label={"Lý do loại điểm của " + player.name}
-            content={`Điểm cách trung vị ${player.median} ít nhất 3 Tier, trong khi ít nhất 80% đánh giá nằm trong khoảng ±1 Tier quanh trung vị.`}>
-            <Icon name="info" /> Điểm lệch · Không tính
-          </InfoTooltip> : undefined;
-        return <div key={player.id}>
-          <MemberIdentity name={player.name} memberId={player.id} avatarVersion={player.avatar} compact
-            nameBadge={player.goalkeeper ? <span className="poll-gk">GK</span> : undefined} secondary={secondary} />
-          <SeedTierBadge tier={tier} />
-        </div>;
+        return <RatingLine key={player.id} player={player} senderId={sender.id} target={player} tier={tier} preview={preview} />;
       })}
     </div>}
   </SettingsSubgroup>;
 }
 
-export function SubmittedBallots({ players, ratings, viewer }: {
-  players: Player[]; ratings: Rating[]; viewer: string | null;
+export function SubmittedBallots({ players, ratings, viewer, preview }: {
+  preview: boolean; players: Player[]; ratings: Rating[]; viewer: string | null;
 }) {
   const [query, setQuery] = useState("");
   const { roster, byVoter } = useMemo(() => {
@@ -68,6 +73,6 @@ export function SubmittedBallots({ players, ratings, viewer }: {
     <h2>Phiếu đã gửi <span className="subgroup-badge" role="status">{search ? visible.length + "/" : ""}{byVoter.size}</span></h2>
     <CollectionToolbar query={query} onQueryChange={setQuery} placeholder="Tìm người gửi phiếu…" count={visible.length} countLabel={visible.length+" phiếu"} />
     {!visible.length && <p className="collection-empty">Không tìm thấy người gửi phiếu.</p>}
-    {visible.map(p => <SubmittedRow key={p.id} sender={p} mine={p.id === viewer} players={roster} scores={byVoter.get(p.id)!} />)}
+    {visible.map(p => <SubmittedRow preview={preview} key={p.id} sender={p} mine={p.id === viewer} players={roster} scores={byVoter.get(p.id)!} />)}
   </section>;
 }
