@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { availablePayment } from "@/lib/banking/reconciliation";
-import { bankReceipts, members, fundTransactions as fund } from "@/db/schema";
+import { avatars, bankReceipts, members, fundTransactions as fund } from "@/db/schema";
 import { BankReconciliationActions } from "@/components/bank-reconciliation-actions";
 import { PageHeader } from "@/components/page-header";
 import { pendingPayment } from "@/lib/banking/reconciliation";
@@ -25,7 +25,9 @@ export default async function ReconciliationPage() {
       memberId: bankReceipts.memberId, memo: bankReceipts.content, reason: bankReceipts.reason,
     }).from(bankReceipts).where(pendingPayment(user.clubId))
       .orderBy(desc(bankReceipts.transactionDate), desc(bankReceipts.receivedAt), desc(bankReceipts.id)),
-    db.select({ id: members.id, name: members.fullName, code: members.code }).from(members)
+    db.select({ id: members.id, name: members.fullName, code: members.code, avatarVersion: avatars.updatedAt })
+      .from(members)
+      .leftJoin(avatars, eq(members.id, avatars.memberId))
       .where(and(eq(members.clubId, user.clubId), eq(members.status, "ACTIVE"))).orderBy(members.fullName),
   ]);
   const amounts = [...new Set(rows.flatMap(r => r.amount ? [r.amount] : []))];
